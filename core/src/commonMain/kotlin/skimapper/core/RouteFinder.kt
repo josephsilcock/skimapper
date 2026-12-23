@@ -99,7 +99,9 @@ internal class RouteFinder(resort: ResortFile) {
         var previous: Edge? = null
         for (edge in path) {
             if (previous != null && isSameStep(previous, edge)) {
-                steps += steps.removeLast().let { it.copy(line = it.line + edge.line.drop(1)) }
+                // Not removeLast(), which on Android compiles to a List method that only API 35 and later have.
+                val step = steps[steps.lastIndex]
+                steps[steps.lastIndex] = step.copy(line = step.line + edge.line.drop(1))
             } else {
                 steps += RouteStep(edge.kind, edge.name, edge.difficulty, edge.line)
             }

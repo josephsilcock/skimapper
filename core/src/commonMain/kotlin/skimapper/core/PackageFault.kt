@@ -9,6 +9,9 @@ enum class PackageFault(val option: String) {
     NO_RUNS_OR_LIFTS("empty"),
     NO_ROUTE("no-route"),
     BROKEN_STYLE("broken-style"),
+
+    /** The style asks for its font from the web, at a host that can't exist, to check that requests are counted. */
+    ONLINE_FONT("online-font"),
     ;
 
     companion object {
@@ -49,6 +52,7 @@ internal class FaultyPackageSource(private val source: PackageSource, private va
         val bytes = source.read(path)
         return when {
             fault == PackageFault.BROKEN_STYLE && path == STYLE_PATH -> bytes.copyOf(bytes.size / 2)
+            fault == PackageFault.ONLINE_FONT && path == STYLE_PATH -> withOnlineFont(bytes.decodeToString()).encodeToByteArray()
             path != RESORT_PATH -> bytes
             isUnreadable -> bytes.copyOf(bytes.size / 2)
             fault == PackageFault.NO_RUNS_OR_LIFTS ->
@@ -56,5 +60,11 @@ internal class FaultyPackageSource(private val source: PackageSource, private va
             fault == PackageFault.NO_ROUTE -> ResortFile.decode(bytes).copy(walkingLinks = emptyList()).encode()
             else -> bytes
         }
+    }
+
+    private fun withOnlineFont(style: String): String {
+        val stored = "file://{package}/fonts/"
+        check(stored in style) { "The style has no font to change" }
+        return style.replace(stored, "https://example.invalid/fonts/")
     }
 }

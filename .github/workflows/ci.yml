@@ -58,7 +58,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-          image="system-images;android-36;google_apis;x86_64"
+          # The oldest Android the apps support, because code that calls something newer still compiles and passes lint.
+          image="system-images;android-26;google_apis;x86_64"
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           # sdkmanager checks each download against the checksum in Google's package list.
           (yes || true) | "$tools/sdkmanager" emulator platform-tools "$image" > /dev/null

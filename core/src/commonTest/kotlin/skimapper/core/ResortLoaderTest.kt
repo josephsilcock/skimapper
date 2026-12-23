@@ -1,6 +1,11 @@
 package skimapper.core
 
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -43,6 +48,22 @@ class ResortLoaderTest {
         for (point in routeLine(realResort.findRoute().orEmpty())) {
             assertTrue(point.longitude in area.west..area.east && point.latitude in area.south..area.north, "$point")
         }
+    }
+
+    @Test
+    fun drawsTheWholeRouteAsOneLine() = runTest {
+        val screen = assertIs<ResortScreen.Ready>(load())
+        val feature = Json.parseToJsonElement(screen.routeGeoJson).jsonObject.getValue("features").jsonArray.single()
+        val geometry = feature.jsonObject.getValue("geometry").jsonObject
+        assertEquals("LineString", geometry.getValue("type").jsonPrimitive.content)
+
+        val line = geometry.getValue("coordinates").jsonArray.map { point ->
+            val (longitude, latitude) = point.jsonArray.map { it.jsonPrimitive.double }
+            Point(longitude, latitude)
+        }
+        assertEquals(routeLine(realResort.findRoute()!!), line)
+        assertEquals(realResort.route.start, line.first())
+        assertEquals(realResort.route.end, line.last())
     }
 
     @Test
@@ -108,6 +129,21 @@ class ResortLoaderTest {
         assertEquals(emptyList(), screen.steps)
         assertEquals(realResort.runs.size, screen.runs.size)
         assertEquals("""{"type":"FeatureCollection","features":[]}""", screen.routeGeoJson)
+    }
+
+    @Test
+    fun asksForTheFontFromTheWebOnlyWithThatFault() = runTest {
+        val normal = assertIs<ResortScreen.Ready>(load())
+        assertTrue("https://" !in normal.mapStyle)
+
+        val online = assertIs<ResortScreen.Ready>(load(PackageFault.ONLINE_FONT))
+        assertEquals(
+            normal.mapStyle.replace("file://$directory/verbier/fonts/", "https://example.invalid/fonts/"),
+            online.mapStyle,
+        )
+        assertTrue("https://example.invalid/fonts/{fontstack}/{range}.pbf" in online.mapStyle)
+
+        assertEquals(normal.mapStyle, assertIs<ResortScreen.Ready>(load()).mapStyle)
     }
 
     @Test

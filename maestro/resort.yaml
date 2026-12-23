@@ -143,6 +143,19 @@ appId: io.github.josephsilcock.skimapper
     timeout: 60000
     speed: 15
 
+# Requests are counted when there are some. Otherwise the zeros above and below would prove nothing.
+- launchApp:
+    arguments:
+      breakPackage: online-font
+      blockNetwork: "true"
+- extendedWaitUntil:
+    visible: { id: step-1 }
+    timeout: 30000
+- scrollUntilVisible:
+    element: { id: diagnostic-network, text: "Network requests: [1-9]\\d*" }
+    timeout: 60000
+    speed: 80
+
 # A normal launch recovers from all of that.
 - launchApp
 - runFlow: steps/check-route.yaml

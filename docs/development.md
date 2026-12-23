@@ -79,6 +79,7 @@ The list ends with a diagnostics section, which says where the resort was loaded
 | | `empty` | The resort has no runs or lifts |
 | | `no-route` | The resort has no walking links, so there is no route |
 | | `broken-style` | The map style isn't valid |
+| | `online-font` | The map style asks for its font from `example.invalid`, a web address that can't exist, to check that requests are counted. Names aren't drawn |
 
 ```sh
 adb shell am start -S -n io.github.josephsilcock.skimapper/skimapper.android.MainActivity --es breakPackage no-route
