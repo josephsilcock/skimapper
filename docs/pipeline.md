@@ -25,6 +25,6 @@ When a run needs you, it stops and Claude Code tells you why. Answer in the chat
 
 ## What enforces the rules
 
-GitHub enforces that changes to `main` go through a pull request, with no force pushes. It does **not** yet enforce the agents' review or any tests, because there is no CI until a tech stack is chosen. Until then, the workflow is the only thing holding back an unapproved merge.
+GitHub enforces that changes to `main` go through a pull request, with no force pushes. It does **not** yet enforce the agents' review or any tests, because there is no CI yet. Until then, the workflow is the only thing holding back an unapproved merge.
 
 Once CI exists, make its checks required in the `Protect main` ruleset.
