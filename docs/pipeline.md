@@ -19,7 +19,7 @@ A new feature file doesn't have to be on `main` before you build it. If it exist
 2. **Build:** `implementer` builds it, sets the status to `built` and opens a pull request.
 3. **Review:** six `lens-reviewer` agents run at once, covering correctness, testing, architecture, documentation, security and NFRs. `lead-reviewer` decides which findings must be fixed.
 4. **Repeat** steps 2 and 3 until the lead approves, for at most four rounds. When only minor fixes are left, the lead checks them alone, with one extra round if needed.
-5. **Merge** the exact commit that was approved. The code, spec and new status reach `main` together.
+5. **Merge** the exact commit that was approved, once CI passes. This is automatic, so the run doesn't ask you first. The code, spec and new status reach `main` together.
 
 When a run needs you, it stops and Claude Code tells you why. Answer in the chat and ask it to continue. It passes your answers to the next run, which reuses the existing spec, branch and pull request.
 
