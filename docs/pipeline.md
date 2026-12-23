@@ -15,18 +15,18 @@ A new feature file doesn't have to be on `main` before you build it. If it exist
 
 `.claude/workflows/feature.js` controls the order, and the agents in `.claude/agents/` do the work, on branch `feature/<number>` in its own worktree.
 
-1. **Spec:** `spec-writer` adds the spec and acceptance criteria to the feature file. If it has questions, the run stops.
+1. **Spec:** `spec-writer` adds the spec and acceptance criteria to the feature file. If the feature is too big for one pull request, it keeps the smallest useful part and adds the rest as new feature files. The run builds only that part, and tells you about the split at the end. If it has questions, the run stops.
 2. **Build:** `implementer` builds it, sets the status to `built` and opens a pull request.
 3. **Review:** six `lens-reviewer` agents run at once, covering correctness, testing, architecture, documentation, security and NFRs. `lead-reviewer` decides which findings must be fixed.
-4. **Repeat** steps 2 and 3 until the lead approves, for at most four rounds.
+4. **Repeat** steps 2 and 3 until the lead approves, for at most four rounds. When only minor fixes are left, the lead checks them alone, with one extra round if needed.
 5. **Merge** the exact commit that was approved. The code, spec and new status reach `main` together.
 
 When a run needs you, it stops and Claude Code tells you why. Answer in the chat and ask it to continue. It passes your answers to the next run, which reuses the existing spec, branch and pull request.
 
 ## What enforces the rules
 
-GitHub enforces that changes to `main` go through a pull request, with no force pushes. It does **not** yet enforce the agents' review or any tests, so the workflow is the only thing holding back an unapproved merge.
+GitHub enforces that changes to `main` go through a pull request, with no force pushes. It does **not** enforce the agents' review, so the workflow is the only thing holding back an unapproved merge.
 
-CI tests the core and the Android app on every pull request. After its first successful run, make its "Core and Android app" check required in the `Protect main` ruleset.
+CI tests the core and the Android app on every pull request. The `Protect main` ruleset won't allow a merge until its "Core and Android app" check passes.
 
 The iPhone job is [skipped for now](features/019-iphone-job-in-ci.md). Until it is back, passing the [iPhone checks](development.md#tests) on a Mac is enough to merge. GitHub can't enforce that, so the implementer records the result in the pull request and the lead reviewer checks it.
