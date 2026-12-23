@@ -51,7 +51,7 @@ The names are up to the implementer, but there must be a way to:
 
 The areas are approximate. Adjust one if it cuts off part of the resort or takes in a neighbour.
 
-Each settings file has the resort's ID, name and area, the two ends of its example route, and any corrections. Adding a resort means adding a settings file, with no code change.
+Each settings file has the resort's ID, name, country and area, the two ends of its example route, and any corrections. Adding a resort means adding a settings file, with no code change.
 
 ### What goes in a file
 
@@ -74,7 +74,7 @@ Include every run and lift that is wholly inside the area, except the ones below
 
 **IDs** are our own: `run-`, `lift-` or `walk-` and a short code worked out from OpenSkiData's ID, or from the two ends for a walking link. The same input always gives the same IDs. Two items never share one. Until feature 024, an ID can change when the source changes, so nothing should store them yet.
 
-**Format.** Write today's format, version 1, exactly as the core's `ResortFile` reads it. If `main` has gained new fields by the time this is built, fill them in. Don't rename, remove or change the meaning of any field. This feature has no need to add one.
+**Format.** Write today's format, version 1, exactly as the core's `ResortFile` reads it. Don't rename, remove or change the meaning of any field. Feature 002 is adding an optional `country`, a two-letter code such as `CH`. Write it from the settings file if the field is on `main` by the time this merges. If it isn't, feature 023 starts writing it. This feature adds no fields of its own.
 
 **Credit.** `licence` is the same as in the trial file. `credit` names OpenSkiData, OpenSkiMap.org, OpenStreetMap contributors with the ODbL, Skimap.org, Who's On First, Mapterhorn and Protomaps.
 
@@ -171,4 +171,5 @@ Check these by running the job. Nothing changes in the apps.
 - OpenSkiData may join several names for one run. They are copied as they are for now, and feature 023 deals with them before the apps use the files.
 - The core's types are internal to it. The implementer can choose how the job gets at them, but the part that Swift sees should stay small.
 - Feature 002 is being built at the same time and may change the core. Keep changes there as small as possible.
+- OpenSkiData's files were last downloaded on 23 December 2026, by hand for feature 017, and that copy wasn't kept. The first download for this feature is on 24 December or later.
 - Committing the three files is fine. They are small, and later features and tests need them without a download.

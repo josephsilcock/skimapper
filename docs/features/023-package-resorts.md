@@ -15,3 +15,4 @@ Things to settle:
 - Verbier's whole ski area is much bigger than the trial one. Its base map must stay under the Worker's 25 MiB limit for one file, and finding a route must still be quick on a phone.
 - Place, run and lift names may need characters that the packaged font doesn't have.
 - OpenSkiData can give one run several names joined together. The hand-made file kept only the run's own name.
+- Each resort file needs the `country` field from feature 002, if feature 020 was merged without it.
