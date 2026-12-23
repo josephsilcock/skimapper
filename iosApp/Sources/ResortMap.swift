@@ -2,10 +2,11 @@ import MapLibre
 import SkiMapperCore
 import SwiftUI
 
-/// Draws the resort. `onChange` gives the map's state and, in debug builds, which parts it has drawn.
+/// Draws the resort. `onDrawn` says which parts are drawn in the current view, in debug builds only.
 struct ResortMap: UIViewRepresentable {
     let resort: ResortScreenReady
-    let onChange: (MapState, Set<MapPart>) -> Void
+    let onState: (MapState) -> Void
+    let onDrawn: (Set<MapPart>) -> Void
 
     /// MapLibre crashes if it is given a style that isn't JSON, so check this before showing the map.
     static func canRead(style: String) -> Bool {
@@ -13,7 +14,7 @@ struct ResortMap: UIViewRepresentable {
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(resort: resort, onChange: onChange)
+        Coordinator(self)
     }
 
     func makeUIView(context: Context) -> FittedMapView {
@@ -27,34 +28,41 @@ struct ResortMap: UIViewRepresentable {
         map.logoView.isHidden = true
         // VoiceOver reads the map as one item, and the list says what is on it.
         map.accessibilityElementsHidden = true
+        #if DEBUG
+        context.coordinator.watchDrawnParts(of: map)
+        #endif
         return FittedMapView(map: map, area: resort.mapArea)
     }
 
     func updateUIView(_ view: FittedMapView, context: Context) {
-        context.coordinator.onChange = onChange
+        context.coordinator.parent = self
     }
+
+    #if DEBUG
+    static func dismantleUIView(_ view: FittedMapView, coordinator: Coordinator) {
+        coordinator.watching?.cancel()
+    }
+    #endif
 
     @MainActor
     final class Coordinator: NSObject, @preconcurrency MLNMapViewDelegate {
-        private let resort: ResortScreenReady
-        var onChange: (MapState, Set<MapPart>) -> Void
+        var parent: ResortMap
 
-        init(resort: ResortScreenReady, onChange: @escaping (MapState, Set<MapPart>) -> Void) {
-            self.resort = resort
-            self.onChange = onChange
+        init(_ parent: ResortMap) {
+            self.parent = parent
         }
 
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
-            fill(MapSource.shared.RESORT, with: resort.resortGeoJson, in: style)
-            fill(MapSource.shared.ROUTE, with: resort.routeGeoJson, in: style)
+            fill(MapSource.shared.RESORT, with: parent.resort.resortGeoJson, in: style)
+            fill(MapSource.shared.ROUTE, with: parent.resort.routeGeoJson, in: style)
         }
 
         func mapViewDidFailLoadingMap(_ mapView: MLNMapView, withError error: any Error) {
-            onChange(.failed, [])
+            parent.onState(.failed)
         }
 
         func mapViewDidBecomeIdle(_ mapView: MLNMapView) {
-            onChange(.ready, drawnParts(mapView))
+            parent.onState(.ready)
         }
 
         private func fill(_ source: String, with geoJson: String, in style: MLNStyle) {
@@ -62,16 +70,26 @@ struct ResortMap: UIViewRepresentable {
                 try? MLNShape(data: Data(geoJson.utf8), encoding: String.Encoding.utf8.rawValue)
         }
 
+        #if DEBUG
+        private(set) var watching: Task<Void, Never>?
+
+        /// Checks all the time, because a map with a missing file may never become idle.
+        func watchDrawnParts(of map: MLNMapView) {
+            watching = Task { [weak self, weak map] in
+                while (try? await Task.sleep(for: .seconds(1))) != nil {
+                    guard let self, let map else { return }
+                    parent.onDrawn(drawnParts(map))
+                }
+            }
+        }
+
         /// Asks MapLibre what it rendered, instead of assuming that a layer in the style has been drawn.
         private func drawnParts(_ map: MLNMapView) -> Set<MapPart> {
-            #if DEBUG
             Set(MapPart.entries.filter { part in
                 !map.visibleFeatures(in: map.bounds, styleLayerIdentifiers: Set(part.layers)).isEmpty
             })
-            #else
-            []
-            #endif
         }
+        #endif
     }
 }
 

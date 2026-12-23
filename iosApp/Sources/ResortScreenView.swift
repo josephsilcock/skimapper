@@ -63,6 +63,9 @@ private struct ResortView: View {
                 map.frame(height: screen.size.height * 0.4)
                 Text(resort.credit)
                     .font(.caption2)
+                    // It has to be visible in full, so it can't grow until it fills the screen.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 4)
@@ -77,10 +80,7 @@ private struct ResortView: View {
         if mapState == .failed {
             CentredMessage(text: Wording.shared.MAP_FAILED, id: ElementId.shared.MAP_FAILED) {}
         } else {
-            ResortMap(resort: resort) { state, parts in
-                mapState = state
-                drawn = parts
-            }
+            ResortMap(resort: resort, onState: { mapState = $0 }, onDrawn: { drawn = $0 })
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Wording.shared.mapLabel(resortName: resort.resortName))
             .accessibilityIdentifier(ElementId.shared.MAP)

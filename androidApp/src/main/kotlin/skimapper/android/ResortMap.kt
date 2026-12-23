@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.graphics.RectF
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -14,6 +15,8 @@ import androidx.core.view.doOnLayout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLngBounds
@@ -26,26 +29,45 @@ import skimapper.core.MapSource
 import skimapper.core.MapState
 import skimapper.core.ResortScreen
 import skimapper.core.Wording
+import kotlin.time.Duration.Companion.seconds
 
-/** Draws the resort. [onChange] gives the map's state and, in debug builds, which parts it has drawn. */
+/** Draws the resort. [onDrawn] says which parts are drawn in the current view, in debug builds only. */
 @Composable
-fun ResortMap(resort: ResortScreen.Ready, onChange: (MapState, Set<MapPart>) -> Unit, modifier: Modifier = Modifier) {
+fun ResortMap(
+    resort: ResortScreen.Ready,
+    onState: (MapState) -> Unit,
+    onDrawn: (Set<MapPart>) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
-    val currentOnChange by rememberUpdatedState(onChange)
+    val currentOnState by rememberUpdatedState(onState)
+    val currentOnDrawn by rememberUpdatedState(onDrawn)
     val mapView = remember(resort) {
         MapLibre.getInstance(context)
         MapView(context).apply {
             id = R.id.map
             contentDescription = Wording.mapLabel(resort.resortName)
-            addOnDidFailLoadingMapListener { currentOnChange(MapState.FAILED, emptySet()) }
+            addOnDidFailLoadingMapListener { currentOnState(MapState.FAILED) }
+            addOnDidBecomeIdleListener { currentOnState(MapState.READY) }
             getMapAsync { map ->
-                addOnDidBecomeIdleListener { currentOnChange(MapState.READY, map.drawnParts(this)) }
                 // The map can only fit an area once it knows its own size.
                 doOnLayout { map.show(resort, padding = (AREA_PADDING * resources.displayMetrics.density).toInt()) }
             }
         }
     }
     MapLifecycle(mapView)
+    if (BuildConfig.DEBUG) {
+        // Checked all the time, because a map with a missing file may never become idle.
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        LaunchedEffect(mapView, lifecycle) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    delay(1.seconds)
+                    mapView.getMapAsync { currentOnDrawn(it.drawnParts(mapView)) }
+                }
+            }
+        }
+    }
     AndroidView(factory = { mapView }, modifier = modifier)
 }
 
@@ -68,7 +90,6 @@ private fun MapLibreMap.show(resort: ResortScreen.Ready, padding: Int) {
 
 /** Asks MapLibre what it rendered, instead of assuming that a layer in the style has been drawn. */
 private fun MapLibreMap.drawnParts(mapView: MapView): Set<MapPart> {
-    if (!BuildConfig.DEBUG) return emptySet()
     val view = RectF(0f, 0f, mapView.width.toFloat(), mapView.height.toFloat())
     return MapPart.entries.filter { queryRenderedFeatures(view, *it.layers.toTypedArray()).isNotEmpty() }.toSet()
 }

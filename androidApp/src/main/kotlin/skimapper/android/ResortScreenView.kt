@@ -93,10 +93,8 @@ private fun ResortView(resort: ResortScreen.Ready) {
             } else {
                 ResortMap(
                     resort,
-                    onChange = { state, parts ->
-                        mapState = state
-                        drawn = parts
-                    },
+                    onState = { mapState = it },
+                    onDrawn = { drawn = it },
                     Modifier.fillMaxSize(),
                 )
             }
