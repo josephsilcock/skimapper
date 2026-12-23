@@ -134,7 +134,9 @@ for (let round = 1; round <= MAX_ROUNDS + (onlyMinor ? 1 : 0); round++) {
 
   if (decision.approved && !accepted.length) {
     const merge = await agent(
-      `Merge pull request #${build.pr} only if its head is still ${build.headSha} and no check is failing or pending. ` +
+      `Merge pull request #${build.pr}. The maintainer has approved merging once the lead reviewer approves and the checks pass, so don't ask. ` +
+        'If checks are still running, wait for them for up to an hour. ' +
+        `Merge only if every check has passed or been skipped and the head is still ${build.headSha}. ` +
         `Use: gh pr merge ${build.pr} --squash --match-head-commit ${build.headSha}\n` +
         'Never use --admin, change repository settings, rerun a failed check or push. If it cannot merge, return merged: false and say why.\n' +
         `After merging, confirm that GitHub shows it as merged, then remove the worktree .claude/worktrees/feature-${feature}.`,
