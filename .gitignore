@@ -1,0 +1,19 @@
+# OS
+.DS_Store
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
+
+# Claude Code local state
+.claude/settings.local.json
+.claude/worktrees/
+.claude/.cc-writes/
