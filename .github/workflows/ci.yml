@@ -38,7 +38,7 @@ jobs:
         run: ./gradlew :core:jvmTest
 
       - name: Build and lint the Android app
-        run: ./gradlew :androidApp:lintDebug :androidApp:assembleDebug :androidApp:assembleRelease
+        run: ./gradlew :core:lintAndroidMain :androidApp:lintDebug :androidApp:assembleDebug :androidApp:assembleRelease
 
       - name: Install Maestro
         run: |

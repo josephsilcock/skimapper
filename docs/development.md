@@ -51,10 +51,10 @@ If macOS asks to let Xcode use a saved github.com password, you can refuse. The 
 ## Tests
 
 ```sh
-./gradlew :core:jvmTest                  # The core
-./gradlew :core:iosSimulatorArm64Test    # The core on an iOS simulator
-./gradlew :androidApp:lintDebug          # Android lint
-maestro test maestro/resort.yaml         # Either app. Install a debug build first
+./gradlew :core:jvmTest                                  # The core
+./gradlew :core:iosSimulatorArm64Test                    # The core on an iOS simulator
+./gradlew :core:lintAndroidMain :androidApp:lintDebug    # Android lint, for the core and the app
+maestro test maestro/resort.yaml                         # Either app. Install a debug build first
 ```
 
 If both an emulator and a simulator are running, choose one with `maestro --device <id> test …`. Set `MAESTRO_CLI_NO_ANALYTICS=1` to stop Maestro sending usage data.

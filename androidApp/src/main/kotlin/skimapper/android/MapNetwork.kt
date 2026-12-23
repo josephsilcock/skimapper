@@ -1,6 +1,8 @@
 package skimapper.android
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
@@ -24,9 +26,12 @@ object MapNetwork {
         // Otherwise MapLibre holds requests back in airplane mode, and they wouldn't be counted.
         MapLibre.setConnected(true)
 
+        // Without this permission, OkHttp crashes the app instead of failing the request.
+        val mayConnect = context.checkSelfPermission(Manifest.permission.INTERNET) == PackageManager.PERMISSION_GRANTED
         val provider = original ?: MapLibre.getModuleProvider().also { original = it }
         MapLibre.setModuleProvider(object : ModuleProvider by provider {
-            override fun createHttpRequest(): HttpRequest = CountedRequest(provider.createHttpRequest(), block)
+            override fun createHttpRequest(): HttpRequest =
+                CountedRequest(provider.createHttpRequest(), block || !mayConnect)
         })
     }
 
