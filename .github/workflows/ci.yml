@@ -20,8 +20,32 @@ env:
   GRADLE_WRAPPER_SHA256: 3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98
 
 jobs:
+  changes:
+    name: Find what changed
+    runs-on: ubuntu-24.04
+    outputs:
+      android: ${{ steps.paths.outputs.android }}
+      ios: ${{ steps.paths.outputs.ios }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Compare with the base branch
+        id: paths
+        run: |
+          files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          shared='^(core|resorts|maestro|gradle|\.github/workflows)/|^(build|settings)\.gradle\.kts$|^gradle\.properties$|^gradlew'
+          for app in android ios; do
+            if grep -qE "$shared|^${app}App/" <<< "$files"; then echo "$app=true"; else echo "$app=false"; fi
+          done | tee -a "$GITHUB_OUTPUT"
+
   android:
     name: Core and Android app
+    needs: changes
+    # GitHub counts a skipped job as passed, so run it if finding the changes failed.
+    if: ${{ !cancelled() && needs.changes.outputs.android != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -91,7 +115,8 @@ jobs:
   ios:
     name: Core and iPhone app
     # GitHub's Mac runners are too scarce and slow for now: docs/features/019-iphone-job-in-ci.md
-    if: false
+    needs: changes
+    if: ${{ false && !cancelled() && needs.changes.outputs.ios != 'false' }}
     runs-on: xcode-27
     timeout-minutes: 60
     env:
