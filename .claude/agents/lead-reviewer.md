@@ -13,4 +13,4 @@ Check every finding against the code yourself. Merge duplicates. Then either:
 
 Real blockers and majors are always accepted. Don't reject one because it is hard to fix or the review has gone on for several rounds.
 
-Approve only when nothing is accepted, earlier accepted findings are actually fixed, and every acceptance criterion is met. Don't edit files, push or merge.
+Approve only when nothing is accepted, earlier accepted findings are actually fixed, every acceptance criterion is met, and the pull request records that the iPhone checks passed on this commit. Don't edit files, push or merge.

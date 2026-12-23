@@ -129,7 +129,7 @@ Check each one on both the iOS Simulator and the Android emulator, unless it say
 16. At the largest system text size, list text isn't cut off and every part of the screen can still be reached.
 17. A release build of each app has no diagnostics section and ignores the launch options.
 18. The core's tests cover reading the resort file, rejecting a damaged file or unknown format version, and the expected route. They also cover not skiing uphill, not riding a lift down, finding no route, and recovering from an interrupted copy. They run on the JVM and on an iOS simulator.
-19. A pull request runs CI, which tests the core, builds both apps and runs the same Maestro flow against each. A failing test in any of these fails CI.
+19. A pull request runs CI, which tests the core, builds the Android app and runs the Maestro flow against it. A failing test in any of these fails CI. The iPhone app gets the same checks on a Mac before merging, until [feature 019](019-iphone-job-in-ci.md) brings its CI job back.
 20. Someone with the listed tools can build and run both apps by following the repository's instructions.
 
 Criteria 1 to 20 can be met without a real phone. The feature proves the stack only once the maintainer's check below has also passed.

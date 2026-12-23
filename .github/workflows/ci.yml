@@ -90,11 +90,12 @@ jobs:
 
   ios:
     name: Core and iPhone app
-    # Not xcode-27, whose simulators overload the runner: docs/features/019-xcode-27-in-ci.md
-    runs-on: macos-26
+    # GitHub's Mac runners are too scarce and slow for now: docs/features/019-iphone-job-in-ci.md
+    if: false
+    runs-on: xcode-27
     timeout-minutes: 60
     env:
-      SIMULATOR: iPhone 17 Pro
+      SIMULATOR: iPhone 18 Pro
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

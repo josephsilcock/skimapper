@@ -59,7 +59,21 @@ maestro test maestro/resort.yaml                         # Either app. Install a
 
 If both an emulator and a simulator are running, choose one with `maestro --device <id> test …`. Set `MAESTRO_CLI_NO_ANALYTICS=1` to stop Maestro sending usage data.
 
-CI runs all of these on every pull request.
+On every pull request, CI tests the core on the JVM, then builds, lints and tests the Android app. Its iPhone job is [skipped for now](features/019-iphone-job-in-ci.md), so before merging, run the iPhone checks on a Mac, on the commit to be merged:
+
+```sh
+./gradlew :core:iosSimulatorArm64Test
+cd iosApp
+xcodegen generate
+for configuration in Release Debug; do
+  xcodebuild build -quiet -project SkiMapper.xcodeproj -scheme SkiMapper -configuration "$configuration" \
+    -destination "platform=iOS Simulator,name=iPhone 18 Pro" -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+done
+cd ..
+xcrun simctl bootstatus "iPhone 18 Pro" -b
+xcrun simctl install "iPhone 18 Pro" iosApp/build/Build/Products/Debug-iphonesimulator/SkiMapper.app
+maestro test maestro/resort.yaml
+```
 
 GitHub won't start a workflow whose actions aren't in `.github/workflows/actions.lock`. After changing which actions a workflow uses, update it with GitHub's [`gh actions-lock`](https://github.com/github/gh-actions-lock) extension. `--no-narrow` keeps the full commit SHAs in the workflow:
 
