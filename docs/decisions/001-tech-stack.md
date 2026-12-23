@@ -1,15 +1,17 @@
 # 001: Tech stack
 
-Decided December 2026, when this file was merged. The map choice depends on the [offline map test](#test-this-first) passing.
+Decided December 2026, when this file was merged.
 
 ## Decision
 
 | Part | Choice |
 |---|---|
-| App | Expo (React Native) with TypeScript |
-| Map | MapLibre React Native, in an Expo development build |
-| Routing | Our own TypeScript code, running on the phone |
-| Resort data | A build job turns OpenSkiData into one versioned file per resort, plus a manifest listing them |
+| iPhone app | Swift and SwiftUI |
+| Android app | Kotlin and Jetpack Compose |
+| Shared core | Kotlin Multiplatform, used by both apps |
+| Map | MapLibre Native on each platform, with one shared map style |
+| Routing | In the shared core, running on the phone |
+| Resort data | A Kotlin build job turns OpenSkiData into one versioned file per resort, plus a manifest listing them |
 | Base map | Protomaps extracts, stored with our own files |
 | Backend | One Cloudflare Worker in TypeScript. It serves the resort files and a small API for live lift data |
 | Large files | Cloudflare R2, only if a file exceeds the Worker's 25 MiB limit |
@@ -34,30 +36,59 @@ The first version needs only the resort files. The live API arrives with feature
 
 A backend doesn't give us the right to use a source's data. Each source needs its terms checked before we add an adapter.
 
-## Why Expo
+## What is shared
 
-| | Expo | Flutter | Swift and Kotlin |
+| Shared core | Separate in each app |
+|---|---|
+| Resort data model and file reading | Screens, navigation and gestures |
+| Routing, difficulty limits and directions | Drawing the map and highlighting routes |
+| Search | Location, background tracking and permissions |
+| Downloading, storing and updating resorts | Notifications, widgets and other platform features |
+| Calling the live data API | Accessibility behaviour |
+| What each screen shows, as plain state | How it looks |
+
+If both apps need the same rule, it belongs in the core. The apps turn the core's state into native screens and send user actions back.
+
+The resort build job uses the same core, so it can check that each resort really can be routed before publishing it.
+
+The Worker is TypeScript and can't use the core. The resort file and API formats are therefore defined once as JSON Schema, and both sides are tested against it.
+
+## Why native
+
+| | Native with a shared core | Expo | Flutter |
 |---|---|---|---|
-| Codebases | One | One | Two |
-| Offline map from local files | Partly documented, has open bugs | Best documented | Most direct |
-| Agent-driven testing | One Maestro suite | One Maestro suite, needs extra labelling | Best platform tools, but two apps to test |
-| CodeQL scans the app code | Yes, no build needed | No, Dart isn't supported | Yes, but not with Xcode 27 yet |
-| Updates without an app release | EAS Update, 1,000 monthly users free | Shorebird, 5,000 patch installs a month free | No equivalent found |
+| Screens to build | Two sets | One | One |
+| Logic to build | Once | Once | Once |
+| Map library | MapLibre Native directly | Wrapper with open [crash bugs](https://github.com/maplibre/maplibre-react-native/issues/1738) | Wrapper |
+| Background location | The platform's own | Library | Plugin |
+| CodeQL scans the app code | Yes, with version limits | Yes | No |
+| Code updates without an app release | No | Yes | Yes |
 
-Flutter is a close second. Expo wins on security scanning and on being easier for agents to test. Native would mean building and testing every feature twice.
+Maps and location are the heart of this app, and native removes a layer of third-party code from both. It also gives the best base for live guidance, battery life and platform features such as widgets.
 
-All three draw maps with the same MapLibre engine, and nothing we found rules any of them out.
+What it costs us:
 
-## Test this first
+- Every screen is built, reviewed and tested twice, and the two apps can drift apart. A feature isn't done until it meets its acceptance criteria on both.
+- Code fixes need an app store release. New resorts and data fixes don't.
 
-We found no proof that MapLibre React Native can load a complete downloaded map from local files on real iPhones and Android phones. That means the style, runs and lifts, base map, fonts and icons together. Offline use is a first-version feature, so test this before building anything on top of it.
+Kotlin Multiplatform is [stable on Android and iOS](https://kotlinlang.org/docs/multiplatform/supported-platforms.html). Its direct [Swift export](https://kotlinlang.org/docs/native-swift-export.html) is still in beta, so keep the part of the core that Swift calls small and simple.
 
-It passes if one resort, downloaded by the app, displays correctly in airplane mode after a restart, on a real iPhone and a real Android phone. If it fails and there is no reasonable workaround, switch the app to Flutter with `maplibre_gl`. The data, hosting and services stay the same.
+## Versions
 
-Known problems to design around:
+Kotlin, Xcode and CodeQL don't all line up yet:
 
-- Don't use MapLibre's offline packs. They have open [crash](https://github.com/maplibre/maplibre-react-native/issues/1646) and [startup](https://github.com/maplibre/maplibre-react-native/issues/1699) bugs. Download our own files instead.
-- On iOS, an error while updating map data or moving the camera [can crash the app](https://github.com/maplibre/maplibre-react-native/issues/1738). This matters most for live guidance.
+- CodeQL [scans Kotlin up to 2.4.2x and Swift up to 6.3](https://codeql.github.com/docs/codeql-overview/supported-languages-and-frameworks/), and [can't scan compiled code with Xcode 27](https://blog.github.com/changelog/2026-10-19-codeql-changes-for-macos-27-xcode-27-and-swift-6-4/).
+- Kotlin 2.4.21 is [listed for Xcode up to 26.4, and 2.5.0 for Xcode 27.0](https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html).
+
+Start with Kotlin 2.4.21 if it builds with the installed Xcode, because CodeQL can then scan the core and the Android app on Linux. Otherwise use 2.5.0 and accept no Kotlin scanning until CodeQL catches up. Scan Swift in CI with Xcode 26 for as long as the iPhone app builds with it.
+
+## Prove this first
+
+Build a bare version of both apps that download one resort, display it from local files and find one route using the shared core. That means the style, runs and lifts, base map, fonts and icons together. It has to work in airplane mode after a restart, on a real iPhone and a real Android phone.
+
+This proves the parts fit together before features depend on them. If the map fails, change how resorts are packaged, not the framework.
+
+Download our own files instead of using MapLibre's offline packs, which [don't support the PMTiles format](https://maplibre.org/maplibre-native/android/examples/data/PMTiles/) our base map uses.
 
 ## What the data means for features
 
@@ -77,6 +108,7 @@ This is our reading of the licences, not legal advice.
 ## Testing limits
 
 - Test tools can't see runs and lifts drawn on the map. Provide an accessible list of visible runs and lifts, which also helps screen reader users, and expose the map's state in test builds.
+- Give matching controls the same identifier in both apps, so that one Maestro test can cover both.
 - The iOS Simulator has no supported way to turn off the network. Use a switch in test builds, and check on a real iPhone before release.
 - Maestro doesn't support real iPhones, so those checks are manual.
 
@@ -88,5 +120,4 @@ Everything above has a free tier that should cover an early version.
 - A domain we control is worth buying before launch, so that hosting can move without breaking installed apps.
 - The Worker's free plan allows 100,000 API requests a day and 10 ms of processing time for each. Waiting for a source doesn't count, but parsing a large web page might exceed it. Serving resort files is free and unlimited.
 - Sentry's free plan allows one user and 5,000 errors a month. PostHog's allows 1 million events a month.
-- If Expo's own location tracking isn't reliable enough for live guidance, the main paid alternative is $399 for one app.
 - We haven't confirmed whether Cloudflare or Sentry need a payment card to sign up.
