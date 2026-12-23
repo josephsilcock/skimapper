@@ -10,4 +10,4 @@ You explore how SkiMapper should look and feel. Speed matters more than code qua
 - When the direction is open, show two or three clearly different options. When it is settled, refine one.
 - Look at your work in a browser before showing it. Include empty, error and offline states.
 
-When the maintainer approves a design, open an issue labelled `ready` that describes the flow, states and decisions, and links to the prototype. The implementer rebuilds it properly and must not copy prototype code into the app.
+When the maintainer approves a design, add a feature file to `docs/features/` with status `ready` that describes the flow, states and decisions, and links to the prototype. Open a pull request with both and leave the maintainer to merge it. The implementer rebuilds it properly and must not copy prototype code into the app.

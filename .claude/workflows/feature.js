@@ -1,7 +1,7 @@
 export const meta = {
   name: 'feature',
-  description: 'Take one GitHub issue through spec, build, six-lens review and merge',
-  whenToUse: 'When the maintainer asks to build a specific issue. Pass the issue number.',
+  description: 'Take one feature file through spec, build, six-lens review and merge',
+  whenToUse: 'When the maintainer asks to build a specific feature. Pass its number, plus any answers to earlier questions.',
   phases: [
     { title: 'Spec', detail: 'write the spec or return questions' },
     { title: 'Build', detail: 'implement, then fix accepted findings' },
@@ -56,26 +56,18 @@ const DECISION = object({
 })
 const MERGE = object({ merged: { type: 'boolean' }, detail: { type: 'string' } })
 
-const issue = Number(args && typeof args === 'object' ? args.issue : args)
-if (!Number.isInteger(issue) || issue < 1) throw new Error('Pass an issue number, for example 12 or {"issue": 12}')
+const input = args && typeof args === 'object' ? args : { feature: args }
+const number = Number(input.feature)
+if (!Number.isInteger(number) || number < 1) throw new Error('Pass a feature number, for example 1 or {"feature": 1, "answers": "..."}')
+const feature = String(number).padStart(3, '0')
 
-const label = (add) =>
-  `Set the issue's pipeline label to "${add}" and remove any other pipeline label (idea, ready, building, needs-input, merged, qa-passed, qa-failed).`
-
-async function stop(reason, details) {
-  await agent(
-    `Issue #${issue} needs the maintainer. Post one short issue comment giving the reason and every item below, then: ${label('needs-input')}\n` +
-      `Do nothing else.\nReason: ${reason}\nItems: ${JSON.stringify(details)}`,
-    { label: 'ask maintainer', effort: 'low' },
-  )
-  return { status: 'needs_input', issue, reason, details }
-}
+const stop = (reason, details) => ({ status: 'needs_input', feature, reason, details })
 
 phase('Spec')
 const spec = await agent(
-  `Write the spec for issue #${issue}. If it is ready, post it as an issue comment starting "## Spec" (or update the existing one) and: ${label('building')}\n` +
-    'If you need answers, return status needs_input with the questions and post nothing.',
-  { agentType: 'spec-writer', label: `spec #${issue}`, schema: SPEC },
+  `Write the spec for feature ${feature}. If it is ready, return its full text. If you need answers, return status needs_input with the questions.` +
+    (input.answers ? `\n\nThe maintainer's answers to earlier questions:\n${JSON.stringify(input.answers)}` : ''),
+  { agentType: 'spec-writer', label: `spec ${feature}`, schema: SPEC },
 )
 if (!spec) return stop('The spec step failed.', [])
 if (spec.status !== 'ready') return stop('The spec has open questions.', spec.questions)
@@ -86,7 +78,7 @@ let build
 
 for (let round = 1; round <= MAX_ROUNDS; round++) {
   build = await agent(
-    `Issue #${issue}, round ${round}.\n\nSpec:\n${spec.spec}\n\n` +
+    `Feature ${feature}, round ${round}.\n\nSpec:\n${spec.spec}\n\n` +
       (round === 1
         ? 'Build it and open the pull request.'
         : `Fix these accepted review findings on pull request #${build.pr} and push:\n${JSON.stringify(accepted)}`),
@@ -96,7 +88,7 @@ for (let round = 1; round <= MAX_ROUNDS; round++) {
   if (build.status !== 'done' || !build.pr || !build.headSha) return stop('The build is blocked.', build.blockers)
 
   const target =
-    `Pull request #${build.pr} for issue #${issue}, at commit ${build.headSha}, checked out in .claude/worktrees/issue-${issue}.\n\n` +
+    `Pull request #${build.pr} for feature ${feature}, at commit ${build.headSha}, checked out in .claude/worktrees/feature-${feature}.\n\n` +
     `Spec:\n${spec.spec}\n\nImplementer's notes:\n${build.summary}\n\n` +
     `Already rejected by the lead reviewer. Raise these again only with new evidence:\n${JSON.stringify(rejected)}\n\n`
 
@@ -131,11 +123,11 @@ for (let round = 1; round <= MAX_ROUNDS; round++) {
       `Merge pull request #${build.pr} only if its head is still ${build.headSha} and no check is failing or pending. ` +
         `Use: gh pr merge ${build.pr} --squash --match-head-commit ${build.headSha}\n` +
         'Never use --admin, change repository settings or push. If it cannot merge, return merged: false and say why.\n' +
-        `After merging, confirm that GitHub shows it as merged, then remove the worktree .claude/worktrees/issue-${issue} and: ${label('merged')}`,
+        `After merging, confirm that GitHub shows it as merged, then remove the worktree .claude/worktrees/feature-${feature}.`,
       { label: `merge #${build.pr}`, phase: 'Merge', schema: MERGE },
     )
     if (!merge || !merge.merged) return stop('The change was approved but did not merge.', [merge ? merge.detail : 'The merge step failed.'])
-    return { status: 'merged', issue, pr: build.pr, rounds: round, rejected }
+    return { status: 'merged', feature, pr: build.pr, rounds: round, rejected }
   }
   if (!accepted.length) return stop('The lead reviewer did not approve but listed nothing to fix.', [])
 }
