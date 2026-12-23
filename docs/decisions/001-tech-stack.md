@@ -61,7 +61,7 @@ The Worker is TypeScript and can't use the core. The resort file and API formats
 | Logic to build | Once | Once | Once |
 | Map library | MapLibre Native directly | Wrapper with open [crash bugs](https://github.com/maplibre/maplibre-react-native/issues/1738) | Wrapper |
 | Background location | The platform's own | Library | Plugin |
-| CodeQL scans the app code | Yes, with version limits | Yes | No |
+| CodeQL scans the app code | Not yet, see [Versions](#versions) | Yes | No |
 | Code updates without an app release | No | Yes | Yes |
 
 Maps and location are the heart of this app, and native removes a layer of third-party code from both. It also gives the best base for live guidance, battery life and platform features such as widgets.
@@ -75,12 +75,14 @@ Kotlin Multiplatform is [stable on Android and iOS](https://kotlinlang.org/docs/
 
 ## Versions
 
-Kotlin, Xcode and CodeQL don't all line up yet:
+Use the latest stable version of everything, including Kotlin, Xcode and libraries. Don't use betas, and don't hold a version back to suit a scanning tool.
 
-- CodeQL [scans Kotlin up to 2.4.2x and Swift up to 6.3](https://codeql.github.com/docs/codeql-overview/supported-languages-and-frameworks/), and [can't scan compiled code with Xcode 27](https://blog.github.com/changelog/2026-10-19-codeql-changes-for-macos-27-xcode-27-and-swift-6-4/).
-- Kotlin 2.4.21 is [listed for Xcode up to 26.4, and 2.5.0 for Xcode 27.0](https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html).
+CodeQL can't scan the Kotlin or Swift code yet:
 
-Start with Kotlin 2.4.21 if it builds with the installed Xcode, because CodeQL can then scan the core and the Android app on Linux. Otherwise use 2.5.0 and accept no Kotlin scanning until CodeQL catches up. Scan Swift in CI with Xcode 26 for as long as the iPhone app builds with it.
+- It [supports Kotlin up to 2.4.2x and Swift up to 6.3](https://codeql.github.com/docs/codeql-overview/supported-languages-and-frameworks/). The latest Kotlin is 2.5.0.
+- It [can't scan compiled code with Xcode 27](https://blog.github.com/changelog/2026-10-19-codeql-changes-for-macos-27-xcode-27-and-swift-6-4/).
+
+Add each language once CodeQL supports the version we use, and make its check required after the first clean scan. Look at CodeQL's supported versions whenever we upgrade Kotlin or Xcode. Until then, limit CodeQL to the languages it can scan, such as the Worker's TypeScript, so that it doesn't fail on every pull request.
 
 ## Prove this first
 
