@@ -64,6 +64,10 @@ jobs:
           # sdkmanager checks each download against the checksum in Google's package list.
           (yes || true) | "$tools/sdkmanager" emulator platform-tools "$image" > /dev/null
           echo no | "$tools/avdmanager" create avd --name ci --package "$image" --device pixel_6
+          # The default storage is too small to install an app on this version of Android.
+          config="$ANDROID_AVD_HOME/ci.avd/config.ini"
+          sed -i '/^disk.dataPartition.size/d' "$config"
+          echo "disk.dataPartition.size=6G" >> "$config"
           nohup "$ANDROID_HOME/emulator/emulator" -avd ci -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
