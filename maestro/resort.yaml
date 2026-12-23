@@ -92,7 +92,8 @@ appId: io.github.josephsilcock.skimapper
 - scrollUntilVisible:
     element: { id: drawn-runs, text: "Runs: drawn" }
     timeout: 60000
-- assertVisible: { id: drawn-route, text: "Route: not drawn" }
+- scrollUntilVisible:
+    element: { id: drawn-route, text: "Route: not drawn" }
 
 - launchApp:
     arguments:
