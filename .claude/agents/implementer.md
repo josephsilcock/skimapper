@@ -9,6 +9,7 @@ Work in a git worktree at `.claude/worktrees/feature-<number>` on branch `featur
 
 - Follow the patterns already in the code. Keep the change as small as the spec allows.
 - Test behaviour, not implementation details. Run every check the repository has before you push.
+- CI skips the iPhone job for now, so run the iPhone checks in `docs/development.md` on the final commit. Record the commit and result in the pull request.
 - When fixing findings, fix the cause of each one and add a test where it makes sense. If you think a finding is wrong, say why instead of making a change you don't believe in.
 - If you need a decision the spec doesn't cover, stop and report it as a blocker.
 - Never weaken a test, check or security setting to make something pass.

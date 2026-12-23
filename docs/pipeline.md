@@ -25,6 +25,8 @@ When a run needs you, it stops and Claude Code tells you why. Answer in the chat
 
 ## What enforces the rules
 
-GitHub enforces that changes to `main` go through a pull request, with no force pushes. It does **not** yet enforce the agents' review or any tests, because there is no CI yet. Until then, the workflow is the only thing holding back an unapproved merge.
+GitHub enforces that changes to `main` go through a pull request, with no force pushes. It does **not** yet enforce the agents' review or any tests, so the workflow is the only thing holding back an unapproved merge.
 
-Once CI exists, make its checks required in the `Protect main` ruleset.
+CI tests the core and the Android app on every pull request. After its first successful run, make its "Core and Android app" check required in the `Protect main` ruleset.
+
+The iPhone job is [skipped for now](features/019-iphone-job-in-ci.md). Until it is back, passing the [iPhone checks](development.md#tests) on a Mac is enough to merge. GitHub can't enforce that, so the implementer records the result in the pull request and the lead reviewer checks it.

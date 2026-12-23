@@ -1,0 +1,33 @@
+# Expects every part of the map to be drawn, without the network. LOADED_FROM is where the resort came from.
+appId: io.github.josephsilcock.skimapper
+---
+# Down to the section quickly, then back to its first row in case that went past it.
+- scrollUntilVisible:
+    element: { id: diagnostic-network }
+    timeout: 60000
+    speed: 80
+- scrollUntilVisible:
+    element: { id: diagnostic-resort }
+    direction: UP
+    speed: 15
+- assertVisible: { id: diagnostic-resort, text: "Resort: ${LOADED_FROM}" }
+- scrollUntilVisible: { element: { id: diagnostic-map }, speed: 15 }
+- extendedWaitUntil:
+    visible: { id: diagnostic-map, text: "Map: ready" }
+    timeout: 30000
+
+# The whole section may not fit on the screen, so each row is brought into view before its text is checked.
+- scrollUntilVisible: { element: { id: drawn-base-map }, speed: 15 }
+- assertVisible: { id: drawn-base-map, text: "Base map: drawn" }
+- scrollUntilVisible: { element: { id: drawn-runs }, speed: 15 }
+- assertVisible: { id: drawn-runs, text: "Runs: drawn" }
+- scrollUntilVisible: { element: { id: drawn-lifts }, speed: 15 }
+- assertVisible: { id: drawn-lifts, text: "Lifts: drawn" }
+- scrollUntilVisible: { element: { id: drawn-labels }, speed: 15 }
+- assertVisible: { id: drawn-labels, text: "Labels: drawn" }
+- scrollUntilVisible: { element: { id: drawn-icons }, speed: 15 }
+- assertVisible: { id: drawn-icons, text: "Icons: drawn" }
+- scrollUntilVisible: { element: { id: drawn-route }, speed: 15 }
+- assertVisible: { id: drawn-route, text: "Route: drawn" }
+- scrollUntilVisible: { element: { id: diagnostic-network }, speed: 15 }
+- assertVisible: { id: diagnostic-network, text: "Network requests: 0" }

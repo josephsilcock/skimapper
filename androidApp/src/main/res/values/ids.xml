@@ -1,0 +1,4 @@
+<resources>
+    <!-- The same as ElementId.MAP in the core. A view inside Compose can't use a test tag. -->
+    <item name="map" type="id" />
+</resources>

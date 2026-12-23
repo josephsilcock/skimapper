@@ -1,0 +1,150 @@
+package skimapper.android
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import skimapper.core.ElementId
+import skimapper.core.ListRow
+import skimapper.core.MapCamera
+import skimapper.core.MapState
+import skimapper.core.ResortScreen
+import skimapper.core.Wording
+import skimapper.core.diagnosticRows
+
+@Composable
+fun ResortScreenView(screen: ResortScreen, onTryAgain: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .safeDrawingPadding()
+            .semantics { testTagsAsResourceId = true },
+    ) {
+        when (screen) {
+            ResortScreen.Loading -> CentredMessage(Wording.LOADING, ElementId.LOADING)
+            is ResortScreen.Message -> CentredMessage(screen.text, ElementId.MESSAGE) {
+                if (screen.canRetry) {
+                    Button(onTryAgain, Modifier.testTag(ElementId.TRY_AGAIN)) { Text(Wording.TRY_AGAIN) }
+                }
+            }
+            is ResortScreen.Ready -> ResortView(screen)
+        }
+    }
+}
+
+@Composable
+private fun CentredMessage(text: String, id: String, action: @Composable () -> Unit = {}) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text,
+            Modifier.testTag(id).semantics { liveRegion = LiveRegionMode.Polite },
+            textAlign = TextAlign.Center,
+        )
+        action()
+    }
+}
+
+@Composable
+private fun ResortView(resort: ResortScreen.Ready) {
+    var mapState by remember(resort) { mutableStateOf(MapState.LOADING) }
+    var drawn by remember(resort) { mutableStateOf(emptySet<String>()) }
+    var camera by remember(resort) { mutableStateOf<MapCamera?>(null) }
+
+    Column {
+        Box(Modifier.fillMaxWidth().fillMaxHeight(0.4f)) {
+            if (mapState == MapState.FAILED) {
+                CentredMessage(Wording.MAP_FAILED, ElementId.MAP_FAILED)
+            } else {
+                ResortMap(
+                    resort,
+                    onState = { mapState = it },
+                    onDrawn = { drawn = it },
+                    onCamera = { camera = it },
+                    Modifier.fillMaxSize(),
+                )
+            }
+        }
+        Text(
+            resort.credit,
+            Modifier.testTag(ElementId.CREDIT).padding(horizontal = 16.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall,
+        )
+        HorizontalDivider()
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag(ElementId.LIST)) {
+            heading(Wording.ROUTE_HEADING)
+            if (resort.steps.isEmpty()) {
+                item { Text(Wording.NO_ROUTE, Modifier.testTag(ElementId.NO_ROUTE).padding(16.dp, 8.dp)) }
+            }
+            rows(resort.steps)
+            heading(Wording.LIFTS_HEADING)
+            rows(resort.lifts)
+            heading(Wording.RUNS_HEADING)
+            rows(resort.runs)
+            if (BuildConfig.DEBUG) {
+                heading(Wording.DIAGNOSTICS_HEADING)
+                rows(diagnosticRows(resort.loadedFrom, mapState, drawn, camera, MapNetwork.requests))
+            }
+        }
+    }
+}
+
+private fun LazyListScope.heading(text: String) = item {
+    Text(
+        text,
+        Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleMedium,
+    )
+}
+
+private fun LazyListScope.rows(rows: List<ListRow>) = items(rows, key = { it.id }) { row ->
+    // One label, so that TalkBack reads the name, kind and difficulty together.
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics {
+                testTag = row.id
+                contentDescription = row.label
+            }
+            .padding(16.dp, 8.dp),
+    ) {
+        Text(row.title)
+        row.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    }
+}

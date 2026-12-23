@@ -1,0 +1,147 @@
+name: CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MAESTRO_VERSION: 2.14.0
+  MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
+  MAESTRO_CLI_NO_ANALYTICS: 1
+  XCODEGEN_VERSION: 2.49.1
+  XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+  # The jar that Gradle publishes for the version in gradle-wrapper.properties.
+  GRADLE_WRAPPER_SHA256: 3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98
+
+jobs:
+  android:
+    name: Core and Android app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the Gradle wrapper and use Java 25
+        run: |
+          echo "$GRADLE_WRAPPER_SHA256  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
+          echo "JAVA_HOME=$JAVA_HOME_25_X64" >> "$GITHUB_ENV"
+
+      - name: Test the core on the JVM
+        run: ./gradlew :core:jvmTest
+
+      - name: Build and lint the Android app
+        run: ./gradlew :core:lintAndroidMain :androidApp:lintDebug :androidApp:assembleDebug :androidApp:assembleRelease
+
+      - name: Install Maestro
+        run: |
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/maestro.zip" \
+            "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Start an emulator
+        run: |
+          # Otherwise avdmanager and the emulator look for devices in different folders.
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+          image="system-images;android-36;google_apis;x86_64"
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          # sdkmanager checks each download against the checksum in Google's package list.
+          (yes || true) | "$tools/sdkmanager" emulator platform-tools "$image" > /dev/null
+          echo no | "$tools/avdmanager" create avd --name ci --package "$image" --device pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd ci -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          "$ANDROID_HOME/platform-tools/adb" start-server
+          nohup "$ANDROID_HOME/platform-tools/adb" wait-for-device logcat -b all > "$RUNNER_TEMP/logcat.txt" 2>&1 &
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
+            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          # A slow emulator can show "isn't responding" messages about Android itself, on top of the app.
+          "$ANDROID_HOME/platform-tools/adb" shell settings put global hide_error_dialogs 1
+
+      - name: Test the Android app
+        run: |
+          "$ANDROID_HOME/platform-tools/adb" install androidApp/build/outputs/apk/debug/androidApp-debug.apk
+          maestro test maestro/resort.yaml --test-output-dir "$RUNNER_TEMP/maestro-output"
+
+      - name: Keep the evidence of a failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-failure
+          path: |
+            core/build/reports
+            ${{ runner.temp }}/maestro-output
+            ${{ runner.temp }}/emulator.log
+            ${{ runner.temp }}/logcat.txt
+
+  ios:
+    name: Core and iPhone app
+    # GitHub's Mac runners are too scarce and slow for now: docs/features/019-iphone-job-in-ci.md
+    if: false
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      SIMULATOR: iPhone 18 Pro
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the Gradle wrapper and use Java 25
+        run: |
+          echo "$GRADLE_WRAPPER_SHA256  gradle/wrapper/gradle-wrapper.jar" | shasum -a 256 --check
+          echo "JAVA_HOME=$JAVA_HOME_25_arm64" >> "$GITHUB_ENV"
+
+      - name: Install XcodeGen and Maestro
+        run: |
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/maestro.zip" \
+            "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 --check
+          echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | shasum -a 256 --check
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Test the core on an iOS simulator
+        run: ./gradlew :core:iosSimulatorArm64Test
+
+      - name: Build the iPhone app
+        working-directory: iosApp
+        run: |
+          xcodegen generate
+          for configuration in Release Debug; do
+            xcodebuild build -quiet -project SkiMapper.xcodeproj -scheme SkiMapper -configuration "$configuration" \
+              -destination "platform=iOS Simulator,name=$SIMULATOR" -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+          done
+
+      - name: Test the iPhone app
+        run: |
+          xcrun simctl bootstatus "$SIMULATOR" -b
+          xcrun simctl install "$SIMULATOR" iosApp/build/Build/Products/Debug-iphonesimulator/SkiMapper.app
+          maestro test maestro/resort.yaml --test-output-dir "$RUNNER_TEMP/maestro-output"
+
+      - name: Keep the evidence of a failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-failure
+          path: |
+            core/build/reports
+            ${{ runner.temp }}/maestro-output
