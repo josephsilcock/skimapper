@@ -70,6 +70,7 @@ jobs:
           echo "disk.dataPartition.size=6G" >> "$config"
           nohup "$ANDROID_HOME/emulator/emulator" -avd ci -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          nohup "$ANDROID_HOME/platform-tools/adb" wait-for-device logcat -b all > "$RUNNER_TEMP/logcat.txt" 2>&1 &
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
             'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           # A slow emulator can show "isn't responding" messages about Android itself, on top of the app.
@@ -89,6 +90,7 @@ jobs:
             core/build/reports
             ${{ runner.temp }}/maestro-output
             ${{ runner.temp }}/emulator.log
+            ${{ runner.temp }}/logcat.txt
 
   ios:
     name: Core and iPhone app
