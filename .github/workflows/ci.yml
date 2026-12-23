@@ -95,6 +95,8 @@ jobs:
             'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           # A slow emulator can show "isn't responding" messages about Android itself, on top of the app.
           "$ANDROID_HOME/platform-tools/adb" shell settings put global hide_error_dialogs 1
+          # Installing while Android is still busy starting up can overload the emulator and crash it.
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" shell am wait-for-broadcast-idle
 
       - name: Test the Android app
         run: |
