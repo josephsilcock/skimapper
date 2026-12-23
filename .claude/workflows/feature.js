@@ -28,6 +28,7 @@ const SPEC = object({
   status: { enum: ['ready', 'needs_input'] },
   spec: { type: 'string' },
   questions: strings,
+  split: { type: 'array', items: { type: 'string' }, description: 'New feature files this one was split into, in build order, as "<number>: <title>"' },
 })
 const BUILD = object({
   status: { enum: ['done', 'blocked'] },
@@ -51,7 +52,10 @@ const FINDINGS = object({
 })
 const DECISION = object({
   approved: { type: 'boolean' },
-  accepted: { type: 'array', items: object({ problem: { type: 'string' }, requiredChange: { type: 'string' } }) },
+  accepted: {
+    type: 'array',
+    items: object({ severity: { enum: ['blocker', 'major', 'minor'] }, problem: { type: 'string' }, requiredChange: { type: 'string' } }),
+  },
   rejected: { type: 'array', items: object({ problem: { type: 'string' }, reason: { type: 'string' } }) },
 })
 const MERGE = object({ merged: { type: 'boolean' }, detail: { type: 'string' } })
@@ -61,7 +65,8 @@ const number = Number(input.feature)
 if (!Number.isInteger(number) || number < 1) throw new Error('Pass a feature number, for example 1 or {"feature": 1, "answers": "..."}')
 const feature = String(number).padStart(3, '0')
 
-const stop = (reason, details) => ({ status: 'needs_input', feature, reason, details })
+let split = []
+const stop = (reason, details) => ({ status: 'needs_input', feature, reason, details, split })
 
 phase('Spec')
 const spec = await agent(
@@ -70,13 +75,18 @@ const spec = await agent(
   { agentType: 'spec-writer', label: `spec ${feature}`, schema: SPEC },
 )
 if (!spec) return stop('The spec step failed.', [])
+split = spec.split
+if (split.length) log(`Split off: ${split.join(', ')}`)
 if (spec.status !== 'ready') return stop('The spec has open questions.', spec.questions)
 
 let accepted = []
 const rejected = []
 let build
+let onlyMinor = false
 
-for (let round = 1; round <= MAX_ROUNDS; round++) {
+// Minor fixes are checked by the lead reviewer alone, with one extra round for any left at the end.
+for (let round = 1; round <= MAX_ROUNDS + (onlyMinor ? 1 : 0); round++) {
+  const reviewed = build && build.headSha
   build = await agent(
     `Feature ${feature}, round ${round}.\n\nSpec:\n${spec.spec}\n\n` +
       (round === 1
@@ -93,7 +103,7 @@ for (let round = 1; round <= MAX_ROUNDS; round++) {
     `Already rejected by the lead reviewer. Raise these again only with new evidence:\n${JSON.stringify(rejected)}\n\n`
 
   // The lead reviewer needs every lens at once to merge duplicates.
-  const names = Object.keys(LENSES)
+  const names = onlyMinor ? [] : Object.keys(LENSES)
   const reviews = await parallel(
     names.map((lens) => () =>
       agent(`${target}Your lens is ${lens}. ${LENSES[lens]}`, {
@@ -108,28 +118,32 @@ for (let round = 1; round <= MAX_ROUNDS; round++) {
   if (missing.length) return stop('Some reviews did not finish, so the change cannot be approved.', missing)
 
   const findings = names.flatMap((lens, i) => reviews[i].findings.map((f) => ({ lens, ...f })))
-  log(`Round ${round}: ${findings.length} findings`)
+  log(onlyMinor ? `Round ${round}: the lead reviewer is checking minor fixes` : `Round ${round}: ${findings.length} findings`)
 
   const decision = await agent(
-    `${target}Accepted last round, so check these are fixed:\n${JSON.stringify(accepted)}\n\nFindings this round:\n${JSON.stringify(findings)}`,
+    `${target}Accepted last round, so check these are fixed:\n${JSON.stringify(accepted)}\n\n` +
+      (onlyMinor
+        ? `These were all minor, so you are the only reviewer this round. Review everything that changed since ${reviewed}.`
+        : `Findings this round:\n${JSON.stringify(findings)}`),
     { agentType: 'lead-reviewer', label: `decision round ${round}`, phase: 'Review', schema: DECISION },
   )
   if (!decision) return stop('The lead review failed.', [`Round ${round}`])
   rejected.push(...decision.rejected)
   accepted = decision.accepted
+  onlyMinor = accepted.length > 0 && accepted.every((f) => f.severity === 'minor')
 
   if (decision.approved && !accepted.length) {
     const merge = await agent(
       `Merge pull request #${build.pr} only if its head is still ${build.headSha} and no check is failing or pending. ` +
         `Use: gh pr merge ${build.pr} --squash --match-head-commit ${build.headSha}\n` +
-        'Never use --admin, change repository settings or push. If it cannot merge, return merged: false and say why.\n' +
+        'Never use --admin, change repository settings, rerun a failed check or push. If it cannot merge, return merged: false and say why.\n' +
         `After merging, confirm that GitHub shows it as merged, then remove the worktree .claude/worktrees/feature-${feature}.`,
       { label: `merge #${build.pr}`, phase: 'Merge', schema: MERGE },
     )
     if (!merge || !merge.merged) return stop('The change was approved but did not merge.', [merge ? merge.detail : 'The merge step failed.'])
-    return { status: 'merged', feature, pr: build.pr, rounds: round, rejected }
+    return { status: 'merged', feature, pr: build.pr, rounds: round, rejected, split }
   }
   if (!accepted.length) return stop('The lead reviewer did not approve but listed nothing to fix.', [])
 }
 
-return stop(`Still not approved after ${MAX_ROUNDS} rounds.`, accepted.map((f) => f.problem))
+return stop('Still not approved after the last round.', accepted.map((f) => f.problem))
