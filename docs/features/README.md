@@ -1,10 +1,11 @@
 # Features
 
-One file per feature, named `<number>-<short-name>.md`, for example `001-resort-map.md`. Numbers have three digits and are never reused.
+One file per feature, named `<number>-<short-name>.md`, for example `002-resort-map.md`. Numbers have three digits and are never reused.
 
 ```markdown
 ---
 status: ready
+release: first
 ---
 
 # Resort map
@@ -23,6 +24,8 @@ Only while the spec is waiting for answers.
 
 Written by the qa agent.
 ```
+
+`release` is `first` for the first version of the app, or `later`.
 
 A feature that fixes a QA failure also has `fixes: "001"` in its frontmatter, giving the number of the feature that failed.
 
