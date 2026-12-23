@@ -15,8 +15,11 @@ import kotlin.test.assertTrue
 class ResortLoaderTest {
     private val directory = temporaryDirectory()
 
-    private suspend fun load(fault: PackageFault? = null, source: PackageSource = realPackage) =
-        ResortLoader(source, directory.toString(), fault).load()
+    private suspend fun load(
+        fault: PackageFault? = null,
+        source: PackageSource = realPackage,
+        country: String? = null,
+    ) = ResortLoader(source, directory.toString(), fault, country).load()
 
     @Test
     fun showsTheResortFromItsStoredCopy() = runTest {
@@ -43,12 +46,58 @@ class ResortLoaderTest {
     }
 
     @Test
-    fun opensTheMapOnTheWholeRoute() = runTest {
+    fun opensTheMapOnTheWholeResortWithOrWithoutARoute() = runTest {
+        val lines = realResort.runs.map { it.line } + realResort.lifts.map { it.line }
         val area = assertIs<ResortScreen.Ready>(load()).mapArea
-        for (point in routeLine(realResort.findRoute().orEmpty())) {
+        for (point in lines.flatten()) {
             assertTrue(point.longitude in area.west..area.east && point.latitude in area.south..area.north, "$point")
         }
+        assertEquals(area, assertIs<ResortScreen.Ready>(load(PackageFault.NO_ROUTE)).mapArea)
     }
+
+    @Test
+    fun theKeyHasTheRouteOnlyIfThereIsOne() = runTest {
+        val key = assertIs<ResortScreen.Ready>(load()).key.map { it.words }
+        assertEquals(
+            listOf("Green (novice)", "Blue (easy)", "Red (intermediate)", "Black (advanced)", "Lift", "Route"),
+            key,
+        )
+        assertEquals(key - "Route", assertIs<ResortScreen.Ready>(load(PackageFault.NO_ROUTE)).key.map { it.words })
+    }
+
+    @Test
+    fun theCountryChangesTheMapKeyStepsAndListTogether() = runTest {
+        val screen = assertIs<ResortScreen.Ready>(load(country = "US"))
+        val profs = ListRow("run-les-profs", "Les Profs", "Run, Black diamond (advanced)")
+
+        assertTrue(profs in screen.runs)
+        assertTrue(profs.copy(id = "step-5") in screen.steps)
+        assertTrue("Black diamond (advanced)" in screen.key.map { it.words })
+        assertEquals(realResort.runs.map { signFor(it.difficulty, "US").colour }, runColours(screen))
+
+        val normal = assertIs<ResortScreen.Ready>(load())
+        assertEquals("Already stored", normal.loadedFrom, "It shouldn't change the stored package")
+        assertEquals(realResort.runs.map { signFor(it.difficulty, "CH").colour }, runColours(normal))
+    }
+
+    @Test
+    fun aCountryThatIsNotListedLooksLikeVerbier() = runTest {
+        val normal = assertIs<ResortScreen.Ready>(load())
+        val other = assertIs<ResortScreen.Ready>(load(country = "ZZ"))
+        assertEquals(normal.key, other.key)
+        assertEquals(normal.steps, other.steps)
+        assertEquals(normal.runs, other.runs)
+        assertEquals(normal.resortGeoJson, other.resortGeoJson)
+    }
+
+    private fun runColours(screen: ResortScreen.Ready) =
+        Json.parseToJsonElement(screen.resortGeoJson).jsonObject.getValue("features").jsonArray
+            .map { it.jsonObject.getValue("properties").jsonObject }
+            .filter { it.getValue("kind").jsonPrimitive.content == "run" }
+            .map { run ->
+                val rgb = run.getValue("colour").jsonPrimitive.content.removePrefix("#").toInt(16)
+                RunColour.entries.single { it.rgb == rgb }
+            }
 
     @Test
     fun drawsTheWholeRouteAsOneLine() = runTest {

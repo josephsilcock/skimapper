@@ -1,6 +1,7 @@
 {
   "formatVersion": 1,
   "name": "Verbier",
+  "country": "CH",
   "licence": "This file is published under the Open Database License (ODbL) 1.0: https://opendatacommons.org/licenses/odbl/1-0/",
   "credit": "Runs and lifts: OpenSkiData, from OpenSkiMap.org. Data © OpenStreetMap contributors, under the ODbL. Base map: Protomaps.",
   "route": {"start":[7.2335907,46.0936237],"end":[7.2412586,46.0979224]},

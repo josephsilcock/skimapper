@@ -17,7 +17,7 @@ import skimapper.core.createResortLoader
 class MainActivity : ComponentActivity() {
     private val model: ResortViewModel by viewModels {
         val fault = PackageFault.fromOption(launchOption(LaunchOption.BREAK_PACKAGE))
-        val loader = createResortLoader(applicationContext, fault)
+        val loader = createResortLoader(applicationContext, fault, launchOption(LaunchOption.COUNTRY))
         viewModelFactory { initializer { ResortViewModel(loader) } }
     }
 

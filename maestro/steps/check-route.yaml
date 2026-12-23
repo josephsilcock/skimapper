@@ -2,13 +2,28 @@
 appId: io.github.josephsilcock.skimapper
 ---
 - extendedWaitUntil:
-    visible: { id: step-1, text: "Médran 2, Lift" }
+    visible: { id: key-novice, text: "Green \\(novice\\)" }
     timeout: 30000
+- assertVisible: { id: key-easy, text: "Blue \\(easy\\)" }
+- assertVisible: { id: key-intermediate, text: "Red \\(intermediate\\)" }
+- assertVisible: { id: key-advanced, text: "Black \\(advanced\\)" }
+- assertVisible: { id: key-lift, text: "Lift" }
+- assertVisible: { id: key-route, text: "Route" }
+- assertNotVisible: { id: key-expert }
 - assertVisible: { id: map, text: "Map of Verbier" }
 - assertVisible: { id: credit, text: ".*OpenSkiData.*OpenSkiMap.org.*OpenStreetMap contributors.*ODbL.*Protomaps.*" }
-- assertVisible: { id: step-2, text: "Walk" }
-- assertVisible: { id: step-3, text: "Mix, Run, Red \\(intermediate\\)" }
-- assertVisible: { id: step-4, text: "Route des Ruinettes, Run, Blue \\(easy\\)" }
+- scrollUntilVisible:
+    element: { id: step-1, text: "Médran 2, Lift" }
+    speed: 15
+- scrollUntilVisible:
+    element: { id: step-2, text: "Walk" }
+    speed: 15
+- scrollUntilVisible:
+    element: { id: step-3, text: "Mix, Run, Red \\(intermediate\\)" }
+    speed: 15
+- scrollUntilVisible:
+    element: { id: step-4, text: "Route des Ruinettes, Run, Blue \\(easy\\)" }
+    speed: 15
 - scrollUntilVisible:
     element: { id: step-5, text: "Les Profs, Run, Black \\(advanced\\)" }
     speed: 15

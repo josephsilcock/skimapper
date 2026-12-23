@@ -6,10 +6,10 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** The data for the map style's `resort` source. Its properties are what the style's layers select on. */
+/** The data for the map style's `resort` source. The style's layers use its properties. */
 internal fun resortGeoJson(resort: ResortFile): String = featureCollection(
     resort.runs.map { run ->
-        feature(lineString(run.line), "run", run.name, run.difficulty)
+        feature(lineString(run.line), "run", run.name, signFor(run.difficulty, resort.country).colour)
     } + resort.lifts.flatMap { lift ->
         listOf(
             feature(lineString(lift.line), "lift", lift.name),
@@ -48,14 +48,14 @@ private fun featureCollection(features: List<JsonObject>): String = buildJsonObj
     put("features", JsonArray(features))
 }.toString()
 
-private fun feature(geometry: JsonObject, kind: String, name: String?, difficulty: Difficulty? = null) =
+private fun feature(geometry: JsonObject, kind: String, name: String?, colour: RunColour? = null) =
     buildJsonObject {
         put("type", "Feature")
         put("geometry", geometry)
         put("properties", buildJsonObject {
             put("kind", kind)
             name?.let { put("name", it) }
-            difficulty?.let { put("difficulty", it.name.lowercase()) }
+            colour?.let { put("colour", "#" + it.rgb.toString(16).padStart(6, '0')) }
         })
     }
 

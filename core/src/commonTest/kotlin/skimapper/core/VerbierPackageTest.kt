@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -14,7 +15,6 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.test.Test
-import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -106,31 +106,43 @@ class VerbierPackageTest {
         assertEquals(emptyList(), MapPart.entries.flatMap { it.layers } - layers.toSet())
     }
 
+    /** The style must use this property, because the country decides which colour goes with each difficulty. */
     @Test
-    fun styleHasAColourForEveryDifficulty() {
-        // ["match", ["get", property], case, colour, case, colour, …, fallback], where a case can be a list of values.
-        val runs = style.getValue("layers").jsonArray.map { it.jsonObject }
-            .single { it.getValue("id").jsonPrimitive.content == "runs" }
-        val match = runs.getValue("paint").jsonObject.getValue("line-color").jsonArray
-        assertEquals("match", match[0].jsonPrimitive.content)
-        val (get, property) = match[1].jsonArray.map { it.jsonPrimitive.content }
-        assertEquals("get", get)
-        val cases = match.subList(2, match.size - 1).chunked(2).flatMap { (case, _) -> strings(case) }
+    fun styleDrawsEachRunInTheColourItIsGiven() {
+        assertEquals("""["to-color",["get","colour"]]""", paint("runs").getValue("line-color").toString())
 
-        fun valuesDrawn(resort: ResortFile) = Json.parseToJsonElement(resortGeoJson(resort))
-            .jsonObject.getValue("features").jsonArray
-            .map { it.jsonObject.getValue("properties").jsonObject }
-            .filter { it.getValue("kind").jsonPrimitive.content == "run" }
-            .map { it[property]?.jsonPrimitive?.content }
-
-        val values = valuesDrawn(resort)
-        assertEquals(resort.runs.size, values.size)
-        assertEquals(emptyList(), values.filter { it !in cases })
         for (difficulty in Difficulty.entries) {
-            val value = valuesDrawn(resort.copy(runs = listOf(resort.runs.first().copy(difficulty = difficulty))))
-            assertContains(cases, value.single(), "$difficulty would be drawn in the fallback colour")
+            val changed = resort.copy(runs = listOf(resort.runs.first().copy(difficulty = difficulty)), lifts = emptyList())
+            val run = Json.parseToJsonElement(resortGeoJson(changed)).jsonObject.getValue("features").jsonArray.single()
+            assertEquals(
+                hex(signFor(difficulty, resort.country).colour.rgb),
+                run.jsonObject.getValue("properties").jsonObject.getValue("colour").jsonPrimitive.content,
+            )
         }
     }
+
+    @Test
+    fun theKeyMatchesTheStyle() {
+        val lifts = paint("lifts")
+        assertEquals(hex(KeyLine.LIFT.colour), lifts.getValue("line-color").jsonPrimitive.content)
+        // The style measures dashes in line widths.
+        val width = lifts.getValue("line-width").jsonPrimitive.double
+        assertEquals(KeyLine.LIFT.dashes, lifts.getValue("line-dasharray").jsonArray.map { it.jsonPrimitive.double * width })
+        assertEquals(KeyLine.LIFT.width, width)
+        assertEquals(hex(KeyLine.ROUTE.colour), paint("route").getValue("line-color").jsonPrimitive.content)
+        assertEquals(hex(KeyLine.BACKGROUND), paint("basemap-earth").getValue("fill-color").jsonPrimitive.content)
+    }
+
+    @Test
+    fun theRouteIsDrawnUnderneathTheRunsAndLifts() {
+        val layers = style.getValue("layers").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
+        assertTrue(layers.indexOf("route") < minOf(layers.indexOf("runs"), layers.indexOf("lifts")), "$layers")
+    }
+
+    private fun paint(layer: String): JsonObject = style.getValue("layers").jsonArray.map { it.jsonObject }
+        .single { it.getValue("id").jsonPrimitive.content == layer }.getValue("paint").jsonObject
+
+    private fun hex(rgb: Int) = "#" + rgb.toString(16).padStart(6, '0')
 
     @Test
     fun cameraLimitsMatchTheBaseMap() {
@@ -143,8 +155,8 @@ class VerbierPackageTest {
     }
 
     @Test
-    fun cameraLimitsLeaveRoomForTheWholeRoute() {
-        val area = MapArea.around(routeLine(resort.findRoute().orEmpty()))
+    fun cameraLimitsLeaveRoomForTheWholeResort() {
+        val area = MapArea.around(resort.runs.flatMap { it.line } + resort.lifts.flatMap { it.line })
         val limit = BaseMap.AREA
         assertTrue(area.west > limit.west && area.east < limit.east)
         assertTrue(area.south > limit.south && area.north < limit.north)

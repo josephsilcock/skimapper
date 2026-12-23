@@ -26,38 +26,24 @@ appId: io.github.josephsilcock.skimapper
     timeout: 60000
     speed: 15
 
+# Where the map opened, to compare with opening it without a route.
+- runFlow: steps/copy-view.yaml
+- evalScript: ${output.openingZoom = output.zoom; output.openingCentre = output.centre}
+
+- runFlow: steps/zoom-in.yaml
 - runFlow:
     file: steps/check-diagnostics.yaml
     env:
       LOADED_FROM: Copied this launch
 
-# The map zooms and pans. These rows change only when the map stops moving.
-- scrollUntilVisible:
-    element: { id: diagnostic-centre, text: "Centre: \\d.*" }
-    timeout: 60000
-- assertVisible: { id: diagnostic-zoom, text: "Zoom: \\d.*" }
-- copyTextFrom: { id: diagnostic-zoom }
-- evalScript: ${output.openingZoom = maestro.copiedText}
-# Android ignores two taps that are too close together or too far apart, so a slow emulator may need another go.
-- repeat:
-    times: 5
-    while:
-      visible: { id: diagnostic-zoom, text: "${output.openingZoom}" }
-    commands:
-      - doubleTapOn: { id: map, delay: 200 }
-      - waitForAnimationToEnd
-- assertNotVisible: { id: diagnostic-zoom, text: "${output.openingZoom}" }
-- assertVisible: { id: diagnostic-zoom }
-
-# Read after zooming, because a double tap can move the centre too.
-- copyTextFrom: { id: diagnostic-centre }
-- evalScript: ${output.zoomedCentre = maestro.copiedText}
+# The map pans.
+- runFlow: steps/copy-view.yaml
 - swipe:
     from: { id: map }
     direction: LEFT
     duration: 1000
 - extendedWaitUntil:
-    notVisible: { id: diagnostic-centre, text: "${output.zoomedCentre}" }
+    notVisible: { id: diagnostic-centre, text: "${output.centre}" }
     timeout: 10000
 - assertVisible: { id: diagnostic-centre }
 
@@ -73,6 +59,7 @@ appId: io.github.josephsilcock.skimapper
     arguments:
       blockNetwork: "true"
 - runFlow: steps/check-route.yaml
+- runFlow: steps/zoom-in.yaml
 - runFlow:
     file: steps/check-diagnostics.yaml
     env:
@@ -119,6 +106,8 @@ appId: io.github.josephsilcock.skimapper
     visible: { id: no-route, text: "No route found." }
     timeout: 30000
 - assertVisible: { id: map }
+- assertVisible: { id: key-lift, text: "Lift" }
+- assertNotVisible: { id: key-route }
 - assertNotVisible: { id: step-1 }
 - scrollUntilVisible:
     element: { id: lift-medran-2 }
@@ -129,6 +118,8 @@ appId: io.github.josephsilcock.skimapper
     timeout: 60000
 - scrollUntilVisible:
     element: { id: drawn-route, text: "Route: not drawn" }
+- runFlow: steps/copy-view.yaml
+- assertTrue: ${output.zoom == output.openingZoom && output.centre == output.openingCentre}
 
 - launchApp:
     arguments:
@@ -137,9 +128,31 @@ appId: io.github.josephsilcock.skimapper
     visible: { id: map-failed, text: "Couldn't load the map." }
     timeout: 30000
 - assertNotVisible: { id: map }
+- assertVisible: { id: key-route, text: "Route" }
 - assertVisible: { id: step-1 }
 - scrollUntilVisible:
     element: { id: lift-medran-2 }
+    timeout: 60000
+    speed: 15
+
+# Another country's words for the same difficulties.
+- launchApp:
+    arguments:
+      country: US
+- extendedWaitUntil:
+    visible: { id: key-easy, text: "Green \\(easy\\)" }
+    timeout: 30000
+- assertVisible: { id: key-novice, text: "Green \\(novice\\)" }
+- assertVisible: { id: key-intermediate, text: "Blue \\(intermediate\\)" }
+- assertVisible: { id: key-advanced, text: "Black diamond \\(advanced\\)" }
+- scrollUntilVisible:
+    element: { id: step-3, text: "Mix, Run, Blue \\(intermediate\\)" }
+    speed: 15
+- scrollUntilVisible:
+    element: { id: step-5, text: "Les Profs, Run, Black diamond \\(advanced\\)" }
+    speed: 15
+- scrollUntilVisible:
+    element: { id: run-attelas, text: "Attelas, Run, Blue \\(intermediate\\)" }
     timeout: 60000
     speed: 15
 
@@ -159,6 +172,7 @@ appId: io.github.josephsilcock.skimapper
 # A normal launch recovers from all of that.
 - launchApp
 - runFlow: steps/check-route.yaml
+- runFlow: steps/zoom-in.yaml
 - runFlow:
     file: steps/check-diagnostics.yaml
     env:

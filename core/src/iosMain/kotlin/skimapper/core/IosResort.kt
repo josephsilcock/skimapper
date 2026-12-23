@@ -19,7 +19,7 @@ import platform.Foundation.NSUserDomainMask
  * need escaping in the map's file addresses. iOS can move the app's folders, so this looks them up at each launch.
  */
 @OptIn(ExperimentalForeignApi::class)
-fun createResortLoader(fault: PackageFault?): ResortLoader {
+fun createResortLoader(fault: PackageFault?, countryOverride: String?): ResortLoader {
     val library = NSFileManager.defaultManager.URLsForDirectory(NSLibraryDirectory, NSUserDomainMask).first() as NSURL
     val storage = library.URLByAppendingPathComponent("resorts", isDirectory = true)!!
     NSFileManager.defaultManager.createDirectoryAtURL(storage, true, null, null)
@@ -33,5 +33,6 @@ fun createResortLoader(fault: PackageFault?): ResortLoader {
         },
         storageDirectory = storage.path!!,
         fault = fault,
+        countryOverride = countryOverride,
     )
 }

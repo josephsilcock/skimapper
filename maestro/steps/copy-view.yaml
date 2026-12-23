@@ -1,0 +1,12 @@
+# Puts the map's zoom and centre in output.zoom and output.centre. They change only when the map stops moving.
+appId: io.github.josephsilcock.skimapper
+---
+- scrollUntilVisible:
+    element: { id: diagnostic-centre, text: "Centre: \\d.*" }
+    timeout: 60000
+    speed: 80
+- assertVisible: { id: diagnostic-zoom, text: "Zoom: \\d.*" }
+- copyTextFrom: { id: diagnostic-zoom }
+- evalScript: ${output.zoom = maestro.copiedText}
+- copyTextFrom: { id: diagnostic-centre }
+- evalScript: ${output.centre = maestro.copiedText}
