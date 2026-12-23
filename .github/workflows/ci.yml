@@ -58,19 +58,13 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-          # The latest stable Android. No job runs the app on the older versions it supports.
-          image="system-images;android-37.2;google_apis;x86_64"
+          image="system-images;android-36;google_apis;x86_64"
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           # sdkmanager checks each download against the checksum in Google's package list.
           (yes || true) | "$tools/sdkmanager" emulator platform-tools "$image" > /dev/null
           echo no | "$tools/avdmanager" create avd --name ci --package "$image" --device pixel_6
-          # The default storage is too small to install an app on this version of Android.
-          config="$ANDROID_AVD_HOME/ci.avd/config.ini"
-          sed -i '/^disk.dataPartition.size/d' "$config"
-          echo "disk.dataPartition.size=6G" >> "$config"
-          # Without GLDirectMem, this Android's display process crashes over and over (hasReadColorBufferDma in its log).
           nohup "$ANDROID_HOME/emulator/emulator" -avd ci -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu software -feature GLDirectMem > "$RUNNER_TEMP/emulator.log" 2>&1 &
+            -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
           "$ANDROID_HOME/platform-tools/adb" start-server
           nohup "$ANDROID_HOME/platform-tools/adb" wait-for-device logcat -b all > "$RUNNER_TEMP/logcat.txt" 2>&1 &
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
