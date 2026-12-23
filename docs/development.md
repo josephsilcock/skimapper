@@ -59,7 +59,9 @@ maestro test maestro/resort.yaml                         # Either app. Install a
 
 If both an emulator and a simulator are running, choose one with `maestro --device <id> test …`. Set `MAESTRO_CLI_NO_ANALYTICS=1` to stop Maestro sending usage data.
 
-On every pull request, CI tests the core on the JVM, then builds, lints and tests the Android app. Its iPhone job is [skipped for now](features/019-iphone-job-in-ci.md), so before merging, run the iPhone checks on a Mac, on the commit to be merged. They stop at the first failure:
+When a pull request changes the Android app or something both apps use, CI tests the core on the JVM, then builds, lints and tests the Android app. The `changes` job in `.github/workflows/ci.yml` lists the paths, so update it when you add code somewhere new.
+
+The iPhone job is [skipped for now](features/019-iphone-job-in-ci.md). If a pull request changes the iPhone app or something both apps use, run the iPhone checks on a Mac before merging, on the commit to be merged. They stop at the first failure:
 
 ```sh
 (
