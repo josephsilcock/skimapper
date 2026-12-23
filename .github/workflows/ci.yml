@@ -68,8 +68,9 @@ jobs:
           config="$ANDROID_AVD_HOME/ci.avd/config.ini"
           sed -i '/^disk.dataPartition.size/d' "$config"
           echo "disk.dataPartition.size=6G" >> "$config"
+          # Without GLDirectMem, this Android's display process crashes over and over (hasReadColorBufferDma in its log).
           nohup "$ANDROID_HOME/emulator/emulator" -avd ci -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu software > "$RUNNER_TEMP/emulator.log" 2>&1 &
+            -gpu software -feature GLDirectMem > "$RUNNER_TEMP/emulator.log" 2>&1 &
           "$ANDROID_HOME/platform-tools/adb" start-server
           nohup "$ANDROID_HOME/platform-tools/adb" wait-for-device logcat -b all > "$RUNNER_TEMP/logcat.txt" 2>&1 &
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
