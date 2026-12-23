@@ -27,6 +27,7 @@ class MapKeyTest {
             ),
             key.map { it.id to it.words },
         )
+        assertEquals(listOf(KeyLine.LIFT, KeyLine.ROUTE), key.takeLast(2).map { it.line })
     }
 
     @Test

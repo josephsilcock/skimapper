@@ -47,11 +47,12 @@ class ResortLoaderTest {
 
     @Test
     fun opensTheMapOnTheWholeResortWithOrWithoutARoute() = runTest {
-        val lines = realResort.runs.map { it.line } + realResort.lifts.map { it.line }
+        val points = (realResort.runs.map { it.line } + realResort.lifts.map { it.line }).flatten()
         val area = assertIs<ResortScreen.Ready>(load()).mapArea
-        for (point in lines.flatten()) {
-            assertTrue(point.longitude in area.west..area.east && point.latitude in area.south..area.north, "$point")
-        }
+        assertEquals(points.minOf { it.longitude }, area.west)
+        assertEquals(points.minOf { it.latitude }, area.south)
+        assertEquals(points.maxOf { it.longitude }, area.east)
+        assertEquals(points.maxOf { it.latitude }, area.north)
         assertEquals(area, assertIs<ResortScreen.Ready>(load(PackageFault.NO_ROUTE)).mapArea)
     }
 

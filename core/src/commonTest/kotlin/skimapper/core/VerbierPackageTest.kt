@@ -137,6 +137,20 @@ class VerbierPackageTest {
     fun theRouteIsDrawnUnderneathTheRunsAndLifts() {
         val layers = style.getValue("layers").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
         assertTrue(layers.indexOf("route") < minOf(layers.indexOf("runs"), layers.indexOf("lifts")), "$layers")
+
+        val route = widthStops("route")
+        val runs = widthStops("runs")
+        assertEquals(runs.keys, route.keys)
+        for ((zoom, width) in runs) {
+            assertTrue(route.getValue(zoom) >= width + 4, "The runs would hide the route at zoom $zoom")
+        }
+    }
+
+    /** The line's width at each zoom that the style gives one for. */
+    private fun widthStops(layer: String): Map<Double, Double> {
+        val width = paint(layer).getValue("line-width").jsonArray
+        assertEquals("""["interpolate",["linear"],["zoom"]]""", JsonArray(width.take(3)).toString())
+        return width.drop(3).map { it.jsonPrimitive.double }.chunked(2).associate { (zoom, value) -> zoom to value }
     }
 
     private fun paint(layer: String): JsonObject = style.getValue("layers").jsonArray.map { it.jsonObject }
