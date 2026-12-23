@@ -19,7 +19,7 @@ A new feature file doesn't have to be on `main` before you build it. If it exist
 2. **Build:** `implementer` builds it, sets the status to `built` and opens a pull request.
 3. **Review:** six `lens-reviewer` agents run at once, covering correctness, testing, architecture, documentation, security and NFRs. `lead-reviewer` decides which findings must be fixed.
 4. **Repeat** steps 2 and 3 until the lead approves, for at most four rounds. When only minor fixes are left, the lead checks them alone, with one extra round if needed.
-5. **Merge** the exact commit that was approved. The code, spec and new status reach `main` together.
+5. **Merge** the exact commit that was approved, once CI passes. This is automatic, so the run doesn't ask you first. The code, spec and new status reach `main` together.
 
 When a run needs you, it stops and Claude Code tells you why. Answer in the chat and ask it to continue. It passes your answers to the next run, which reuses the existing spec, branch and pull request.
 
@@ -27,6 +27,6 @@ When a run needs you, it stops and Claude Code tells you why. Answer in the chat
 
 GitHub enforces that changes to `main` go through a pull request, with no force pushes. It does **not** enforce the agents' review, so the workflow is the only thing holding back an unapproved merge.
 
-CI tests the core and the Android app on every pull request. The `Protect main` ruleset won't allow a merge until its "Core and Android app" check passes.
+CI tests the core and the Android app when a pull request could affect them. The `Protect main` ruleset won't allow a merge until its "Core and Android app" check passes or is skipped because nothing relevant changed.
 
-The iPhone job is [skipped for now](features/019-iphone-job-in-ci.md). Until it is back, passing the [iPhone checks](development.md#tests) on a Mac is enough to merge. GitHub can't enforce that, so the implementer records the result in the pull request and the lead reviewer checks it.
+The iPhone job is [skipped for now](features/019-iphone-job-in-ci.md). Until it is back, a pull request that could affect the iPhone app needs to pass the [iPhone checks](development.md#tests) on a Mac before merging. GitHub can't enforce that, so the implementer records the result in the pull request and the lead reviewer checks it.

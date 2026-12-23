@@ -9,4 +9,6 @@ Put the files from feature 020 online, with a list of the resorts available, so 
 
 Publishing a new or corrected resort shouldn't need an app release. Choosing a resort (001), downloading it (007) and updating it (008) are the app's side of this.
 
+The Worker needs its own CI job, which runs only when the Worker changes, like the app jobs.
+
 The maintainer has to create the Cloudflare account.
