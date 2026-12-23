@@ -59,6 +59,12 @@ If both an emulator and a simulator are running, choose one with `maestro --devi
 
 CI runs all of these on every pull request.
 
+GitHub won't start a workflow whose actions aren't in `.github/workflows/actions.lock`. After changing which actions a workflow uses, update it with GitHub's [`gh actions-lock`](https://github.com/github/gh-actions-lock) extension. `--no-narrow` keeps the full commit SHAs in the workflow:
+
+```sh
+gh actions-lock --no-narrow
+```
+
 ## Debug builds
 
 The list ends with a diagnostics section, which says where the resort was loaded from, which parts of the map are drawn in the current view, and how many network requests the map has tried to make. Release builds don't have it, and ignore these launch options:
