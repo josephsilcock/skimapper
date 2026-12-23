@@ -31,14 +31,37 @@ appId: io.github.josephsilcock.skimapper
     env:
       LOADED_FROM: Copied this launch
 
-# Everything is still drawn after moving around the map.
-- doubleTapOn: { id: map }
-- waitForAnimationToEnd
+# The map zooms and pans. These rows change only when the map stops moving.
+- scrollUntilVisible:
+    element: { id: diagnostic-centre, text: "Centre: \\d.*" }
+    timeout: 60000
+- assertVisible: { id: diagnostic-zoom, text: "Zoom: \\d.*" }
+- copyTextFrom: { id: diagnostic-zoom }
+- evalScript: ${output.openingZoom = maestro.copiedText}
+# Android ignores two taps that are too close together or too far apart, so a slow emulator may need another go.
+- repeat:
+    times: 5
+    while:
+      visible: { id: diagnostic-zoom, text: "${output.openingZoom}" }
+    commands:
+      - doubleTapOn: { id: map, delay: 200 }
+      - waitForAnimationToEnd
+- assertNotVisible: { id: diagnostic-zoom, text: "${output.openingZoom}" }
+- assertVisible: { id: diagnostic-zoom }
+
+# Read after zooming, because a double tap can move the centre too.
+- copyTextFrom: { id: diagnostic-centre }
+- evalScript: ${output.zoomedCentre = maestro.copiedText}
 - swipe:
     from: { id: map }
     direction: LEFT
     duration: 1000
-- waitForAnimationToEnd
+- extendedWaitUntil:
+    notVisible: { id: diagnostic-centre, text: "${output.zoomedCentre}" }
+    timeout: 10000
+- assertVisible: { id: diagnostic-centre }
+
+# Everything is still drawn after that.
 - runFlow:
     file: steps/check-diagnostics.yaml
     env:
@@ -68,6 +91,18 @@ appId: io.github.josephsilcock.skimapper
     visible: { id: message, text: "Couldn't load this resort." }
     timeout: 30000
 - assertNotVisible: { id: map }
+
+# Try again works once the package can be read.
+- launchApp:
+    arguments:
+      breakPackage: unreadable-once
+- extendedWaitUntil:
+    visible: { id: message, text: "Couldn't load this resort." }
+    timeout: 30000
+- tapOn: { id: try-again }
+- extendedWaitUntil:
+    visible: { id: step-1 }
+    timeout: 30000
 
 - launchApp:
     arguments:

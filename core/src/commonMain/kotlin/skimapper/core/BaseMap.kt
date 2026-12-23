@@ -1,0 +1,12 @@
+package skimapper.core
+
+/** How far the packaged base map goes. Both apps keep the camera within this, because there is nothing beyond it. */
+object BaseMap {
+    /**
+     * Zooming out further would show places far away, whose names can need characters that aren't in the packaged font.
+     */
+    const val MIN_ZOOM = 11.0
+
+    /** The area that was cut from Protomaps' map. */
+    val AREA = MapArea(west = 7.190, south = 46.064, east = 7.282, north = 46.122)
+}

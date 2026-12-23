@@ -109,6 +109,14 @@ class RouteFinderTest {
     }
 
     @Test
+    fun settlesATieBetweenRunsOnTheSamePoints() {
+        val runs = listOf(run("A", top, middle, bottom), run("C", top, middle, bottom))
+        for (order in listOf(runs, runs.reversed())) {
+            assertEquals(listOf("A"), resort(top, bottom, order).findRoute().names())
+        }
+    }
+
+    @Test
     fun joinsPiecesOfOneRunIntoOneStep() {
         val runs = listOf(run("run-1", top, middle, name = "Mix"), run("run-2", middle, bottom, name = "Mix"))
         val steps = resort(top, bottom, runs).findRoute()

@@ -2,11 +2,13 @@ import MapLibre
 import SkiMapperCore
 import SwiftUI
 
-/// Draws the resort. `onDrawn` says which parts are drawn in the current view, in debug builds only.
+/// Draws the resort. In debug builds only, `onDrawn` says which of the style's layers are drawn in the current view, and
+/// `onCamera` says where the map is each time it stops moving.
 struct ResortMap: UIViewRepresentable {
     let resort: ResortScreenReady
     let onState: (MapState) -> Void
-    let onDrawn: (Set<MapPart>) -> Void
+    let onDrawn: (Set<String>) -> Void
+    let onCamera: (MapCamera) -> Void
 
     /// MapLibre crashes if it is given a style that isn't JSON, so check this before showing the map.
     static func canRead(style: String) -> Bool {
@@ -29,7 +31,7 @@ struct ResortMap: UIViewRepresentable {
         // VoiceOver reads the map as one item, and the list says what is on it.
         map.accessibilityElementsHidden = true
         #if DEBUG
-        context.coordinator.watchDrawnParts(of: map)
+        context.coordinator.watchDrawnLayers(of: map)
         #endif
         return FittedMapView(map: map, area: resort.mapArea)
     }
@@ -74,20 +76,27 @@ struct ResortMap: UIViewRepresentable {
         private(set) var watching: Task<Void, Never>?
 
         /// Checks all the time, because a map with a missing file may never become idle.
-        func watchDrawnParts(of map: MLNMapView) {
+        func watchDrawnLayers(of map: MLNMapView) {
             watching = Task { [weak self, weak map] in
                 while (try? await Task.sleep(for: .seconds(1))) != nil {
                     guard let self, let map else { return }
-                    parent.onDrawn(drawnParts(map))
+                    parent.onDrawn(drawnLayers(map))
                 }
             }
         }
 
         /// Asks MapLibre what it rendered, instead of assuming that a layer in the style has been drawn.
-        private func drawnParts(_ map: MLNMapView) -> Set<MapPart> {
-            Set(MapPart.entries.filter { part in
-                !map.visibleFeatures(in: map.bounds, styleLayerIdentifiers: Set(part.layers)).isEmpty
+        private func drawnLayers(_ map: MLNMapView) -> Set<String> {
+            Set(MapPart.companion.allLayers.filter { layer in
+                !map.visibleFeatures(in: map.bounds, styleLayerIdentifiers: [layer]).isEmpty
             })
+        }
+
+        func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
+            let centre = mapView.centerCoordinate
+            parent.onCamera(
+                MapCamera(zoom: mapView.zoomLevel, latitude: centre.latitude, longitude: centre.longitude)
+            )
         }
         #endif
     }
@@ -115,11 +124,18 @@ final class FittedMapView: UIView {
         guard !isFitted, !bounds.isEmpty else { return }
         isFitted = true
         map.layoutIfNeeded() // Otherwise the map still works from its old size.
-        let bounds = MLNCoordinateBounds(
-            sw: CLLocationCoordinate2D(latitude: area.south, longitude: area.west),
-            ne: CLLocationCoordinate2D(latitude: area.north, longitude: area.east)
-        )
+        map.minimumZoomLevel = BaseMap.shared.MIN_ZOOM
+        map.maximumScreenBounds = BaseMap.shared.AREA.bounds
         let padding = UIEdgeInsets(top: 32, left: 32, bottom: 32, right: 32)
-        map.setVisibleCoordinateBounds(bounds, edgePadding: padding, animated: false, completionHandler: nil)
+        map.setVisibleCoordinateBounds(area.bounds, edgePadding: padding, animated: false, completionHandler: nil)
+    }
+}
+
+private extension MapArea {
+    var bounds: MLNCoordinateBounds {
+        MLNCoordinateBounds(
+            sw: CLLocationCoordinate2D(latitude: south, longitude: west),
+            ne: CLLocationCoordinate2D(latitude: north, longitude: east)
+        )
     }
 }

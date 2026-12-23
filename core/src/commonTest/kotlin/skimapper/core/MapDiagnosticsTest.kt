@@ -1,0 +1,42 @@
+package skimapper.core
+
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+
+class MapDiagnosticsTest {
+    private val allLayers = MapPart.allLayers.toSet()
+
+    private fun rows(drawnLayers: Set<String> = allLayers, camera: MapCamera? = null) =
+        diagnosticRows("Already stored", MapState.READY, drawnLayers, camera, networkRequests = 3).map { it.title }
+
+    @Test
+    fun saysWhatIsDrawnAndWhereTheMapIs() {
+        assertEquals(
+            listOf(
+                "Resort: Already stored", "Map: ready", "Base map: drawn", "Runs: not drawn", "Lifts: drawn",
+                "Labels: drawn", "Icons: drawn", "Route: drawn", "Network requests: 3", "Zoom: 13.26",
+                "Centre: 46.0958, 7.2451",
+            ),
+            rows(allLayers - "runs", MapCamera(zoom = 13.2571, latitude = 46.09584, longitude = 7.24508)),
+        )
+    }
+
+    @Test
+    fun doesNotGuessWhereTheMapIs() {
+        assertEquals(listOf("Zoom: unknown", "Centre: unknown"), rows(camera = null).takeLast(2))
+    }
+
+    @Test
+    fun labelsNeedTheNamesOfBothRunsAndLifts() {
+        assertContains(rows(setOf("run-labels", "lift-labels")), "Labels: drawn")
+        assertContains(rows(allLayers - "run-labels"), "Labels: not drawn")
+        assertContains(rows(allLayers - "lift-labels"), "Labels: not drawn")
+    }
+
+    @Test
+    fun theBaseMapNeedsOnlyOneOfItsLayers() {
+        assertContains(rows(setOf("basemap-roads")), "Base map: drawn")
+        assertContains(rows(emptySet()), "Base map: not drawn")
+    }
+}

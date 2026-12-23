@@ -53,6 +53,23 @@ class ResortLoaderTest {
     }
 
     @Test
+    fun tryingAgainWorksWhenOnlyTheFirstLoadIsUnreadable() = runTest {
+        val loader = ResortLoader(realPackage, directory.toString(), PackageFault.UNREADABLE_ONCE)
+        assertEquals(ResortScreen.Message("Couldn't load this resort.", canRetry = true), loader.load())
+        assertEquals("Copied this launch", assertIs<ResortScreen.Ready>(loader.load()).loadedFrom)
+
+        val nextLaunch = assertIs<ResortScreen.Ready>(load())
+        assertEquals("Copied this launch", nextLaunch.loadedFrom, "The good package should replace it")
+        assertEquals("Already stored", assertIs<ResortScreen.Ready>(load()).loadedFrom)
+    }
+
+    @Test
+    fun keepsFailingWhenThePackageStaysUnreadable() = runTest {
+        val loader = ResortLoader(realPackage, directory.toString(), PackageFault.UNREADABLE)
+        repeat(2) { assertIs<ResortScreen.Message>(loader.load()) }
+    }
+
+    @Test
     fun tryingAgainRepeatsTheCopy() = runTest {
         var failures = 1
         val source = object : PackageSource {
@@ -106,17 +123,5 @@ class ResortLoaderTest {
         assertEquals(null, PackageFault.fromOption(null))
         assertEquals(PackageFault.NO_ROUTE, PackageFault.fromOption("no-route"))
         assertFailsWith<IllegalArgumentException> { PackageFault.fromOption("no-rout") }
-    }
-
-    @Test
-    fun diagnosticsSayWhatIsMissing() {
-        val rows = diagnosticRows("Already stored", MapState.READY, MapPart.entries.toSet() - MapPart.LABELS, 3)
-        assertEquals(
-            listOf(
-                "Resort: Already stored", "Map: ready", "Base map: drawn", "Runs: drawn", "Lifts: drawn",
-                "Labels: not drawn", "Icons: drawn", "Route: drawn", "Network requests: 3",
-            ),
-            rows.map { it.title },
-        )
     }
 }

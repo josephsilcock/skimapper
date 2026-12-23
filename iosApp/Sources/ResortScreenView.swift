@@ -50,7 +50,8 @@ private struct CentredMessage<Action: View>: View {
 private struct ResortView: View {
     let resort: ResortScreenReady
     @State private var mapState: MapState
-    @State private var drawn: Set<MapPart> = []
+    @State private var drawn: Set<String> = []
+    @State private var camera: MapCamera?
 
     init(resort: ResortScreenReady) {
         self.resort = resort
@@ -80,7 +81,7 @@ private struct ResortView: View {
         if mapState == .failed {
             CentredMessage(text: Wording.shared.MAP_FAILED, id: ElementId.shared.MAP_FAILED) {}
         } else {
-            ResortMap(resort: resort, onState: { mapState = $0 }, onDrawn: { drawn = $0 })
+            ResortMap(resort: resort, onState: { mapState = $0 }, onDrawn: { drawn = $0 }, onCamera: { camera = $0 })
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Wording.shared.mapLabel(resortName: resort.resortName))
             .accessibilityIdentifier(ElementId.shared.MAP)
@@ -102,7 +103,8 @@ private struct ResortView: View {
                 rows(MapDiagnosticsKt.diagnosticRows(
                     loadedFrom: resort.loadedFrom,
                     state: mapState,
-                    drawn: drawn,
+                    drawnLayers: drawn,
+                    camera: camera,
                     networkRequests: Int32(MapNetwork.shared.requests)
                 ))
             }

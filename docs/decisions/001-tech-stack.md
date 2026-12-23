@@ -90,6 +90,13 @@ Build a bare version of both apps that download one resort, display it from loca
 
 This proves the parts fit together before features depend on them. If the map fails, change how resorts are packaged, not the framework.
 
+**Status: not proven yet.** [Feature 017](../features/017-prove-the-stack.md) shows it working on simulators, but with files copied from inside the app, not downloaded. The [check on real phones](../development.md#check-it-on-real-phones) is still outstanding. Record its results here:
+
+| Phone | System version | Date | Result |
+|---|---|---|---|
+| iPhone | | | Not checked yet |
+| Android phone | | | Not checked yet |
+
 Download our own files instead of using MapLibre's offline packs, which [don't support the PMTiles format](https://maplibre.org/maplibre-native/android/examples/data/PMTiles/) our base map uses.
 
 ## What the data means for features

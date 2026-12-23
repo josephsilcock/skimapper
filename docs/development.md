@@ -40,6 +40,8 @@ xcodegen generate
 open SkiMapper.xcodeproj
 ```
 
+Xcode's build runs Gradle, so Xcode needs `JAVA_HOME` too. If Xcode is already open, quit it first, then run these commands in a terminal where `JAVA_HOME` is set. Opened from the Dock, Xcode won't have it.
+
 Choose a simulator and press Run. Run `xcodegen generate` again whenever `project.yml` changes or files are added.
 
 If macOS asks to let Xcode use a saved github.com password, you can refuse. The packages are public.
@@ -67,12 +69,13 @@ gh actions-lock --no-narrow
 
 ## Debug builds
 
-The list ends with a diagnostics section, which says where the resort was loaded from, which parts of the map are drawn in the current view, and how many network requests the map has tried to make. Release builds don't have it, and ignore these launch options:
+The list ends with a diagnostics section, which says where the resort was loaded from, which parts of the map are drawn in the current view, how many network requests the map has tried to make, and the map's zoom and centre. Labels count as drawn only if both run names and lift names are in view, so zooming a long way out can show "Labels: not drawn". Release builds don't have it, and ignore these launch options:
 
 | Option | Value | Effect |
 |---|---|---|
 | `blockNetwork` | `true` | Every request fails, and is still counted |
 | `breakPackage` | `unreadable` | The package fails its checksum |
+| | `unreadable-once` | The same, but only for the first load, so **Try again** works |
 | | `empty` | The resort has no runs or lifts |
 | | `no-route` | The resort has no walking links, so there is no route |
 | | `broken-style` | The map style isn't valid |
@@ -94,7 +97,7 @@ Simulators can't prove that this works with no signal on a mountain. Repeat this
 4. Restart the phone, leaving airplane mode on.
 5. Open the app again and check the same things. Diagnostics should say "Already stored" and 0 network requests.
 6. Pan and zoom around the resort. Nothing should be missing, and movement should be smooth.
-7. Note the phone model, system version and result. If something failed, take a screenshot of the map and diagnostics.
+7. Record the phone model, system version and result in the table under [Prove this first](decisions/001-tech-stack.md#prove-this-first). If something failed, take a screenshot of the map and diagnostics.
 
 ## The resort package
 
@@ -121,18 +124,21 @@ This is a trial format, prepared by hand. The resort build job will replace it.
   - It has the 50 downhill runs and 10 lifts wholly between latitudes 46.078 and 46.108 and longitudes 7.210 and 7.262. Ski touring routes, freeride routes and anything crossing the edge were left out.
   - IDs are our own. Some lines are also part of a longer named trail, and OpenSkiData lists every name. Only the run's own name was kept, and names of ski touring routes were dropped.
   - Directions were checked against the elevations in the data. Every lift goes up. Three short, almost flat runs rise by 0.3 to 1.1 metres, which is within the elevation data's error, so they keep the direction they are mapped in.
-  - Two walking links were added by hand: 36 metres from the top of Médran 2 to the start of Mix, and 19 metres to the bottom of the Mayentzet chairlift.
+  - Two walking links were added by hand: 36 metres from the top of Médran 2 to a point part way down Mix, and 19 metres to the bottom of the Mayentzet chairlift.
 - **The base map** was cut from Protomaps' build of 23 December 2026, with go-pmtiles 1.31.2:
 
   ```sh
   pmtiles extract https://build.protomaps.com/20261223.pmtiles basemap.pmtiles --bbox=7.190,46.064,7.282,46.122
   ```
 
+  `BaseMap` in the core holds the same area, which both apps keep the camera within, and the minimum zoom. Place names shown at or above that zoom must stay within the packaged font's characters, 0 to 255. In this extract, names outside that range occur only at zooms 1 to 5. Check this again after changing the base map, the font or the minimum zoom.
+
 - **The font** is from [protomaps/basemaps-assets](https://github.com/protomaps/basemaps-assets), commit `028c18f`. Its folder has no spaces in its name, because spaces would need escaping in file addresses.
 - **The lift icon** is [Maki](https://github.com/mapbox/maki)'s `aerialway`, commit `28e2a36`, on a white circle. `tools/lift-icon.svg` was drawn at 24 and 48 pixels.
 
 ## Things to know about MapLibre
 
+- **The camera's limit** differs. iPhone keeps the whole view inside the base map, but Android keeps only the centre inside it. At the edge, Android can show a strip of plain background.
 - **Android** uses the OpenGL build, `android-sdk-opengl`. The default build needs Vulkan, which some Android 8 phones don't have.
 - **Android's** library asks for location and network permissions. The app's manifest removes all but the one for checking whether there is a connection. Feature 007 will need to put `INTERNET` back.
 - **iPhone:** a style given when the map view is created loads before the view can have a delegate, so its events are lost. Setting `styleJSON` to something that isn't JSON crashes the app. `ResortMap.swift` deals with both.

@@ -10,7 +10,11 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -100,6 +104,55 @@ class VerbierPackageTest {
     fun styleHasTheLayersThatDiagnosticsLooksFor() {
         val layers = style.getValue("layers").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
         assertEquals(emptyList(), MapPart.entries.flatMap { it.layers } - layers.toSet())
+    }
+
+    @Test
+    fun styleHasAColourForEveryDifficulty() {
+        // ["match", ["get", property], case, colour, case, colour, …, fallback], where a case can be a list of values.
+        val runs = style.getValue("layers").jsonArray.map { it.jsonObject }
+            .single { it.getValue("id").jsonPrimitive.content == "runs" }
+        val match = runs.getValue("paint").jsonObject.getValue("line-color").jsonArray
+        assertEquals("match", match[0].jsonPrimitive.content)
+        val (get, property) = match[1].jsonArray.map { it.jsonPrimitive.content }
+        assertEquals("get", get)
+        val cases = match.subList(2, match.size - 1).chunked(2).flatMap { (case, _) -> strings(case) }
+
+        fun valuesDrawn(resort: ResortFile) = Json.parseToJsonElement(resortGeoJson(resort))
+            .jsonObject.getValue("features").jsonArray
+            .map { it.jsonObject.getValue("properties").jsonObject }
+            .filter { it.getValue("kind").jsonPrimitive.content == "run" }
+            .map { it[property]?.jsonPrimitive?.content }
+
+        val values = valuesDrawn(resort)
+        assertEquals(resort.runs.size, values.size)
+        assertEquals(emptyList(), values.filter { it !in cases })
+        for (difficulty in Difficulty.entries) {
+            val value = valuesDrawn(resort.copy(runs = listOf(resort.runs.first().copy(difficulty = difficulty))))
+            assertContains(cases, value.single(), "$difficulty would be drawn in the fallback colour")
+        }
+    }
+
+    @Test
+    fun cameraLimitsMatchTheBaseMap() {
+        // A PMTiles header holds west, south, east and north from byte 102, in ten-millionths of a degree.
+        val header = realPackage.read("basemap.pmtiles").copyOf(127)
+        val bounds = (0..3).map { side ->
+            (0..3).fold(0) { number, byte -> number or ((header[102 + side * 4 + byte].toInt() and 0xff) shl (8 * byte)) } / 1e7
+        }
+        assertEquals(bounds, BaseMap.AREA.run { listOf(west, south, east, north) })
+    }
+
+    @Test
+    fun cameraLimitsLeaveRoomForTheWholeRoute() {
+        val area = MapArea.around(routeLine(resort.findRoute().orEmpty()))
+        val limit = BaseMap.AREA
+        assertTrue(area.west > limit.west && area.east < limit.east)
+        assertTrue(area.south > limit.south && area.north < limit.north)
+
+        // On a small phone the map is about 320 by 200 points, with 32 of padding on each side.
+        val pointsPerDegree = 512 * 2.0.pow(BaseMap.MIN_ZOOM) / 360
+        assertTrue((area.east - area.west) * pointsPerDegree < 320 - 64)
+        assertTrue((area.north - area.south) * pointsPerDegree / cos(area.north * PI / 180) < 200 - 64)
     }
 
     @Test

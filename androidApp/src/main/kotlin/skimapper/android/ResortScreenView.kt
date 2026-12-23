@@ -38,7 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import skimapper.core.ElementId
 import skimapper.core.ListRow
-import skimapper.core.MapPart
+import skimapper.core.MapCamera
 import skimapper.core.MapState
 import skimapper.core.ResortScreen
 import skimapper.core.Wording
@@ -84,7 +84,8 @@ private fun CentredMessage(text: String, id: String, action: @Composable () -> U
 @Composable
 private fun ResortView(resort: ResortScreen.Ready) {
     var mapState by remember(resort) { mutableStateOf(MapState.LOADING) }
-    var drawn by remember(resort) { mutableStateOf(emptySet<MapPart>()) }
+    var drawn by remember(resort) { mutableStateOf(emptySet<String>()) }
+    var camera by remember(resort) { mutableStateOf<MapCamera?>(null) }
 
     Column {
         Box(Modifier.fillMaxWidth().fillMaxHeight(0.4f)) {
@@ -95,6 +96,7 @@ private fun ResortView(resort: ResortScreen.Ready) {
                     resort,
                     onState = { mapState = it },
                     onDrawn = { drawn = it },
+                    onCamera = { camera = it },
                     Modifier.fillMaxSize(),
                 )
             }
@@ -117,7 +119,7 @@ private fun ResortView(resort: ResortScreen.Ready) {
             rows(resort.runs)
             if (BuildConfig.DEBUG) {
                 heading(Wording.DIAGNOSTICS_HEADING)
-                rows(diagnosticRows(resort.loadedFrom, mapState, drawn, MapNetwork.requests))
+                rows(diagnosticRows(resort.loadedFrom, mapState, drawn, camera, MapNetwork.requests))
             }
         }
     }
