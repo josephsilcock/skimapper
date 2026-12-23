@@ -1,0 +1,18 @@
+# Expects every part of the map to be drawn, without the network. LOADED_FROM is where the resort came from.
+appId: io.github.josephsilcock.skimapper
+---
+- scrollUntilVisible:
+    element: { id: diagnostic-network }
+    timeout: 60000
+    speed: 80
+- extendedWaitUntil:
+    visible: { id: diagnostic-map, text: "Map: ready" }
+    timeout: 30000
+- assertVisible: { id: diagnostic-resort, text: "Resort: ${LOADED_FROM}" }
+- assertVisible: { id: drawn-base-map, text: "Base map: drawn" }
+- assertVisible: { id: drawn-runs, text: "Runs: drawn" }
+- assertVisible: { id: drawn-lifts, text: "Lifts: drawn" }
+- assertVisible: { id: drawn-labels, text: "Labels: drawn" }
+- assertVisible: { id: drawn-icons, text: "Icons: drawn" }
+- assertVisible: { id: drawn-route, text: "Route: drawn" }
+- assertVisible: { id: diagnostic-network, text: "Network requests: 0" }

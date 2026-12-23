@@ -1,0 +1,116 @@
+# Runs against both apps, in debug builds.
+appId: io.github.josephsilcock.skimapper
+---
+# First launch after installing, with no network.
+- launchApp:
+    clearState: true
+    arguments:
+      blockNetwork: "true"
+- runFlow: steps/check-route.yaml
+
+# The list goes on to every lift and run, including the ones without names. Scrolling is slow so as not to pass them.
+- scrollUntilVisible:
+    element: { id: lift-medran-2, text: "Médran 2, Lift" }
+    timeout: 60000
+    speed: 15
+- scrollUntilVisible:
+    element: { id: lift-unnamed-3, text: "Unnamed lift, Lift" }
+    timeout: 60000
+    speed: 15
+- scrollUntilVisible:
+    element: { id: run-attelas, text: "Attelas, Run, Red \\(intermediate\\)" }
+    timeout: 60000
+    speed: 15
+- scrollUntilVisible:
+    element: { id: run-unnamed-19, text: "Unnamed run, Run, Blue \\(easy\\)" }
+    timeout: 60000
+    speed: 15
+
+- runFlow:
+    file: steps/check-diagnostics.yaml
+    env:
+      LOADED_FROM: Copied this launch
+
+# Everything is still drawn after moving around the map.
+- doubleTapOn: { id: map }
+- waitForAnimationToEnd
+- swipe:
+    from: { id: map }
+    direction: LEFT
+    duration: 1000
+- waitForAnimationToEnd
+- runFlow:
+    file: steps/check-diagnostics.yaml
+    env:
+      LOADED_FROM: Copied this launch
+
+# Closed and reopened, still with no network.
+- stopApp
+- launchApp:
+    arguments:
+      blockNetwork: "true"
+- runFlow: steps/check-route.yaml
+- runFlow:
+    file: steps/check-diagnostics.yaml
+    env:
+      LOADED_FROM: Already stored
+
+# Things that go wrong.
+- launchApp:
+    arguments:
+      breakPackage: unreadable
+- extendedWaitUntil:
+    visible: { id: message, text: "Couldn't load this resort." }
+    timeout: 30000
+- assertVisible: "Try again"
+- tapOn: { id: try-again }
+- extendedWaitUntil:
+    visible: { id: message, text: "Couldn't load this resort." }
+    timeout: 30000
+- assertNotVisible: { id: map }
+
+- launchApp:
+    arguments:
+      breakPackage: empty
+- extendedWaitUntil:
+    visible: { id: message, text: "This resort has no runs or lifts." }
+    timeout: 30000
+- assertNotVisible: { id: try-again }
+
+- launchApp:
+    arguments:
+      breakPackage: no-route
+- extendedWaitUntil:
+    visible: { id: no-route, text: "No route found." }
+    timeout: 30000
+- assertVisible: { id: map }
+- assertNotVisible: { id: step-1 }
+- scrollUntilVisible:
+    element: { id: lift-medran-2 }
+    timeout: 60000
+    speed: 15
+- scrollUntilVisible:
+    element: { id: drawn-runs, text: "Runs: drawn" }
+    timeout: 60000
+- assertVisible: { id: drawn-route, text: "Route: not drawn" }
+
+- launchApp:
+    arguments:
+      breakPackage: broken-style
+- extendedWaitUntil:
+    visible: { id: map-failed, text: "Couldn't load the map." }
+    timeout: 30000
+- assertNotVisible: { id: map }
+- assertVisible: { id: step-1 }
+- scrollUntilVisible:
+    element: { id: lift-medran-2 }
+    timeout: 60000
+    speed: 15
+
+# A normal launch recovers from all of that.
+- launchApp
+- runFlow: steps/check-route.yaml
+- runFlow:
+    file: steps/check-diagnostics.yaml
+    env:
+      LOADED_FROM: Copied this launch

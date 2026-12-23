@@ -1,0 +1,69 @@
+package skimapper.core
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/** The data for the map style's `resort` source. Its properties are what the style's layers select on. */
+internal fun resortGeoJson(resort: ResortFile): String = featureCollection(
+    resort.runs.map { run ->
+        feature(lineString(run.line), "run", run.name, run.difficulty)
+    } + resort.lifts.flatMap { lift ->
+        listOf(
+            feature(lineString(lift.line), "lift", lift.name),
+            feature(geometry("Point", middle(lift.line).toJson()), "lift-icon", lift.name),
+        )
+    },
+)
+
+/** The data for the map style's `route` source: one unbroken line, or nothing if there is no route. */
+internal fun routeGeoJson(steps: List<RouteStep>): String = featureCollection(
+    if (steps.isEmpty()) emptyList() else listOf(feature(lineString(routeLine(steps)), "route", name = null)),
+)
+
+internal fun routeLine(steps: List<RouteStep>): List<Point> =
+    steps.flatMapIndexed { index, step -> if (index == 0) step.line else step.line.drop(1) }
+
+/** The point halfway along a line. */
+internal fun middle(line: List<Point>): Point {
+    var remaining = line.zipWithNext(::metresBetween).sum() / 2
+    for ((from, to) in line.zipWithNext()) {
+        val length = metresBetween(from, to)
+        if (length > 0 && remaining <= length) {
+            val part = remaining / length
+            return Point(
+                from.longitude + (to.longitude - from.longitude) * part,
+                from.latitude + (to.latitude - from.latitude) * part,
+            )
+        }
+        remaining -= length
+    }
+    return line.last()
+}
+
+private fun featureCollection(features: List<JsonObject>): String = buildJsonObject {
+    put("type", "FeatureCollection")
+    put("features", JsonArray(features))
+}.toString()
+
+private fun feature(geometry: JsonObject, kind: String, name: String?, difficulty: Difficulty? = null) =
+    buildJsonObject {
+        put("type", "Feature")
+        put("geometry", geometry)
+        put("properties", buildJsonObject {
+            put("kind", kind)
+            name?.let { put("name", it) }
+            difficulty?.let { put("difficulty", it.name.lowercase()) }
+        })
+    }
+
+private fun lineString(line: List<Point>) = geometry("LineString", JsonArray(line.map(Point::toJson)))
+
+private fun geometry(type: String, coordinates: JsonArray) = buildJsonObject {
+    put("type", type)
+    put("coordinates", coordinates)
+}
+
+private fun Point.toJson() = JsonArray(listOf(JsonPrimitive(longitude), JsonPrimitive(latitude)))

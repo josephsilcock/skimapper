@@ -1,0 +1,24 @@
+# Expects the screen to have just opened. The steps match VerbierPackageTest in the core.
+appId: io.github.josephsilcock.skimapper
+---
+- extendedWaitUntil:
+    visible: { id: step-1, text: "Médran 2, Lift" }
+    timeout: 30000
+- assertVisible: { id: map, text: "Map of Verbier" }
+- assertVisible: { id: credit, text: ".*OpenSkiData.*OpenSkiMap.org.*OpenStreetMap contributors.*ODbL.*Protomaps.*" }
+- assertVisible: { id: step-2, text: "Walk" }
+- assertVisible: { id: step-3, text: "Mix, Run, Red \\(intermediate\\)" }
+- assertVisible: { id: step-4, text: "Route des Ruinettes, Run, Blue \\(easy\\)" }
+- scrollUntilVisible:
+    element: { id: step-5, text: "Les Profs, Run, Black \\(advanced\\)" }
+    speed: 15
+- scrollUntilVisible:
+    element: { id: step-6, text: "Combe, Run, Red \\(intermediate\\)" }
+    speed: 15
+- scrollUntilVisible:
+    element: { id: step-7, text: "Unnamed run, Run, Red \\(intermediate\\)" }
+    speed: 15
+- scrollUntilVisible:
+    element: { id: step-8, text: "Walk" }
+    speed: 15
+- assertNotVisible: { id: step-9 }

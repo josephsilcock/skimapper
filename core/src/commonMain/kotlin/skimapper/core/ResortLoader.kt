@@ -1,0 +1,52 @@
+package skimapper.core
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.io.files.Path
+
+internal const val RESORT_PATH = "resort.json"
+internal const val STYLE_PATH = "style.json"
+
+/** Stores the resort on the phone, reads it and finds its route. */
+class ResortLoader internal constructor(source: PackageSource, storageDirectory: String, fault: PackageFault?) {
+    private val store = PackageStore(
+        source = if (fault == null) source else FaultyPackageSource(source, fault),
+        parent = Path(storageDirectory),
+        name = "verbier",
+    )
+
+    /** Runs in the background and never fails: a problem becomes a message to show. Call it again to retry. */
+    suspend fun load(): ResortScreen = withContext(Dispatchers.Default) {
+        try {
+            val copied = store.prepare()
+            readScreen(copied)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            ResortScreen.Message(Wording.LOAD_FAILED, canRetry = true)
+        }
+    }
+
+    private fun readScreen(copied: Boolean): ResortScreen {
+        val resort = try {
+            ResortFile.decode(store.read(RESORT_PATH))
+        } catch (error: ResortFormatException) {
+            // Its checksum was right, so only copying the package again could help.
+            store.delete()
+            throw error
+        }
+        if (resort.runs.isEmpty() && resort.lifts.isEmpty()) {
+            return ResortScreen.Message(Wording.NO_RUNS_OR_LIFTS, canRetry = false)
+        }
+        return ResortScreen.Ready(
+            resort = resort,
+            steps = RouteFinder(resort).find(resort.route).orEmpty(),
+            mapStyle = fillStyle(store.read(STYLE_PATH).decodeToString(), store.location),
+            loadedFrom = if (copied) Wording.COPIED_THIS_LAUNCH else Wording.ALREADY_STORED,
+        )
+    }
+}
+
+/** Points the shared map style at the stored package. */
+internal fun fillStyle(style: String, packageLocation: String): String = style.replace("{package}", packageLocation)

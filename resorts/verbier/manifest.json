@@ -1,0 +1,15 @@
+{
+  "version": "2026-12-23.1",
+  "files": {
+    "basemap.pmtiles": "dedf5954ecf5d07dcaccdf8ab0aff2852726149aaba46a56f7be1a2c9ecb419e",
+    "fonts/NotoSansRegular/0-255.pbf": "62c6d49b15fa836eb6aa45e259c7ca6762f44b011b09e47776efbe4a6db1b397",
+    "fonts/OFL.txt": "7713cfc8e3c36d5ec4aa3d6cffe7500a1b3310f8a86d914b8ea09c2a9dee7c2d",
+    "resort.json": "9e5b03484b70622b7fafc858fd5d26025c5a3af56bb24cf435f76af72c2cccc7",
+    "sprites/LICENSE-maki.txt": "36ffd9dc085d529a7e60e1276d73ae5a030b020313e6c5408593a6ae2af39673",
+    "sprites/sprite.json": "9767dce92b3e8bef1d5490da7d48d94e68d83bbba5b02002d14f1f57c0718d44",
+    "sprites/sprite.png": "6df7f4631f55912f664894ca835d3aeeefd2820a61694d3b90aa1ff690cb7097",
+    "sprites/sprite@2x.json": "dfb15c1341a27bcd3be09242dd6e78c868cc2e702577d683029e6901ec63899a",
+    "sprites/sprite@2x.png": "f0b665a244be95ad30a7bee41445f6e15b078d169f637470399b25c0998c49b7",
+    "style.json": "b20097e1069b858da1b266cab5c41767a998e6c9c5c6b03103d049a93c1a5114"
+  }
+}
