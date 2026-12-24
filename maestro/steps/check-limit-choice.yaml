@@ -1,0 +1,14 @@
+# Checks one of the choices that open-limits.yaml shows. ABOVE and ABOVE_WORDS are the identifier and words of the one
+# above it. The iPhone's menu doesn't pass on identifiers.
+appId: io.github.josephsilcock.skimapper
+---
+# On Android the words are an element of their own inside the choice.
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - assertVisible: { id: "${CHOICE}", below: { id: "${ABOVE}" } }
+      - assertVisible: { id: "${CHOICE}", containsChild: { text: "${WORDS}" } }
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - assertVisible: { text: "${WORDS}", below: { text: "${ABOVE_WORDS}" } }

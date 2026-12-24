@@ -20,6 +20,7 @@ class ResortLoader internal constructor(
         parent = Path(storageDirectory),
         name = "verbier",
     )
+    private val limits = LimitStore(Path(storageDirectory))
 
     /** Runs in the background and never fails: a problem becomes a message to show. Call it again to retry. */
     suspend fun load(): ResortScreen = withContext(Dispatchers.Default) {
@@ -48,6 +49,7 @@ class ResortLoader internal constructor(
             resort = resort,
             mapStyle = fillStyle(store.read(STYLE_PATH).decodeToString(), store.location),
             loadedFrom = if (copied) Wording.COPIED_THIS_LAUNCH else Wording.ALREADY_STORED,
+            limits = limits,
         )
     }
 }

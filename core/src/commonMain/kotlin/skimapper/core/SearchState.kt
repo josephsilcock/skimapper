@@ -1,8 +1,8 @@
 package skimapper.core
 
 /**
- * What the user is searching for, and what they have chosen: a run or lift to look at, and the ends of a route. Each
- * function returns the state after something the user does.
+ * What the user is searching for, and what they have chosen: a run or lift to look at, and the ends and limit of a
+ * route. Each function returns the state after something the user does.
  */
 class SearchState private constructor(
     private val source: Source,
@@ -24,18 +24,18 @@ class SearchState private constructor(
         END(Wording.CHOOSE_END),
     }
 
-    private class Source(val resort: ResortFile, val openingArea: MapArea) {
+    private class Source(val resort: ResortFile, val openingArea: MapArea, val limits: LimitStore) {
         val search = ResortSearch(resort)
         val finder = RouteFinder(resort)
     }
 
-    internal constructor(resort: ResortFile, openingArea: MapArea) : this(
-        Source(resort, openingArea),
+    internal constructor(resort: ResortFile, openingArea: MapArea, limits: LimitStore) : this(
+        Source(resort, openingArea, limits),
         purpose = null,
         text = "",
         results = emptyList(),
         selection = null,
-        route = RoutePlan(resort),
+        route = RoutePlan(resort, limits.read()),
         focus = MapFocus(openingArea),
         overlay = MapOverlay(highlighted = emptyList(), route = emptyList()),
         choice = null,
@@ -90,16 +90,23 @@ class SearchState private constructor(
     /** Stops looking at the selected run or lift. */
     fun cleared(): SearchState = with(selection = null, focus = MapFocus(areaWithoutSelection(route)))
 
-    /** Does nothing if the user has changed an end since the route was asked for. */
+    /** Does nothing if the user has changed an end or the limit since the route was asked for. */
     fun answered(answer: RouteAnswer): SearchState {
         if (answer.request !== route.request) return this
         val answered = route.answered(answer)
         return with(route = answered, focus = if (selection == null) MapFocus(areaWithoutSelection(answered)) else focus)
     }
 
+    /** Changes the hardest runs that routes may use, and remembers it for the next time the app opens. */
+    fun limited(choice: LimitChoice): SearchState {
+        if (choice.limit == route.limit) return this
+        source.limits.save(choice.limit)
+        return with(route = route.withLimit(choice.limit, source.finder))
+    }
+
     /** Empties both ends. */
     fun routeCleared(): SearchState = with(
-        route = RoutePlan(source.resort),
+        route = route.withoutEnds(),
         focus = if (selection == null && route.hasBothEnds) MapFocus(source.openingArea) else focus,
     )
 

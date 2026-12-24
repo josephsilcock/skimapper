@@ -14,7 +14,7 @@ import kotlin.test.assertTrue
 class SearchStateTest {
     private val resort = realResort
     private val openingArea = MapArea.around(resort.runs.flatMap { it.line } + resort.lifts.flatMap { it.line })
-    private val start = SearchState(resort, openingArea)
+    private val start = searchState(resort)
 
     private fun SearchState.choose(text: String) = opened().typed(text).let { it.chosen(it.results.first()) }
 

@@ -15,6 +15,7 @@ sealed interface ResortScreen {
         /** The map style as JSON, with file locations filled in. */
         val mapStyle: String,
         val loadedFrom: String,
+        limits: LimitStore,
     ) : ResortScreen {
         val resortName: String = resort.name
         val credit: String = resort.credit
@@ -28,8 +29,8 @@ sealed interface ResortScreen {
         /** The area to open the map on: every run and lift. */
         val mapArea: MapArea = MapArea.around(resort.runs.flatMap { it.line } + resort.lifts.flatMap { it.line })
 
-        /** Search and the route as they are when the resort opens. */
-        val search: SearchState = SearchState(resort, mapArea)
+        /** Search and the route as they are when the resort opens, with the limit from last time. */
+        val search: SearchState = SearchState(resort, mapArea, limits)
     }
 }
 

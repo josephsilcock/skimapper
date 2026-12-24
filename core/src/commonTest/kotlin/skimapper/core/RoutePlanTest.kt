@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
 class RoutePlanTest {
     private val resort = realResort
     private val openingArea = MapArea.around(resort.runs.flatMap { it.line } + resort.lifts.flatMap { it.line })
-    private val start = SearchState(resort, openingArea)
+    private val start = searchState(resort)
 
     private val medran = "Bottom of Médran 2"
     private val mayentzet = "Bottom of Mayentzet"
@@ -120,7 +120,7 @@ class RoutePlanTest {
 
     @Test
     fun usesTheCountrysWordsInTheSteps() = runTest {
-        val found = SearchState(resort.copy(country = "US"), openingArea)
+        val found = searchState(resort.copy(country = "US"))
             .chooseStart(medran).chooseEnd(mayentzet).withRouteFound()
         assertEquals("Run, Black diamond (advanced)", found.route.steps[4].detail)
     }
@@ -298,6 +298,153 @@ class RoutePlanTest {
         assertSame(start.focus, cleared.focus)
     }
 
+    private fun SearchState.stepNames() = route.steps.map { it.title.substringAfter(". ") }
+
+    @Test
+    fun startsWithNoLimit() {
+        assertEquals("Hardest runs, No limit", start.route.limitButton.label)
+        assertEquals("route-limit", start.route.limitButton.id)
+    }
+
+    @Test
+    fun aLimitChangesTheRouteWithoutChoosingTheEndsAgain() = runTest {
+        val unlimited = exampleRoute()
+        val finding = unlimited.withLimit("Red (intermediate)")
+        assertEquals("Hardest runs, Red (intermediate)", finding.route.limitButton.label)
+        assertEquals("Finding a route…", finding.route.status)
+        assertShowsNoRoute(finding)
+        assertSame(unlimited.focus, finding.focus, "The map should move only once")
+
+        val found = finding.withRouteFound()
+        assertEquals("7 steps", found.route.status)
+        assertEquals(
+            listOf(
+                "1. Médran 2, Lift",
+                "2. Walk, About 40 metres",
+                "3. Mix, Run, Red (intermediate)",
+                "4. Route des Ruinettes, Run, Blue (easy)",
+                "5. Combe, Run, Red (intermediate)",
+                "6. Unnamed run, Run, Red (intermediate)",
+                "7. Walk, About 20 metres",
+            ),
+            found.route.steps.map { it.label },
+        )
+        assertEquals(MapArea.around(routeLine(found.route.foundSteps)), found.focus.area)
+        assertNotSame(unlimited.focus, found.focus)
+
+        assertEquals(unlimited.route.steps, found.withLimit("No limit").withRouteFound().route.steps)
+    }
+
+    @Test
+    fun saysWhichLimitWouldHelp() = runTest {
+        val none = exampleRoute().withLimit("Blue (easy)").withRouteFound()
+        assertEquals(
+            "No route without runs harder than Blue (easy). There is one if you choose Red (intermediate).",
+            none.route.status,
+        )
+        assertEquals("Hardest runs, Blue (easy)", none.route.limitButton.label)
+        assertEquals(openingArea, none.focus.area)
+        assertShowsNoRoute(none)
+        assertEquals("7 steps", none.withLimit("Red (intermediate)").withRouteFound().route.status)
+
+        val fis = start.withLimit("Red (intermediate)").chooseStart("Top of FIS").chooseEnd("Bottom of FIS")
+        assertEquals(
+            "No route without runs harder than Red (intermediate). There is one if you choose Black (advanced).",
+            fis.withRouteFound().route.status,
+        )
+    }
+
+    @Test
+    fun namesNoOtherLimitWhenNoneWouldHelp() = runTest {
+        val none = start.withLimit("Red (intermediate)").chooseStart(medran).chooseEnd("Top of Médran 4")
+        assertEquals(noRoute, none.withRouteFound().route.status)
+    }
+
+    @Test
+    fun eachLimitGivesItsOwnRouteDownCombe() = runTest {
+        val unlimited = start.chooseStart("Top of Combe").chooseEnd("Bottom of Combe")
+        assertEquals(listOf("Les Profs", "Combe"), unlimited.withRouteFound().stepNames())
+        assertEquals(listOf("Combe"), unlimited.withLimit("Red (intermediate)").withRouteFound().stepNames())
+        assertEquals(
+            listOf("Route des Ruinettes", "Etiértses", "Chemin de Daboné"),
+            unlimited.withLimit("Blue (easy)").withRouteFound().stepNames(),
+        )
+    }
+
+    @Test
+    fun aLimitWithoutBothEndsOnlyChangesItsButton() {
+        for (state in listOf(start, start.chooseStart(medran))) {
+            val limited = state.withLimit("Blue (easy)")
+            assertEquals("Hardest runs, Blue (easy)", limited.route.limitButton.label)
+            assertEquals(state.route.startButton.label, limited.route.startButton.label)
+            assertNull(limited.route.status)
+            assertNull(limited.route.request)
+            assertEquals(state.route.canClear, limited.route.canClear)
+            assertSame(state.focus, limited.focus)
+            assertSame(state.choice, limited.choice)
+        }
+    }
+
+    @Test
+    fun theSamePlaceIsTheSamePlaceWhateverTheLimit() {
+        val same = start.chooseStart("Top of Rouge").chooseEnd("Top of Le Rouge")
+        val limited = same.withLimit("Green (novice)")
+        assertEquals("The start and end are the same place.", limited.route.status)
+        assertNull(limited.route.request)
+        assertSame(same.focus, limited.focus)
+    }
+
+    @Test
+    fun choosingTheCurrentLimitAgainChangesNothing() = runTest {
+        val found = exampleRoute().withLimit("Red (intermediate)").withRouteFound()
+        assertSame(found, found.withLimit("Red (intermediate)"))
+    }
+
+    @Test
+    fun aNewLimitDoesNotMoveTheListOrScreenReader() = runTest {
+        val unlimited = exampleRoute()
+        assertSame(unlimited.choice, unlimited.withLimit("Red (intermediate)").withRouteFound().choice)
+    }
+
+    @Test
+    fun ignoresTheAnswerForALimitThatHasSinceChanged() = runTest {
+        val first = start.chooseStart(medran).chooseEnd(mayentzet)
+        val second = first.withLimit("Red (intermediate)")
+        val lateAnswer = assertNotNull(first.route.request).find()
+        assertSame(second, second.answered(lateAnswer))
+
+        val third = second.withLimit("No limit")
+        assertSame(third, third.answered(assertNotNull(second.route.request).find()))
+        assertSame(third, third.answered(lateAnswer), "It is for the same limit, but from an older request")
+        assertEquals("8 steps", third.withRouteFound().route.status)
+    }
+
+    @Test
+    fun aNewLimitKeepsTheSelectedItemAndTheMapOnIt() = runTest {
+        val selected = exampleRoute().chooseItem("Combe")
+        val found = selected.withLimit("Red (intermediate)").withRouteFound()
+        assertEquals("7 steps", found.route.status)
+        assertEquals(selected.selected, found.selected)
+        assertEquals(3, found.features(MapSource.HIGHLIGHT).size)
+        assertSame(selected.focus, found.focus)
+        assertEquals(MapArea.around(routeLine(found.route.foundSteps)), found.cleared().focus.area)
+
+        val none = found.withLimit("Blue (easy)").withRouteFound()
+        assertEquals(selected.selected, none.selected)
+        assertSame(selected.focus, none.focus)
+    }
+
+    @Test
+    fun clearingTheRouteAndChangingAnEndKeepTheLimit() = runTest {
+        val limited = exampleRoute().withLimit("Red (intermediate)").withRouteFound()
+        val cleared = limited.routeCleared()
+        assertEquals("From, Choose a start", cleared.route.startButton.label)
+        assertEquals("Hardest runs, Red (intermediate)", cleared.route.limitButton.label)
+        assertFalse(cleared.route.canClear)
+
+        assertEquals("7 steps", cleared.chooseStart(medran).chooseEnd(mayentzet).withRouteFound().route.status)
+    }
+
     @Test
     fun roundsWalksUpToTheNextTenMetres() {
         assertEquals("About 10 metres", Wording.walkLength(0.4))
@@ -308,14 +455,13 @@ class RoutePlanTest {
 
     @Test
     fun namesStepsWithoutANameByTheirKind() = runTest {
-        val state = SearchState(
+        val state = searchState(
             resort(
                 start = at(0, 0),
                 end = at(0, 1),
                 runs = listOf(run("down", at(0, 9), at(5, 5))),
                 lifts = listOf(lift("up", at(0, 0), at(0, 5)), Lift("next", null, listOf(at(0, 5), at(0, 9)))),
             ),
-            openingArea,
         )
         val found = state.chooseStart("Bottom of up").chooseEnd("Bottom of down").withRouteFound()
         assertEquals(listOf("1. up", "2. Unnamed lift", "3. down"), found.route.steps.map { it.title })

@@ -69,6 +69,14 @@ internal fun resort(
 
 internal fun ResortFile.findRoute(): List<RouteStep>? = RouteFinder(this).find(route)
 
+internal fun searchState(resort: ResortFile, limits: LimitStore = LimitStore(temporaryDirectory())): SearchState {
+    val area = MapArea.around(resort.runs.flatMap { it.line } + resort.lifts.flatMap { it.line })
+    return SearchState(resort, area, limits)
+}
+
+internal fun SearchState.withLimit(words: String): SearchState =
+    limited(route.limitChoices.single { it.words == words })
+
 internal fun SearchState.chooseItem(name: String): SearchState = opened().choose(name)
 
 internal fun SearchState.chooseStart(name: String): SearchState = openedForStart().choose(name)

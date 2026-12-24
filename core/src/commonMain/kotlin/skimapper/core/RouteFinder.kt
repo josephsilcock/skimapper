@@ -58,8 +58,8 @@ internal class RouteFinder(resort: ResortFile) {
     private val indexes = points.withIndex().associate { (index, point) -> point to index }
     private val edgesFrom = edges.groupBy { indexes.getValue(it.from) }
 
-    /** Returns the steps in order, or null if the end can't be reached. */
-    fun find(ends: RouteEnds): List<RouteStep>? {
+    /** Returns the steps in order, or null if the end can't be reached without a run that [limit] doesn't allow. */
+    fun find(ends: RouteEnds, limit: RouteLimit = RouteLimit.NONE): List<RouteStep>? {
         val start = indexes[ends.start] ?: return null
         val end = indexes[ends.end] ?: return null
 
@@ -78,6 +78,7 @@ internal class RouteFinder(resort: ResortFile) {
             if (nearest < 0) return null
             done[nearest] = true
             for (edge in edgesFrom[nearest].orEmpty()) {
+                if (edge.difficulty != null && !limit.allows(edge.difficulty)) continue
                 val to = indexes.getValue(edge.to)
                 val time = times[nearest] + edge.milliseconds
                 // On a tie the first arrival stays, and the order points and edges are visited in is fixed.

@@ -1,5 +1,6 @@
 package skimapper.core
 
+import kotlinx.coroutines.test.runTest
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlinx.serialization.json.Json
@@ -20,6 +21,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.measureTimedValue
 
 /** Checks the resort package itself, and its example route. */
@@ -54,6 +56,45 @@ class VerbierPackageTest {
         resort.findRoute() // Leaves out the time the JVM takes to load the code.
         val (_, time) = measureTimedValue { resort.findRoute() }
         assertTrue(time < 100.milliseconds, "It took $time")
+    }
+
+    @Test
+    fun findsTheLimitThatWouldHelpInUnder200Milliseconds() = runTest {
+        // No limit helps here, so it has to try them all.
+        val finding = searchState(resort).withLimit("Green (novice)")
+            .chooseStart("Bottom of Médran 2").chooseEnd("Top of Médran 4")
+        val request = assertNotNull(finding.route.request)
+        request.find() // Leaves out the time the JVM takes to load the code.
+        val (answer, time) = measureTimedValue { request.find() }
+        assertNull(answer.steps)
+        assertNull(answer.helpful)
+        assertTrue(time < 200.milliseconds, "It took $time")
+    }
+
+    @Test
+    fun everyLimitIsKeptBetweenAllNamedRunsAndLifts() = runTest(timeout = 5.minutes) {
+        val searching = searchState(resort).openedForStart()
+        val names = (resort.runs.map { it.name } + resort.lifts.map { it.name }).filterNotNull().distinct()
+        val points = names.flatMap { searching.typed(it).results }.map { assertNotNull(it.point) }.distinct()
+        val finder = RouteFinder(resort)
+
+        for (limit in RouteLimit.entries) {
+            val withoutHarderRuns = RouteFinder(resort.copy(runs = resort.runs.filter { limit.allows(it.difficulty) }))
+            for (start in points) {
+                for (end in points - start) {
+                    val ends = RouteEnds(start, end)
+                    val answer = RouteRequest(finder, ends, limit).find()
+                    for (step in answer.steps.orEmpty()) {
+                        assertTrue(step.difficulty?.let(limit::allows) ?: true, "$step with the limit $limit")
+                    }
+                    assertEquals(withoutHarderRuns.find(ends), answer.steps, "$ends with the limit $limit")
+                    if (answer.steps == null) {
+                        val expected = limit.higher.find { finder.find(ends, it) != null }
+                        assertEquals(expected, answer.helpful, "$ends with the limit $limit")
+                    }
+                }
+            }
+        }
     }
 
     @Test
@@ -175,7 +216,7 @@ class VerbierPackageTest {
 
     @Test
     fun styleHasTheSourcesThatTheAppsFill() {
-        val overlay = SearchState(resort, BaseMap.AREA).overlay
+        val overlay = searchState(resort).overlay
         val sources = style.getValue("sources").jsonObject.keys
         assertEquals(emptySet(), overlay.geoJson.keys + MapSource.RESORT - sources)
     }

@@ -1,0 +1,15 @@
+# Expects the ends from choose-route.yaml with the limit at red. The steps match RoutePlanTest in the core.
+appId: io.github.josephsilcock.skimapper
+---
+- runFlow: { file: scroll-down-to.yaml, env: { ID: route-status, TEXT: ".*" } }
+- extendedWaitUntil:
+    visible: { id: route-status, text: "7 steps" }
+    timeout: 5000
+- runFlow: { file: scroll-down-to.yaml, env: { ID: step-1, TEXT: "1\\. Médran 2, Lift" } }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: step-2, TEXT: "2\\. Walk, About 40 metres" } }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: step-3, TEXT: "3\\. Mix, Run, Red \\(intermediate\\)" } }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: step-4, TEXT: "4\\. Route des Ruinettes, Run, Blue \\(easy\\)" } }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: step-5, TEXT: "5\\. Combe, Run, Red \\(intermediate\\)" } }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: step-6, TEXT: "6\\. Unnamed run, Run, Red \\(intermediate\\)" } }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: step-7, TEXT: "7\\. Walk, About 20 metres" } }
+- assertNotVisible: { id: step-8 }
