@@ -61,8 +61,7 @@ internal class Selection(private val area: Area) {
             "downhill" !in feature.texts("uses") -> LeftOut.NOT_DOWNHILL
             known == "freeride" || known == "extreme" -> LeftOut.FREERIDE
             difficulty == null -> LeftOut.NO_DIFFICULTY
-            // OpenSkiData gives some areas as a line around their edge. No run ends where it started.
-            feature.shape != "LineString" || points.first().point == points.last().point -> LeftOut.DRAWN_AS_AREA
+            feature.shape != "LineString" -> LeftOut.DRAWN_AS_AREA
             else -> null
         }
         if (reason != null) {

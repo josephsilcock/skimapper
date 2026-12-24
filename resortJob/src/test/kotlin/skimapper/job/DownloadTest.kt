@@ -7,6 +7,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.URI
 import java.time.Duration
+import java.util.concurrent.CountDownLatch
 import java.util.zip.GZIPOutputStream
 import kotlin.io.path.exists
 import kotlin.io.path.listDirectoryEntries
@@ -16,6 +17,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 
 class DownloadTest {
@@ -105,6 +107,33 @@ class DownloadTest {
         assertEquals(1, workspace.run("download"))
         assertEquals(emptyList(), requests, "A failed attempt counts")
         assertContains(workspace.output.last(), "$RUNS_FILE was downloaded at 2026-12-24T08:00:00Z")
+    }
+
+    @Test
+    fun aDownloadThatStallsFailsAndLeavesTheOldFilesInPlace() {
+        workspace.run("download")
+        waitADay()
+        val testIsOver = CountDownLatch(1)
+        answer = {
+            it.sendGzip("second", cutOff = 6)
+            it.responseBody.flush()
+            testIsOver.await()
+        }
+
+        val error = try {
+            assertFailsWith<JobException> {
+                Downloads(workspace.source, workspace.server, workspace.clock, Duration.ofSeconds(1)) {}.download()
+            }
+        } finally {
+            testIsOver.countDown()
+        }
+        assertEquals(
+            "The download failed: it took longer than 1s. The earlier files are still there and can be used.",
+            error.message,
+        )
+        assertEquals("first /geojson/runs.geojson", file(RUNS_FILE))
+        assertEquals("first /geojson/lifts.geojson", file(LIFTS_FILE))
+        assertFalse(workspace.source.resolve("$RUNS_FILE.part").exists())
     }
 
     @Test

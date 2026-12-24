@@ -122,15 +122,17 @@ internal fun check(resort: ResortFile, settings: Settings, links: List<Link>): C
         }
     }
 
-    val pairs = network.mainPart.sortedBy { it.id }.let { lifts ->
-        lifts.flatMap { from -> lifts.filter { it !== from }.map { from to it } }
-    }
-    // Spread evenly over every pair, and the same each time.
-    val samples = if (pairs.size <= SAMPLE_ROUTES) pairs else List(SAMPLE_ROUTES) { pairs[it * pairs.size / SAMPLE_ROUTES] }
-    val times = samples.map { (from, to) ->
+    val times = samplePairs(network.mainPart).map { (from, to) ->
         val (route, time) = measureTimedValue { finder.find(RouteEnds(from.line.first(), to.line.last())) }
         if (route == null) problems += "There is no route from ${from.id} to ${to.id}"
         time
     }
     return CheckResult(network, exampleRoute, times.maxOrNull(), problems)
+}
+
+/** The lifts to find sample routes between: spread evenly over every pair, and the same each time. */
+internal fun samplePairs(mainPart: List<Lift>): List<Pair<Lift, Lift>> {
+    val lifts = mainPart.sortedBy { it.id }
+    val pairs = lifts.flatMap { from -> lifts.filter { it !== from }.map { from to it } }
+    return if (pairs.size <= SAMPLE_ROUTES) pairs else List(SAMPLE_ROUTES) { pairs[it * pairs.size / SAMPLE_ROUTES] }
 }

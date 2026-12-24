@@ -36,7 +36,7 @@ internal fun runJob(
             if (option >= words.size) throw JobException(USAGE)
             source = Path(words.removeAt(option))
         }
-        val downloads = Downloads(source, server, clock, print)
+        val downloads = Downloads(source, server, clock, print = print)
         when {
             words == listOf("download") -> downloads.download()
             words.firstOrNull() == "build" && words.size <= 2 -> Builder(data, downloads, print).build(words.getOrNull(1))

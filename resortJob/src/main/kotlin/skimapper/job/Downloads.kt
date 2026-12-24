@@ -19,12 +19,18 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.zip.GZIPInputStream
 import kotlin.io.path.createDirectories
 import kotlin.io.path.deleteIfExists
 import kotlin.io.path.exists
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
+import kotlin.time.toKotlinDuration
 
 internal const val RUNS_FILE = "runs.geojson"
 internal const val LIFTS_FILE = "lifts.geojson"
@@ -37,11 +43,12 @@ internal data class DownloadRecord(val lastAttempt: String, val files: Map<Strin
 @Serializable
 internal data class DownloadedFile(val downloaded: String, val serverDate: String?)
 
-/** OpenSkiData's files, which may be downloaded once a day. */
+/** OpenSkiData's files, which may be downloaded once a day. Downloading both can't take longer than [timeLimit]. */
 internal class Downloads(
     val folder: Path,
     private val server: URI,
     private val clock: Clock,
+    private val timeLimit: Duration = Duration.ofMinutes(30),
     private val print: (String) -> Unit,
 ) {
     private val recordFile = folder.resolve("downloads.json")
@@ -93,11 +100,7 @@ internal class Downloads(
 
         val names = listOf(RUNS_FILE, LIFTS_FILE)
         try {
-            val dates = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(30))
-                .followRedirects(HttpClient.Redirect.NORMAL)
-                .build()
-                .use { client -> names.associateWith { fetch(client, it) } }
+            val dates = fetchAll(names)
             for (name in names) Files.move(part(name), folder.resolve(name), ATOMIC_MOVE, REPLACE_EXISTING)
             write(DownloadRecord(now.toString(), dates.mapValues { DownloadedFile(now.toString(), it.value) }))
         } catch (error: IOException) {
@@ -108,6 +111,26 @@ internal class Downloads(
         }
         print("Downloaded into $folder")
     }
+
+    /** Returns the date the server gives for each file. */
+    private fun fetchAll(names: List<String>): Map<String, String?> = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(30))
+        .followRedirects(HttpClient.Redirect.NORMAL)
+        .build()
+        .use { client ->
+            // The HTTP client's own timeout stops once the headers arrive, so it can't catch a transfer that stalls later.
+            Executors.newVirtualThreadPerTaskExecutor().use { executor ->
+                val transfer = executor.submit(Callable { names.associateWith { fetch(client, it) } })
+                try {
+                    transfer.get(timeLimit.toMillis(), TimeUnit.MILLISECONDS)
+                } catch (error: TimeoutException) {
+                    transfer.cancel(true)
+                    throw IOException("it took longer than ${timeLimit.toKotlinDuration()}", error)
+                } catch (error: ExecutionException) {
+                    throw error.cause ?: error
+                }
+            }
+        }
 
     /** Returns the date the server gives for the file. */
     private fun fetch(client: HttpClient, name: String): String? {

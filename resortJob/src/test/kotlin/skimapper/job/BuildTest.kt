@@ -2,6 +2,8 @@ package skimapper.job
 
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import skimapper.core.Difficulty
+import skimapper.core.Lift
 import skimapper.core.Point
 import skimapper.core.ResortFile
 import skimapper.core.metresBetween
@@ -101,6 +103,20 @@ class BuildTest {
     }
 
     @Test
+    fun aHandWrittenLinkCannotClimbOver15Metres() {
+        val below = sourceRun("Run", At(70, 1000, 1284), At(400, 500, 1150), bottom)
+        val link = HandWrittenLink(top.point, At(70, 1000).point, "Too steep")
+        assertFails(build(listOf(below), links = listOf(link)), "climbs 16 metres. The limit is 15")
+    }
+
+    @Test
+    fun aHandWrittenLinkNeedsKnownHeights() {
+        val unknown = sourceRun("Run", At(70, 1000, null), At(400, 500, 1150), bottom)
+        val link = HandWrittenLink(top.point, At(70, 1000).point, "Nobody knows how steep")
+        assertFails(build(listOf(unknown), links = listOf(link)), "has an end with no known height")
+    }
+
+    @Test
     fun aHandWrittenLinkMustStartAndEndSomewhereReal() {
         val link = HandWrittenLink(top.point, At(-300, 1000).point, "Nothing is there")
         assertFails(build(listOf(run), links = listOf(link)), "no lift end or run is within 10 metres")
@@ -143,9 +159,9 @@ class BuildTest {
 
     @Test
     fun linesThatAlreadyMeetGetNoLink() {
-        // The second run leaves the first, and starts 40 metres from the top of the lift that the first run starts at.
-        val resort = built(listOf(run, sourceRun("Loop", top, At(-300, 700, 1250), At(-300, 300, 1100), bottom)))
-        assertEquals(emptyList(), resort.walkingLinks)
+        // The second run starts 32 metres from the top of the lift, then goes through it. The first run starts there.
+        val through = sourceRun("Through", At(-30, 1010, 1303), top, At(-300, 700, 1250), At(-300, 300, 1100), bottom)
+        assertEquals(emptyList(), built(listOf(run, through)).walkingLinks)
     }
 
     @Test
@@ -171,12 +187,14 @@ class BuildTest {
 
     @Test
     fun aRunThatEndsBesideTheMiddleOfALiftLeadsNowhere() {
-        val beside = sourceRun("Beside", top, At(300, 700, 1250), At(3, 500, 1150))
-        val resort = built(listOf(run, beside))
+        for (gap in listOf(3, 30)) {
+            val beside = sourceRun("Beside", top, At(300, 700, 1250), At(gap, 500, 1150))
+            val resort = built(listOf(run, beside))
 
-        assertEquals(listOf(bottom.point, top.point), resort.lift("Lift"))
-        assertEquals(emptyList(), resort.walkingLinks)
-        assertContains(workspace.report(), "Runs with no way back to a lift: 1\n  ${ourId("run", "Beside")}, Beside")
+            assertEquals(listOf(bottom.point, top.point), resort.lift("Lift"))
+            assertEquals(emptyList(), resort.walkingLinks, "A gap of $gap metres")
+            assertContains(workspace.report(), "Runs with no way back to a lift: 1\n  ${ourId("run", "Beside")}, Beside")
+        }
     }
 
     @Test
@@ -271,7 +289,6 @@ class BuildTest {
             sourceRun("Extreme", top, bottom, difficulty = "extreme"),
             sourceRun("Unrated", top, bottom, difficulty = null),
             sourceRun("Area", geometry = shape("Polygon", square)),
-            sourceRun("Outline", top, At(100, 900), At(0, 900), top),
             sourceRun("Elsewhere", At(5000, 5000), At(5000, 4000)),
         )
         val lifts = listOf(
@@ -287,7 +304,7 @@ class BuildTest {
         assertEquals(setOf("Lift", "Funicular"), resort.lifts.map { it.name }.toSet())
         for (count in listOf(
             "runs that aren't for downhill skiing: 1", "runs with difficulty freeride or extreme: 2",
-            "runs with no difficulty: 1", "runs drawn as an area: 2", "lifts that aren't operating: 1",
+            "runs with no difficulty: 1", "runs drawn as an area: 1", "lifts that aren't operating: 1",
             "private lifts: 1", "railways: 1",
         )) assertContains(workspace.report(), count)
     }
@@ -319,8 +336,25 @@ class BuildTest {
 
     @Test
     fun copiesNamesAndLeavesOutMissingOnes() {
-        val resort = built(listOf(run, sourceRun("two", top, bottom, name = null), sourceRun("three", top, bottom, name = "A; B")))
-        assertEquals(setOf("Run", null, "A; B"), resort.runs.map { it.name }.toSet())
+        val awkward = """The "Wall } \ {{"""
+        val names = listOf(null, awkward, "A; B")
+        val resort = built(listOf(run) + names.mapIndexed { index, name -> sourceRun("$index", top, bottom, name = name) })
+        assertEquals(setOf("Run", null, awkward, "A; B"), resort.runs.map { it.name }.toSet())
+    }
+
+    @Test
+    fun copiesEachDifficulty() {
+        val difficulties = mapOf(
+            "novice" to Difficulty.NOVICE,
+            "easy" to Difficulty.EASY,
+            "intermediate" to Difficulty.INTERMEDIATE,
+            "advanced" to Difficulty.ADVANCED,
+            "expert" to Difficulty.EXPERT,
+        )
+        val resort = built(listOf(run) + difficulties.keys.map { sourceRun(it, top, bottom, difficulty = it) })
+        for ((name, difficulty) in difficulties) {
+            assertEquals(difficulty, resort.runs.single { it.name == name }.difficulty, name)
+        }
     }
 
     @Test
@@ -389,6 +423,32 @@ class BuildTest {
     fun failsIfRunsCannotBeReached() {
         val alone = sourceRun("Alone", At(1000, 1000, 1300), At(1000, 0, 1000))
         assertFails(build(listOf(run, alone)), "only 1 of 2 runs can be reached from its main part")
+    }
+
+    @Test
+    fun findsPointsOutsideTheArea() {
+        val resort = built(listOf(run))
+        val settings = readSettings(workspace.data, "test")
+        assertEquals(emptyList(), check(resort, settings, emptyList()).problems)
+
+        // The run goes 400 metres east, and the lift stays inside.
+        val narrow = settings.copy(area = settings.area.copy(east = At(300, 0).point.longitude))
+        assertEquals(
+            listOf("${ourId("run", "Run")} is partly outside the area"),
+            check(resort, narrow, emptyList()).problems,
+        )
+    }
+
+    @Test
+    fun samplesTheSame50PairsOfLiftsEachTime() {
+        val lifts = List(20) { Lift("lift-$it", null, listOf(bottom.point, top.point)) }
+        fun sample(from: List<Lift>) = samplePairs(from).map { (a, b) -> a.id to b.id }
+
+        val pairs = sample(lifts)
+        assertEquals(50, pairs.distinct().size)
+        assertEquals(50, pairs.size)
+        assertTrue(pairs.none { (from, to) -> from == to })
+        assertEquals(pairs, sample(lifts.reversed()))
     }
 
     @Test

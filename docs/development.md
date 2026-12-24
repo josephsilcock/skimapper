@@ -158,7 +158,7 @@ This doesn't use the network. If a check fails, the job prints the problem and t
 
 ### Read the report
 
-Look at these after each build:
+Some runs and lifts are left out on purpose. The report counts them, and the table under [What goes in a file](features/020-prepare-resort-data.md#what-goes-in-a-file) says which and why. Look at these after each build:
 
 - **Lifts outside the main part** can't be reached from the rest of the resort, or have no way back to it. The same goes for **runs that can't be reached**. At least 90% of each must join up.
 - **Runs that can only be joined part way along** have a start that no lift or run leads to.
@@ -185,7 +185,7 @@ Each line gives a place as latitude and longitude, so that you can find it on a 
    `country` is a two-letter ISO 3166-1 code. `route` is an example that must work, using at least one lift and one run. Each end must be within 10 metres of the end of a lift or of a run.
 3. Build it, and read the report.
 
-If the resort doesn't join up, look at the gap on OpenSkiMap. There are two optional corrections, and both need a reason:
+If the resort doesn't join up, look at the gap on OpenSkiMap. The missing connection may be a run that was left out on purpose, such as a freeride route or one with no difficulty. That needs `lowerLimits`, not a link. There are two optional corrections, and both need a reason:
 
 ```json
 "links": [{ "from": [7.1, 46.1], "to": [7.101, 46.1], "reason": "The path past the restaurant" }],
@@ -232,7 +232,7 @@ This is a trial package, prepared by hand. [Feature 023](features/023-package-re
 
 ### How Verbier was made
 
-- **Runs and lifts** come from one manual download of OpenSkiData's `runs.geojson` and `lifts.geojson` on 23 December 2026, built that morning. Downloads are limited to one a day, so don't script them.
+- **Runs and lifts** come from one manual download of OpenSkiData's `runs.geojson` and `lifts.geojson` on 23 December 2026, built that morning. To get newer files, use the resort job's [download command](#download-the-source-files), which keeps to OpenSkiData's limit of one a day.
   - It has the 50 downhill runs and 10 lifts wholly between latitudes 46.078 and 46.108 and longitudes 7.210 and 7.262. Ski touring routes, freeride routes and anything crossing the edge were left out.
   - IDs are our own. Some lines are also part of a longer named trail, and OpenSkiData lists every name. Only the run's own name was kept, and names of ski touring routes were dropped.
   - Directions were checked against the elevations in the data. Every lift goes up. Three short, almost flat runs rise by 0.3 to 1.1 metres, which is within the elevation data's error, so they keep the direction they are mapped in.

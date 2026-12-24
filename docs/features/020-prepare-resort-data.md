@@ -90,7 +90,7 @@ The core joins two lines only where they share exactly the same point. The job a
 
 - Joins start from the end of a run or lift. They go to the nearest point on each nearby run, including part way along it, or to the end of a nearby lift. They never go to the middle of a lift, because nobody can get on or off there.
 - A walking link can't climb or drop more than 15 metres, because links work both ways.
-- Don't add a link between two lines that already share a point or have a shorter link.
+- Don't add a link between two lines that already share a point or have a shorter link. This applies to each place where the two lines come close, not to the pair as a whole, because a run can meet a lift at both ends.
 - Moving or adding points must not move any part of a run or lift by more than 5 metres.
 - Two runs that cross on the map without a shared point aren't joined, because one may be on a bridge. The report counts them.
 - A hand-written link can be up to 300 metres. The settings file must say why it is there.
@@ -100,7 +100,7 @@ The core joins two lines only where they share exactly the same point. The job a
 The job reads each finished file back with the core, then checks:
 
 1. **The format is valid,** every walking link is within its limits, and every point is inside the area.
-2. **The resort joins up.** The *main part* of a resort is the largest group of lifts where each can be reached from all the others. At least 90% of the lifts must be in it, and at least 90% of the runs must be reachable from it. A settings file can set a lower figure only with a written reason, such as an area linked by bus.
+2. **The resort joins up.** The *main part* of a resort is the largest group of lifts where each can be reached from all the others. At least 90% of the lifts must be in it, and at least 90% of the runs must be reachable from it. A run is reachable if it can be joined anywhere before its end, and the report lists the runs that can be joined only part way along. A settings file can set a lower figure only with a written reason, such as an area linked by bus.
 3. **The example route works.** The core's `RouteFinder` finds a route between the resort's two ends, using at least one lift and one run. Verbier keeps the trial route's ends, the bottom of Médran 2 and the bottom of Mayentzet.
 4. **Sample routes work.** `RouteFinder` finds a route between 50 pairs of lifts in the main part. The same pairs are picked each time.
 
