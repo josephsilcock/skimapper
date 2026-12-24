@@ -15,6 +15,11 @@ appId: io.github.josephsilcock.skimapper
 - inputText: medran 2
 - pressKey: Enter
 - tapOn: { id: result-lift-medran-2-bottom }
+# Android moves its focus to the status line, which is below the edge of the list here, so the list scrolls to it.
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - swipe: { from: { id: list }, direction: DOWN, duration: 100 }
 - assertVisible: { id: route-start, text: "From, Bottom of Médran 2, Lift" }
 - repeat:
     times: 5
