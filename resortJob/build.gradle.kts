@@ -38,10 +38,13 @@ tasks.run.configure {
 // The tests check the resort files in the repository, and make packages with the apps' style, fonts, icons and base map.
 val resortData = rootProject.layout.projectDirectory.dir("resort-data")
 val resortPackage = rootProject.layout.projectDirectory.dir("resorts/verbier")
+val formatExamples = rootProject.layout.projectDirectory.dir("formats/examples")
 
 tasks.test {
     inputs.files(fileTree(resortData) { exclude(".source", ".base-maps", ".packages") }).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(resortPackage).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(formatExamples).withPathSensitivity(PathSensitivity.RELATIVE)
     environment("RESORT_DATA", resortData.asFile.path)
     environment("RESORT_PACKAGE", resortPackage.asFile.path)
+    environment("FORMAT_EXAMPLES", formatExamples.asFile.path)
 }

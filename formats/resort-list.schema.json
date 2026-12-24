@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "resort-list.schema.json",
+  "title": "The resort list, /v1/resorts.json",
+  "type": "object",
+  "required": ["formatVersion", "resorts"],
+  "properties": {
+    "formatVersion": { "const": 1 },
+    "resorts": {
+      "description": "In order of ID.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "country", "area", "version", "size", "package"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+          "name": { "type": "string", "minLength": 1 },
+          "country": { "$ref": "resort.schema.json#/$defs/country" },
+          "area": {
+            "description": "The area that the base map covers.",
+            "$ref": "manifest.schema.json#/$defs/area"
+          },
+          "version": { "$ref": "manifest.schema.json#/$defs/version" },
+          "size": {
+            "description": "The total bytes of every file in the package, including the manifest, before any compression.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "package": {
+            "description": "The address of the package's folder. Resolve it against the list's own address.",
+            "type": "string",
+            "pattern": "/$"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "version": "0626f5fa2a5d10e3",
+  "files": [
+    "basemap.pmtiles",
+    "fonts/NotoSansRegular/0-255.pbf",
+    "resort.json",
+    "sprites/sprite@2x.png"
+  ],
+  "baseMapArea": {
+    "west": 7.15,
+    "south": 46.0275,
+    "east": 7.42,
+    "north": 46.215
+  }
+}
