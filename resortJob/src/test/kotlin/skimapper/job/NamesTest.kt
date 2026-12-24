@@ -62,6 +62,7 @@ class NamesTest {
     @Test
     fun aNameStaysWhenOnlyOneRunListsTheRelation() {
         assertEquals(mapOf("a" to "Trail, First"), names(run("a", "Trail, First", "way/1", "relation/1")))
+        assertContains(workspace.report(), "\nJoined names left as they are: 1\n")
     }
 
     @Test

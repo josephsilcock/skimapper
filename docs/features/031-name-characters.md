@@ -7,7 +7,7 @@ release: first
 
 Make sure the map can draw every character in the run, lift and place names it shows.
 
-This follows [feature 028](028-resort-names.md), which gives each run its own name, and changes only the resort job and its data. It comes before [feature 027](027-show-packaged-resorts.md), so that the apps never show a name with a missing letter.
+This follows [feature 028](028-resort-names.md), which gives each run its own name, and changes the resort job and its data. It also adds a font file to `resorts/verbier/`, which both apps include. It comes before [feature 027](027-show-packaged-resorts.md), so that the apps never show a name with a missing letter.
 
 Things to settle:
 
