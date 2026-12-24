@@ -5,6 +5,20 @@ appId: io.github.josephsilcock.skimapper
 - evalScript: ${output.routeZoom = output.zoom; output.routeCentre = output.centre}
 - assertTrue: ${output.routeCentre != output.openingCentre}
 
+# The map shows the whole route in landscape too, so it has the same centre. The view is read back in portrait, where
+# there is room to scroll the list.
+- scrollUntilVisible: { element: { id: route-start }, direction: UP, timeout: 60000, speed: 80 }
+- swipe: { from: { id: list }, direction: DOWN }
+- setOrientation: LANDSCAPE_LEFT
+- tapOn: { id: route-start }
+- inputText: medran 2
+- pressKey: Enter
+- tapOn: { id: result-lift-medran-2-bottom }
+- assertVisible: { id: route-start, text: "From, Bottom of Médran 2, Lift" }
+- setOrientation: PORTRAIT
+- runFlow: copy-view.yaml
+- assertTrue: ${output.centre == output.routeCentre}
+
 # Each run or lift gives its two ends, and cancelling changes nothing.
 - scrollUntilVisible: { element: { id: route-start }, direction: UP, timeout: 60000, speed: 80 }
 # As in choose-end.yaml, the whole button has to be in view.
