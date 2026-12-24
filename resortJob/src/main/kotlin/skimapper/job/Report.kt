@@ -73,6 +73,23 @@ internal fun report(
         ids.uncertain.map { (old, new) -> "${describe(new)}. It may be ${describe(old)}" },
     )
 
+    val sources = selection.runs.associateBy { ids.idOf("run", it.id) }
+    section(
+        "Names changed",
+        resort.runs.mapNotNull { run ->
+            val name = sources.getValue(run.id).name
+            if (name == run.name) null
+            else "${run.id}, ${name?.printable()} -> ${describe(run.name, run.line.first())}"
+        },
+    )
+    section(
+        "Joined names left as they are",
+        resort.runs.filter { run ->
+            val source = sources.getValue(run.id)
+            nameParts(run.name).size > 1 && source.ways.size + source.relations.size > 1
+        }.map(::describe),
+    )
+
     section("Lifts outside the main part", result.network.liftsOutside.map(::describe))
     section("Runs that can't be reached from the main part", result.network.runsOutside.map(::describe))
     section(
