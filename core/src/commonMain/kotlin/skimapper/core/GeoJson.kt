@@ -28,6 +28,7 @@ internal fun routeEndsGeoJson(steps: List<RouteStep>): String {
     val line = routeLine(steps)
     if (line.isEmpty()) return featureCollection(emptyList())
     // The words go on opposite sides, so that each is clearly next to its own marker when the ends are close together.
+    // An anchor is the side of the text that touches the marker.
     val above = "bottom"
     val below = "top"
     val isStartHigher = line.first().latitude >= line.last().latitude
