@@ -12,7 +12,6 @@ sealed interface ResortScreen {
     /** The map and list. */
     class Ready internal constructor(
         resort: ResortFile,
-        steps: List<RouteStep>,
         /** The map style as JSON, with file locations filled in. */
         val mapStyle: String,
         val loadedFrom: String,
@@ -20,29 +19,16 @@ sealed interface ResortScreen {
         val resortName: String = resort.name
         val credit: String = resort.credit
 
-        /** Empty if there is no route, in which case the screen shows [Wording.NO_ROUTE]. */
-        val steps: List<ListRow> = steps.mapIndexed { index, step ->
-            val id = "step-${index + 1}"
-            when (step.kind) {
-                StepKind.RUN -> runRow(id, step.name, listOfNotNull(step.difficulty), resort.country)
-                StepKind.LIFT -> liftRow(id, step.name)
-                StepKind.WALK -> ListRow(id, Wording.WALK, detail = null)
-            }
-        }
-        val key: List<KeyEntry> = mapKey(resort, hasRoute = steps.isNotEmpty())
         val lifts: List<ListRow> = resort.lifts.map { liftRow(it.id, it.name) }
         val runs: List<ListRow> = resort.runs.map { runRow(it.id, it.name, listOf(it.difficulty), resort.country) }
 
         /** GeoJSON for the style's source called [MapSource.RESORT]. */
         val resortGeoJson: String = resortGeoJson(resort)
 
-        /** GeoJSON for the style's source called [MapSource.ROUTE]. */
-        val routeGeoJson: String = routeGeoJson(steps)
-
         /** The area to open the map on: every run and lift. */
         val mapArea: MapArea = MapArea.around(resort.runs.flatMap { it.line } + resort.lifts.flatMap { it.line })
 
-        /** Search as it is when the resort opens. */
+        /** Search and the route as they are when the resort opens. */
         val search: SearchState = SearchState(resort, mapArea)
     }
 }

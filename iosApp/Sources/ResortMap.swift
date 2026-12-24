@@ -2,11 +2,12 @@ import MapLibre
 import SkiMapperCore
 import SwiftUI
 
-/// Draws the resort, and moves to `focus` each time it changes. In debug builds only, `onDrawn` says which of the style's
-/// layers are drawn in the current view, and `onCamera` says where the map is each time it stops moving.
+/// Draws the resort and `overlay`, and moves to `focus` each time it changes. In debug builds only, `onDrawn` says which
+/// of the style's layers are drawn in the current view, and `onCamera` says where the map is each time it stops moving.
 struct ResortMap: UIViewRepresentable {
     let resort: ResortScreenReady
     let focus: MapFocus
+    let overlay: MapOverlay
     let onState: (MapState) -> Void
     let onDrawn: (Set<String>) -> Void
     let onCamera: (MapCamera) -> Void
@@ -38,12 +39,10 @@ struct ResortMap: UIViewRepresentable {
     }
 
     func updateUIView(_ view: FittedMapView, context: Context) {
-        let isMoving = context.coordinator.parent.focus !== focus
+        let old = context.coordinator.parent
         context.coordinator.parent = self
-        if isMoving {
-            view.area = focus.area
-            context.coordinator.fillHighlight(of: view.map)
-        }
+        if old.focus !== focus { view.area = focus.area }
+        if old.overlay !== overlay { context.coordinator.fillOverlay(of: view.map) }
     }
 
     #if DEBUG
@@ -55,6 +54,7 @@ struct ResortMap: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, @preconcurrency MLNMapViewDelegate {
         var parent: ResortMap
+        private var isBringingCentreBack = false
 
         init(_ parent: ResortMap) {
             self.parent = parent
@@ -62,14 +62,13 @@ struct ResortMap: UIViewRepresentable {
 
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             fill(MapSource.shared.RESORT, with: parent.resort.resortGeoJson, in: style)
-            fill(MapSource.shared.ROUTE, with: parent.resort.routeGeoJson, in: style)
-            fillHighlight(of: mapView)
+            fillOverlay(of: mapView)
         }
 
         /// Does nothing while the style is loading, because `didFinishLoading` will do it.
-        func fillHighlight(of map: MLNMapView) {
+        func fillOverlay(of map: MLNMapView) {
             guard let style = map.style else { return }
-            fill(MapSource.shared.HIGHLIGHT, with: parent.focus.highlightGeoJson, in: style)
+            for (source, geoJson) in parent.overlay.geoJson { fill(source, with: geoJson, in: style) }
         }
 
         func mapViewDidFailLoadingMap(_ mapView: MLNMapView, withError error: any Error) {
@@ -78,6 +77,31 @@ struct ResortMap: UIViewRepresentable {
 
         func mapViewDidBecomeIdle(_ mapView: MLNMapView) {
             parent.onState(.ready)
+        }
+
+        func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
+            // MapLibre may still be ending the last movement, and would drop a new one started before this returns.
+            if !isBringingCentreBack { Task { bringCentreBack(mapView) } }
+            #if DEBUG
+            let centre = mapView.centerCoordinate
+            let camera = MapCamera(zoom: mapView.zoomLevel, latitude: centre.latitude, longitude: centre.longitude)
+            // Moving to a new focus happens while SwiftUI is updating its views, when their state can't be changed.
+            Task { parent.onCamera(camera) }
+            #endif
+        }
+
+        /// Slides the map back if its centre has left the base map. `maximumScreenBounds` would keep the whole view
+        /// inside, and so zoom in too far to show a long route on a wide, short map.
+        private func bringCentreBack(_ map: MLNMapView) {
+            let centre = map.centerCoordinate
+            let nearest = BaseMap.shared.AREA.nearest(to: centre)
+            // Ignores rounding, which would move the map for ever.
+            if abs(nearest.latitude - centre.latitude) + abs(nearest.longitude - centre.longitude) > 0.00001 {
+                // This ends any movement still under way, which calls `regionDidChangeAnimated` before the map is back.
+                isBringingCentreBack = true
+                map.setCenter(nearest, animated: true)
+                isBringingCentreBack = false
+            }
         }
 
         private func fill(_ source: String, with geoJson: String, in style: MLNStyle) {
@@ -103,13 +127,6 @@ struct ResortMap: UIViewRepresentable {
             Set(MapPart.companion.allLayers.filter { layer in
                 !map.visibleFeatures(in: map.bounds, styleLayerIdentifiers: [layer]).isEmpty
             })
-        }
-
-        func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
-            let centre = mapView.centerCoordinate
-            let camera = MapCamera(zoom: mapView.zoomLevel, latitude: centre.latitude, longitude: centre.longitude)
-            // Moving to a new focus happens while SwiftUI is updating its views, when their state can't be changed.
-            Task { parent.onCamera(camera) }
         }
         #endif
     }
@@ -140,7 +157,6 @@ final class FittedMapView: UIView {
         isFitted = true
         map.layoutIfNeeded() // Otherwise the map still works from its old size.
         map.minimumZoomLevel = BaseMap.shared.MIN_ZOOM
-        map.maximumScreenBounds = BaseMap.shared.AREA.bounds
         fit()
     }
 
@@ -154,6 +170,13 @@ final class FittedMapView: UIView {
 }
 
 private extension MapArea {
+    /// The point itself when it is inside the area.
+    func nearest(to point: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
+        CLLocationCoordinate2D(
+            latitude: min(max(point.latitude, south), north), longitude: min(max(point.longitude, west), east)
+        )
+    }
+
     var bounds: MLNCoordinateBounds {
         MLNCoordinateBounds(
             sw: CLLocationCoordinate2D(latitude: south, longitude: west),

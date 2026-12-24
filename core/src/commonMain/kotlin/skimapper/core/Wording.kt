@@ -1,18 +1,32 @@
 package skimapper.core
 
+import kotlin.math.ceil
+
 /** The words that both apps show. */
 object Wording {
     const val LOADING = "Loading resort…"
     const val LOAD_FAILED = "Couldn't load this resort."
     const val TRY_AGAIN = "Try again"
     const val NO_RUNS_OR_LIFTS = "This resort has no runs or lifts."
-    const val NO_ROUTE = "No route found."
     const val MAP_FAILED = "Couldn't load the map."
 
     const val SEARCH = "Search runs and lifts"
     const val SEARCH_PROMPT = "Type the name of a run or lift."
     const val CANCEL = "Cancel"
     const val CLEAR = "Clear"
+
+    const val FROM = "From"
+    const val TO = "To"
+    const val CHOOSE_START = "Choose a start"
+    const val CHOOSE_END = "Choose an end"
+    const val CLEAR_ROUTE = "Clear route"
+    internal const val FINDING_ROUTE = "Finding a route…"
+    internal const val NO_ROUTE = "No route found. Try another start or end."
+    internal const val SAME_PLACE = "The start and end are the same place."
+
+    /** On the map. */
+    internal const val START = "Start"
+    internal const val END = "End"
 
     const val SELECTED_HEADING = "Selected"
     const val KEY_HEADING = "Key"
@@ -36,6 +50,16 @@ object Wording {
     internal fun resultCount(count: Int): String = if (count == 1) "1 result" else "$count results"
 
     internal fun noMatch(typed: String): String = "No runs or lifts match “$typed”."
+
+    internal fun topOf(name: String): String = "Top of $name"
+
+    internal fun bottomOf(name: String): String = "Bottom of $name"
+
+    internal fun stepCount(count: Int): String = if (count == 1) "1 step" else "$count steps"
+
+    internal fun numbered(number: Int, step: String): String = "$number. $step"
+
+    internal fun walkLength(metres: Double): String = "About ${ceil(metres / 10).toInt() * 10} metres"
 }
 
 /** Identifiers that tests use to find parts of the screen in both apps. Rows use [ListRow.id]. */
@@ -47,7 +71,10 @@ object ElementId {
     const val MAP_FAILED = "map-failed"
     const val CREDIT = "credit"
     const val LIST = "list"
-    const val NO_ROUTE = "no-route"
+    const val ROUTE_START = "route-start"
+    const val ROUTE_END = "route-end"
+    const val ROUTE_STATUS = "route-status"
+    const val CLEAR_ROUTE = "clear-route"
     const val SEARCH = "search"
     const val SEARCH_TEXT = "search-text"
     const val SEARCH_STATUS = "search-status"

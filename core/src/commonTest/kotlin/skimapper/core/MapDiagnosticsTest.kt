@@ -15,7 +15,7 @@ class MapDiagnosticsTest {
         assertEquals(
             listOf(
                 "Resort: Already stored", "Map: ready", "Base map: drawn", "Runs: not drawn", "Lifts: drawn",
-                "Labels: drawn", "Icons: drawn", "Route: drawn", "Highlight: drawn", "Network requests: 3",
+                "Labels: drawn", "Icons: drawn", "Route: drawn", "Route ends: drawn", "Highlight: drawn", "Network requests: 3",
                 "Zoom: 13.26", "Centre: 46.0958, 7.2451",
             ),
             rows(allLayers - "runs", MapCamera(zoom = 13.2571, latitude = 46.09584, longitude = 7.24508)),
@@ -32,6 +32,13 @@ class MapDiagnosticsTest {
         assertContains(rows(setOf("run-labels", "lift-labels")), "Labels: drawn")
         assertContains(rows(allLayers - "run-labels"), "Labels: not drawn")
         assertContains(rows(allLayers - "lift-labels"), "Labels: not drawn")
+    }
+
+    @Test
+    fun theRouteEndsNeedBothTheirMarkersAndTheirWords() {
+        assertContains(rows(setOf("route-ends", "route-end-labels")), "Route ends: drawn")
+        assertContains(rows(allLayers - "route-ends"), "Route ends: not drawn")
+        assertContains(rows(allLayers - "route-end-labels"), "Route ends: not drawn")
     }
 
     @Test

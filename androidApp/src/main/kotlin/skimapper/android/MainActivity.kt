@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
                 ResortScreenView(
                     model.screen,
                     model.search,
-                    onSearch = { model.search = it },
+                    onSearch = model::change,
                     onTryAgain = model::load,
                 )
             }

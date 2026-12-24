@@ -2,7 +2,7 @@
 
 Citymapper, but for skiing: pick a resort, see its runs and lifts, and plot a route from one place to another.
 
-An Android and iOS app. So far each shows one small resort and one fixed route, and can search the resort's runs and lifts. [Development](docs/development.md) explains how to build and run them. The [tech stack](docs/decisions/001-tech-stack.md) is native Swift and Kotlin apps that share a Kotlin core, with MapLibre for maps.
+An Android and iOS app. So far each shows one small resort. It can search the resort's runs and lifts, and plot a route from one end of a run or lift to another. [Development](docs/development.md) explains how to build and run them. The [tech stack](docs/decisions/001-tech-stack.md) is native Swift and Kotlin apps that share a Kotlin core, with MapLibre for maps.
 
 ## Requirements
 

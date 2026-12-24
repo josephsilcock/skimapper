@@ -22,7 +22,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.measureTimedValue
 
-/** Checks the resort package itself, and the route that both apps show. */
+/** Checks the resort package itself, and its example route. */
 class VerbierPackageTest {
     private val manifest = PackageManifest.decode(realPackage.read(PackageManifest.PATH))
     private val resort = realResort
@@ -163,6 +163,21 @@ class VerbierPackageTest {
             assertTrue(band.getValue(zoom) >= width + 6, "The route would hide the highlight at zoom $zoom")
             assertTrue(edge.getValue(zoom) >= band.getValue(zoom) + 3, "The band would hide its edge at zoom $zoom")
         }
+    }
+
+    @Test
+    fun theRoutesEndsAreDrawnOnTopOfEverythingAndNeverLoseTheirWords() {
+        val layers = style.getValue("layers").jsonArray.map { it.jsonObject }
+        val top = layers.takeLast(2)
+        assertEquals(listOf("route-ends", "route-end-labels"), top.map { it.getValue("id").jsonPrimitive.content })
+        assertEquals("true", top.last().getValue("layout").jsonObject.getValue("text-allow-overlap").jsonPrimitive.content)
+    }
+
+    @Test
+    fun styleHasTheSourcesThatTheAppsFill() {
+        val overlay = SearchState(resort, BaseMap.AREA).overlay
+        val sources = style.getValue("sources").jsonObject.keys
+        assertEquals(emptySet(), overlay.geoJson.keys + MapSource.RESORT - sources)
     }
 
     /** The line's width at each zoom that the style gives one for. */

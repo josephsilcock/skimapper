@@ -1,13 +1,23 @@
 package skimapper.core
 
-/** A named run or lift. [pieceIds] are the IDs in the resort file of the runs or lifts it stands for, in file order. */
-class SearchResult internal constructor(val row: ListRow, val pieceIds: List<String>)
+import kotlin.math.roundToLong
+
+/**
+ * A named run or lift, or one end of it. [pieceIds] are the IDs in the resort file of the runs or lifts it stands for, in
+ * file order. [point] is where the end is, or null for the whole run or lift.
+ */
+class SearchResult internal constructor(val row: ListRow, val pieceIds: List<String>, internal val point: Point? = null)
 
 /** Finds a resort's runs and lifts by name. The data often splits one run into pieces, which become one result. */
-internal class ResortSearch(resort: ResortFile) {
+internal class ResortSearch(private val resort: ResortFile) {
     private class Piece(val id: String, val name: String, val line: List<Point>, val difficulty: Difficulty?)
 
-    private class Entry(val name: SearchableText, val result: SearchResult)
+    private class Entry(val name: SearchableText, val result: SearchResult, val ends: List<SearchResult>)
+
+    private enum class End(val idSuffix: String, val title: (String) -> String) {
+        TOP("-top", Wording::topOf),
+        BOTTOM("-bottom", Wording::bottomOf),
+    }
 
     /** In the order to show equally good matches in. */
     private val entries: List<Entry>
@@ -15,26 +25,66 @@ internal class ResortSearch(resort: ResortFile) {
     init {
         val lifts = resort.lifts.mapNotNull { lift -> lift.name?.let { Piece(lift.id, it, lift.line, null) } }
         val runs = resort.runs.mapNotNull { run -> run.name?.let { Piece(run.id, it, run.line, run.difficulty) } }
-        val results = joined(lifts).map { pieces -> result(pieces) { id, name -> liftRow(id, name) } } +
-            joined(runs).map { pieces ->
-                result(pieces) { id, name -> runRow(id, name, pieces.mapNotNull { it.difficulty }, resort.country) }
-            }
+        val liftEntries = joined(lifts).map { pieces ->
+            entry(liftRow(resultId(pieces), pieces.first().name), pieces, from = End.BOTTOM, to = End.TOP)
+        }
+        val runEntries = joined(runs).map { pieces ->
+            val difficulties = pieces.mapNotNull { it.difficulty }
+            val row = runRow(resultId(pieces), pieces.first().name, difficulties, resort.country)
+            entry(row, pieces, from = End.TOP, to = End.BOTTOM)
+        }
         // Sorting keeps the lifts first where the names are equal.
-        entries = results.map { Entry(SearchableText(it.row.title), it) }
+        entries = (liftEntries + runEntries)
             .sortedWith(compareBy({ it.result.row.title.length }, { it.name.text }))
     }
 
     /** The best matches first, or nothing if [text] has no letters or digits. */
-    fun find(text: String): List<SearchResult> {
+    fun find(text: String): List<SearchResult> = matches(text).map { it.result }
+
+    /** The same matches in the same order, but as the two ends of each. The end to start from comes first. */
+    fun findEnds(text: String): List<SearchResult> = matches(text).flatMap { it.ends }
+
+    private fun matches(text: String): List<Entry> {
         val typed = SearchableText(text)
         if (typed.isEmpty) return emptyList()
-        return entries.mapNotNull { entry -> entry.name.match(typed)?.let { it to entry.result } }
+        return entries.mapNotNull { entry -> entry.name.match(typed)?.let { it to entry } }
             .sortedBy { (match, _) -> match }
-            .map { (_, result) -> result }
+            .map { (_, entry) -> entry }
     }
 
-    private fun result(pieces: List<Piece>, row: (id: String, name: String) -> ListRow) =
-        SearchResult(row("result-${pieces.first().id}", pieces.first().name), pieces.map { it.id })
+    private fun resultId(pieces: List<Piece>) = "result-${pieces.first().id}"
+
+    /** [from] and [to] are the names of its ends in the direction of travel. */
+    private fun entry(row: ListRow, pieces: List<Piece>, from: End, to: End): Entry {
+        val ids = pieces.map { it.id }
+        val points = travelEnds(pieces)
+        return Entry(
+            SearchableText(row.title),
+            SearchResult(row, ids),
+            listOf(from to points.start, to to points.end).map { (end, point) ->
+                SearchResult(ListRow(row.id + end.idSuffix, end.title(row.title), row.detail), ids, point)
+            },
+        )
+    }
+
+    /**
+     * Where a run or lift starts and ends, in the direction of travel. Pieces can branch, so of all the ways from the start
+     * of one piece to the end of another, this is the one whose shortest route along the pieces is longest.
+     */
+    private fun travelEnds(pieces: List<Piece>): RouteEnds {
+        pieces.singleOrNull()?.let { return RouteEnds(it.line.first(), it.line.last()) }
+        // Runs all have the same speed, so the quickest route along them is the shortest.
+        val finder = RouteFinder(
+            resort.copy(
+                runs = pieces.map { Run(it.id, it.name, Difficulty.EASY, it.line) },
+                lifts = emptyList(),
+                walkingLinks = emptyList(),
+            ),
+        )
+        return pieces.flatMap { first -> pieces.map { last -> RouteEnds(first.line.first(), last.line.last()) } }
+            // In whole millimetres, so that every phone sees the same ties. The first of a tie wins.
+            .maxBy { ends -> finder.find(ends)?.let { (lengthInMetres(routeLine(it)) * 1000).roundToLong() } ?: -1 }
+    }
 
     /** Groups pieces that have the same name and are each close to another piece in the group. */
     private fun joined(pieces: List<Piece>): List<List<Piece>> = pieces.groupBy { it.name }.values.flatMap { sameName ->
