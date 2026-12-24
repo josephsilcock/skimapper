@@ -122,6 +122,9 @@ jobs:
         run: |
           "$ANDROID_HOME/platform-tools/adb" install androidApp/build/outputs/apk/debug/androidApp-debug.apk
           maestro test maestro/resort.yaml --test-output-dir "$RUNNER_TEMP/maestro-output"
+          # TRIAL ONLY: log a made-up display crash.
+          "$ANDROID_HOME/platform-tools/adb" shell "log -t trial 'hasReadColorBufferDma'; log -t trial 'Fatal signal 6 (SIGABRT), pid 1 (surfaceflinger)'"
+          sleep 2
 
       # Android can say it has started, and even pass the app test, while its display process keeps crashing.
       - name: Check that Android's display didn't crash
