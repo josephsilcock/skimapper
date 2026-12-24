@@ -250,11 +250,9 @@ private struct ResortView: View {
                     .id(ElementId.shared.ROUTE_STATUS)
             }
             if search.route.canClear {
-                Button { search = search.routeCleared() } label: {
-                    Text(Wording.shared.CLEAR_ROUTE).frame(minHeight: 44).contentShape(.rect)
-                }
-                .buttonStyle(.borderless) // Otherwise a tap anywhere in the row would press it.
-                .accessibilityIdentifier(ElementId.shared.CLEAR_ROUTE)
+                Button(Wording.shared.CLEAR_ROUTE) { search = search.routeCleared() }
+                    .foregroundStyle(.tint)
+                    .accessibilityIdentifier(ElementId.shared.CLEAR_ROUTE)
             }
         }
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
