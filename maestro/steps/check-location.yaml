@@ -175,10 +175,18 @@ appId: io.github.josephsilcock.skimapper
 - assertVisible: { id: route-start, below: { id: location-nearest } }
 - runFlow: copy-view.yaml
 - assertTrue: '${output.centre != "Centre: 46.0931, 7.2508"}'
+- evalScript: ${output.routeZoom = output.zoom; output.routeCentre = output.centre}
 - runFlow: { file: check-drawn-location.yaml, env: { DRAWN: drawn } }
 - scrollUntilVisible: { element: { id: drawn-route-ends, text: "Route ends: drawn" }, direction: UP, speed: 15 }
+- setLocation: { latitude: 46.0936, longitude: 7.2336 }
+- scrollUntilVisible: { element: { id: location-nearest }, direction: UP, timeout: 60000, speed: 80 }
+- extendedWaitUntil:
+    visible: { id: location-nearest, text: "Nearest: Médran 2, .*" }
+    timeout: 30000
+- runFlow: copy-view.yaml
+- assertTrue: ${output.zoom == output.routeZoom && output.centre == output.routeCentre}
 - tapOn: { id: my-location }
 - assertVisible: { id: route-status, text: "8 steps" }
 - runFlow: copy-view.yaml
-- assertTrue: '${output.centre == "Centre: 46.0931, 7.2508"}'
+- assertTrue: '${output.centre == "Centre: 46.0936, 7.2336"}'
 - assertVisible: { id: diagnostic-network, text: "Network requests: 0" }

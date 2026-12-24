@@ -65,22 +65,11 @@ internal class StartingPlaces(private val resort: ResortFile) {
                 index = segment
             }
         }
-        val metresLeft = metresBetween(closest, run.line[index + 1]) +
-            run.line.drop(index + 1).zipWithNext(::metresBetween).sum()
+        val metresLeft = metresBetween(closest, run.line[index + 1]) + lengthInMetres(run.line.drop(index + 1))
         if (metresLeft < END_METRES) return null
         // Where two segments meet, the point belongs to the second.
         if (closest == run.line[index + 1]) index++
         return StartingPlace(run.id, centimetresBetween(position, closest), closest, index)
-    }
-
-    /** How far along the segment its closest place to [position] is, from 0 to 1. */
-    private fun partAlong(from: Point, to: Point, position: Point, scale: Double): Double {
-        val east = (to.longitude - from.longitude) * scale
-        val north = to.latitude - from.latitude
-        val length = east * east + north * north
-        if (length == 0.0) return 0.0
-        val along = (position.longitude - from.longitude) * scale * east + (position.latitude - from.latitude) * north
-        return (along / length).coerceIn(0.0, 1.0)
     }
 
     private fun centimetresBetween(a: Point, b: Point): Long = (metresBetween(a, b) * 100).roundToLong()
