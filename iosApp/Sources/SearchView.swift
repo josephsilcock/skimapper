@@ -12,11 +12,15 @@ struct SearchView: View {
                     .focused($isTyping)
                     .submitLabel(.search)
                     .autocorrectionDisabled() // Names of runs aren't in dictionaries.
-                    .searchBox()
                     .accessibilityIdentifier(ElementId.shared.SEARCH_TEXT)
-                Button(Wording.shared.CANCEL) { search = search.cancelled() }
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier(ElementId.shared.SEARCH_CANCEL)
+                    .searchBox()
+                    // The text field is only as tall as its text, so the rest of the box has to pass taps on to it.
+                    .contentShape([.interaction, .accessibility], .rect)
+                    .onTapGesture { isTyping = true }
+                Button { search = search.cancelled() } label: {
+                    Text(Wording.shared.CANCEL).frame(minHeight: 44).contentShape(.rect)
+                }
+                .accessibilityIdentifier(ElementId.shared.SEARCH_CANCEL)
             }
             // They are always on the screen, so they can't grow until they fill it.
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)

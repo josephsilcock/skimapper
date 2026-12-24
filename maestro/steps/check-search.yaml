@@ -68,6 +68,26 @@ appId: io.github.josephsilcock.skimapper
 - assertTrue: ${output.zoom != output.openingZoom && output.centre != output.openingCentre}
 - scrollUntilVisible: { element: { id: drawn-highlight, text: "Highlight: drawn" }, direction: UP, speed: 15 }
 
+# Cancelling leaves the map where it was moved to, and the run selected.
+- runFlow: copy-view.yaml
+- swipe:
+    from: { id: map }
+    direction: LEFT
+    duration: 1000
+- extendedWaitUntil:
+    notVisible: { id: diagnostic-centre, text: "${output.centre}" }
+    timeout: 10000
+- runFlow: copy-view.yaml
+- evalScript: ${output.movedZoom = output.zoom; output.movedCentre = output.centre}
+- tapOn: { id: search }
+- inputText: medran
+- assertVisible: { id: search-status, text: "3 results" }
+- tapOn: { id: search-cancel }
+- runFlow: copy-view.yaml
+- assertTrue: ${output.zoom == output.movedZoom && output.centre == output.movedCentre}
+- scrollUntilVisible: { element: { id: selected }, direction: UP, timeout: 60000, speed: 80 }
+- assertVisible: { id: selected, text: "Combe, Run, Red \\(intermediate\\)" }
+
 # Another choice replaces it, and the list goes back to the top to show it.
 - tapOn: { id: search }
 - assertVisible: { id: search-status, text: "Type the name of a run or lift." }
@@ -75,6 +95,7 @@ appId: io.github.josephsilcock.skimapper
 - tapOn: { id: result-lift-medran-2 }
 - assertVisible: { id: selected, text: "Médran 2, Lift" }
 - runFlow: copy-view.yaml
+- assertTrue: ${output.centre != output.openingCentre && output.centre != output.movedCentre}
 - scrollUntilVisible: { element: { id: drawn-highlight, text: "Highlight: drawn" }, direction: UP, speed: 15 }
 
 # A very short run keeps some surroundings.

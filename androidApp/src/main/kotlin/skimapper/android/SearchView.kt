@@ -22,7 +22,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -34,7 +37,9 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import skimapper.core.ElementId
 import skimapper.core.SearchResult
@@ -86,14 +91,20 @@ fun SearchView(search: SearchState, onSearch: (SearchState) -> Unit, onChoose: (
 
 @Composable
 private fun SearchBar(text: String, onType: (String) -> Unit, onCancel: () -> Unit) {
+    // Starts with the cursor at the end, because the text is already there after the phone is rotated.
+    var value by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     val textField = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { textField.requestFocus() }
 
     Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         TextField(
-            text,
-            onType,
+            value,
+            onValueChange = {
+                val isTyped = it.text != value.text
+                value = it
+                if (isTyped) onType(it.text)
+            },
             Modifier
                 .weight(1f)
                 .focusRequester(textField)
