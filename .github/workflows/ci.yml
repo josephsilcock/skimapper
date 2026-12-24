@@ -172,3 +172,28 @@ jobs:
           path: |
             core/build/reports
             ${{ runner.temp }}/maestro-output
+
+  resort-job:
+    name: Resort job
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the Gradle wrapper and use Java 25
+        run: |
+          echo "$GRADLE_WRAPPER_SHA256  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
+          echo "JAVA_HOME=$JAVA_HOME_25_X64" >> "$GITHUB_ENV"
+
+      # The tests use made-up data and the committed resort files. CI never downloads from OpenSkiData.
+      - name: Test the resort job
+        run: ./gradlew :resortJob:test
+
+      - name: Keep the evidence of a failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: resort-job-failure
+          path: resortJob/build/reports

@@ -1,0 +1,122 @@
+Crans-Montana (crans-montana)
+
+Source files, with the dates given by the server
+  runs.geojson: Wed, 23 Dec 2026 06:15:08 GMT
+  lifts.geojson: Wed, 23 Dec 2026 06:15:01 GMT
+
+In the resort file
+  Runs: 109
+  Lifts: 38
+  Walking links: 215
+  Shared points added: 8
+
+Left out, wholly or partly inside the area
+  runs that aren't for downhill skiing: 4
+  runs with difficulty freeride or extreme: 7
+  runs with no difficulty: 0
+  runs drawn as an area: 8
+  lifts that aren't operating: 2
+  private lifts: 0
+  railways: 0
+  runs that cross its edge: 0
+  lifts that cross its edge: 1
+
+Not joined
+  Places where two runs cross without a shared point: 1
+  Pairs of lines close enough to link, but too steep or with no known height: 8
+
+Main part
+  Lifts: 20 of 38
+  Runs that can be reached from it: 87 of 109
+  Lower limits: 50% of lifts and 75% of runs. The only way down from the top of Toula is a freeride route, which is left out, so the Toula and Tsa side isn't joined to the rest. The funicular from Sierre is mapped in many parts and no run leads to it.
+
+Lifts outside the main part: 18
+  lift-0a0495a25c43, no name, starts at 46.3023489, 7.5153434
+  lift-0b66ad650230, no name, starts at 46.3117816, 7.4974405
+  lift-16a5f8d07626, no name, starts at 46.3044606, 7.5104007
+  lift-2586d48bcf39, no name, starts at 46.303018, 7.512737
+  lift-25a731d1fc07, Tsa, starts at 46.3432441, 7.5183237
+  lift-472a3c91ed85, no name, starts at 46.3038274, 7.5113902
+  lift-49f51e4a3588, no name, starts at 46.3117816, 7.4974405
+  lift-58a53555861c, no name, starts at 46.3089457, 7.5011677
+  lift-5aea5000e90c, no name, starts at 46.3023489, 7.5153434
+  lift-76cc8bd332d7, no name, starts at 46.3000251, 7.521664
+  lift-7f04f6a5982d, no name, starts at 46.3000251, 7.521664
+  lift-96496586698d, no name, starts at 46.3000485, 7.4609552
+  lift-9b5f235f4f0a, no name, starts at 46.3051682, 7.5093063
+  lift-e2dcd756b686, Toula, starts at 46.3435578, 7.5072117
+  lift-e6cf7b25c9f7, no name, starts at 46.3025433, 7.462248
+  lift-ea353579ebd7, no name, starts at 46.3089457, 7.5011677
+  lift-ef3037d3c410, no name, starts at 46.3128431, 7.4893965
+  lift-feb308abb2f3, no name, starts at 46.3038274, 7.5113902
+
+Runs that can't be reached from the main part: 22
+  run-05cf21c48404, L'Arbiche, starts at 46.3465103, 7.5182135
+  run-0e24117728ce, Dérupe, starts at 46.3516771, 7.5097187
+  run-0e9608b1a464, La Tsa, starts at 46.353575, 7.5199814
+  run-0f1d355066d1, Petit Mont Bonvin, starts at 46.3519478, 7.5229696
+  run-12ea0fa812ee, Boverèche, starts at 46.3344241, 7.5161957
+  run-180c168469f8, L'Arbiche, starts at 46.3346698, 7.5274672
+  run-1e0f97ae4d48, L'Arbiche, 23 Aminona superieure, starts at 46.3396789, 7.5213059
+  run-3df516bf4b77, Prabaron, starts at 46.3461847, 7.5154484
+  run-512364a8578c, La Rouge, starts at 46.3510906, 7.5121544
+  run-5303e095c551, no name, starts at 46.351916, 7.5236174
+  run-574a56700060, Petit Mont Bonvin, starts at 46.3502203, 7.5196047
+  run-64c3c0c0c4a6, Petit Mont Bonvin, starts at 46.3531238, 7.5209429
+  run-69d59a43fb07, Colombyre, starts at 46.3396161, 7.521237
+  run-888b897784f9, no name, starts at 46.3469731, 7.5155148
+  run-9c3c727191be, L'Arbiche, 23b Arbiche inferieure, starts at 46.3381417, 7.5256052
+  run-a706943834f2, La Noire, starts at 46.351771, 7.5097785
+  run-b5a1349f00d3, Aprili, 23 Aminona inferieure, starts at 46.3381417, 7.5256052
+  run-cb578c148b15, Colombyre, L'Arbiche, starts at 46.3396789, 7.5213059
+  run-d7f5b90a47b0, Taules, starts at 46.3470052, 7.5073309
+  run-e2faf3c790c1, Ploumachit, starts at 46.3405278, 7.5146215
+  run-f65a028d329c, L'Arbiche, 23 Aminona inferieure, starts at 46.3343115, 7.5343319
+  run-fd79767b9c1a, L'Arbiche, 23 Aminona superieure, starts at 46.3390091, 7.522724
+
+Runs that can only be joined part way along: 2
+  run-98613abb9f82, Dahu, starts at 46.3519332, 7.5090561, first 2053 m missed
+  run-db23f53e4b53, Skivideo, starts at 46.3317995, 7.4822877, first 4 m missed
+
+Runs with no way back to a lift: 6
+  run-180c168469f8, L'Arbiche, starts at 46.3346698, 7.5274672
+  run-1e0f97ae4d48, L'Arbiche, 23 Aminona superieure, starts at 46.3396789, 7.5213059
+  run-9c3c727191be, L'Arbiche, 23b Arbiche inferieure, starts at 46.3381417, 7.5256052
+  run-b5a1349f00d3, Aprili, 23 Aminona inferieure, starts at 46.3381417, 7.5256052
+  run-f65a028d329c, L'Arbiche, 23 Aminona inferieure, starts at 46.3343115, 7.5343319
+  run-fd79767b9c1a, L'Arbiche, 23 Aminona superieure, starts at 46.3390091, 7.522724
+
+Runs that cross the area's edge: 0
+
+Lifts that cross the area's edge: 1
+  lift-25e7e6596f4d, no name, starts at 46.2999882, 7.5217611
+
+Reversed, because they were mapped the wrong way round: 12
+  lift-0a0495a25c43, no name, starts at 46.303018, 7.512737
+  lift-0b66ad650230, no name, starts at 46.3128431, 7.4893965
+  lift-16a5f8d07626, no name, starts at 46.3051682, 7.5093063
+  lift-2586d48bcf39, no name, starts at 46.3038274, 7.5113902
+  lift-472a3c91ed85, no name, starts at 46.3044606, 7.5104007
+  lift-4f8dc2d9c835, Montana - Arnouvaz, starts at 46.317705, 7.4774512
+  lift-58a53555861c, no name, starts at 46.3117372, 7.4975978
+  lift-76cc8bd332d7, no name, starts at 46.3023403, 7.5153996
+  lift-9b5f235f4f0a, no name, starts at 46.3087757, 7.5012977
+  lift-ef3037d3c410, no name, starts at 46.31288, 7.4892859
+  run-23a6d5f6b078, no name, starts at 46.3370672, 7.4790709
+  run-6d97f9d7bbc9, no name, starts at 46.3184155, 7.4780536
+
+Kept in the mapped direction, though it seems slightly wrong: 4
+  lift-49f51e4a3588, no name, starts at 46.3117816, 7.4974405
+  lift-ea353579ebd7, no name, starts at 46.3089457, 7.5011677
+  run-3834f9a1b9b5, no name, starts at 46.3345023, 7.4779499
+  run-f47fe36b52f1, no name, starts at 46.3253718, 7.4957458
+
+Kept in the mapped direction, because their heights aren't known: 0
+
+Hand-written links: 0
+
+Steps of the example route: 4
+  Lift: Crans-Merbé-Cry d'Er, 3021 m
+  Walk, 19 m
+  Run: no name (intermediate), 71 m
+  Run: Piste Nationale (intermediate), 2839 m

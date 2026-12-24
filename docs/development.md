@@ -10,6 +10,8 @@ Both apps are at the proving stage: one screen, one small resort and one fixed r
 | `androidApp/` | The Android app |
 | `iosApp/` | The iPhone app. `project.yml` describes the Xcode project, which isn't committed |
 | `resorts/verbier/` | The resort package. Both apps include this one copy |
+| `resortJob/` | The job that turns OpenSkiData into resort files. See [Resort data](#resort-data) |
+| `resort-data/` | Each resort's settings, and the resort file and report that the job makes. The apps don't use these yet |
 | `maestro/` | The test that runs against both apps |
 | `tools/` | The script that updates a resort package's checksums, and the source of the lift icon |
 
@@ -53,13 +55,14 @@ If macOS asks to let Xcode use a saved github.com password, you can refuse. The 
 ```sh
 ./gradlew :core:jvmTest                                  # The core
 ./gradlew :core:iosSimulatorArm64Test                    # The core on an iOS simulator
+./gradlew :resortJob:test                                # The resort job, and the resort files it made
 ./gradlew :core:lintAndroidMain :androidApp:lintDebug    # Android lint, for the core and the app
 maestro test maestro/resort.yaml                         # Either app. Install a debug build first
 ```
 
 If both an emulator and a simulator are running, choose one with `maestro --device <id> test …`. Set `MAESTRO_CLI_NO_ANALYTICS=1` to stop Maestro sending usage data.
 
-When a pull request changes the Android app or something both apps use, CI tests the core on the JVM, then builds, lints and tests the Android app. The `changes` job in `.github/workflows/ci.yml` lists the paths, so update it when you add code somewhere new.
+When a pull request changes the Android app or something both apps use, CI tests the core on the JVM, then builds, lints and tests the Android app. The `changes` job in `.github/workflows/ci.yml` lists the paths, so update it when you add code somewhere new. A separate job tests the resort job on every pull request.
 
 The iPhone job is [skipped for now](features/019-iphone-job-in-ci.md). If a pull request changes the iPhone app or something both apps use, run the iPhone checks on a Mac before merging, on the commit to be merged. They stop at the first failure:
 
@@ -120,6 +123,90 @@ Simulators can't prove that this works with no signal on a mountain. Repeat this
 6. Pan and zoom around the resort. Nothing should be missing, and movement should be smooth.
 7. Record the phone model, system version and result in the table under [Prove this first](decisions/001-tech-stack.md#prove-this-first). If something failed, take a screenshot of the map and diagnostics.
 
+## Resort data
+
+The resort job makes a resort file for each folder in `resort-data/` from OpenSkiData's lifts and runs. It joins up lifts and runs that don't meet, then checks that routes can be found.
+
+| File | Contents |
+|---|---|
+| `settings.json` | What to include. Written by hand |
+| `resort.json` | The resort file, in the format that the core reads. Published under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) |
+| `report.txt` | What the job did, for you to read |
+
+### Download the source files
+
+```sh
+./gradlew :resortJob:run --args="download"
+```
+
+This gets OpenSkiData's `runs.geojson` and `lifts.geojson`, a 300 MB download that takes up 1 GB. OpenSkiData allows one automated download a day, so the job refuses to try again within 24 hours, even after a failure. CI never downloads them.
+
+The files go in `resort-data/.source/`, which Git ignores. To share one copy between worktrees, add `--source <folder>` to both commands, with a full path:
+
+```sh
+./gradlew :resortJob:run --args="build --source /path/to/folder"
+```
+
+### Build
+
+```sh
+./gradlew :resortJob:run --args="build"            # Every resort
+./gradlew :resortJob:run --args="build verbier"    # One resort
+```
+
+This doesn't use the network. If a check fails, the job prints the problem and the report, and leaves that resort's files as they were. The same source files always give the same resort files.
+
+### Read the report
+
+Some runs and lifts are left out on purpose. The report counts them, and the table under [What goes in a file](features/020-prepare-resort-data.md#what-goes-in-a-file) says which and why. Look at these after each build:
+
+- **Lifts outside the main part** can't be reached from the rest of the resort, or have no way back to it. The same goes for **runs that can't be reached**. At least 90% of each must join up.
+- **Runs that can only be joined part way along** have a start that no lift or run leads to.
+- **Runs with no way back to a lift** may be right, such as a run down to a village with a bus.
+- **Lines that cross the area's edge** aren't in the file. If one belongs to the resort, make the area bigger.
+
+Each line gives a place as latitude and longitude, so that you can find it on a map such as [OpenSkiMap](https://openskimap.org).
+
+### Add a resort
+
+1. Make a folder in `resort-data/`, named with the resort's ID in lower case, such as `crans-montana`.
+2. Add a `settings.json`. Points are `[longitude, latitude]`:
+
+   ```json
+   {
+     "id": "crans-montana",
+     "name": "Crans-Montana",
+     "country": "CH",
+     "area": { "south": 46.2995, "west": 7.45, "north": 46.39, "east": 7.56 },
+     "route": { "start": [7.4673134, 46.3085835], "end": [7.498532, 46.32052] }
+   }
+   ```
+
+   `country` is a two-letter ISO 3166-1 code. `route` is an example that must work, using at least one lift and one run. Each end must be within 10 metres of either end of a lift, or of any point on a run.
+3. Build it, and read the report.
+
+If the resort doesn't join up, look at the gap on OpenSkiMap. The missing connection may be a run that was left out on purpose, such as a freeride route or one with no difficulty. That needs `lowerLimits`, not a link. There are two optional corrections, and both need a reason:
+
+```json
+"links": [{ "from": [7.1, 46.1], "to": [7.101, 46.1], "reason": "The path past the restaurant" }],
+"lowerLimits": { "lifts": 80, "runs": 85, "reason": "Two lifts across the valley are linked only by bus" }
+```
+
+- `links` adds walking links of up to 300 metres. Each end must be within 10 metres of either end of a lift, or of any point on a run. The link can't climb more than 15 metres.
+- `lowerLimits` replaces the 90% for lifts and runs.
+
+### How lines are joined
+
+| Gap | What the job does |
+|---|---|
+| Up to 5 metres | Adds a shared point |
+| Over 5 and up to 60 metres | Adds a walking link, if it climbs no more than 15 metres |
+| Over 60 metres | Nothing, unless the settings have a link |
+
+Two lines can be joined in more than one place, such as a run that goes from the top of a lift to its bottom. In each place, only the shortest join is added.
+
+IDs are worked out from OpenSkiData's, which change whenever a lift or run is edited. Don't store them until [feature 024](features/024-stable-resort-ids.md) keeps them the same.
+
 ## The resort package
 
 | File | Contents |
@@ -141,11 +228,11 @@ tools/update-manifest.sh verbier 2026-12-23.3
 
 The key takes its lift, route and land colours from `MapKey.kt` in the core, so change them there and in `style.json` together.
 
-This is a trial format, prepared by hand. The resort build job will replace it.
+This is a trial package, prepared by hand. [Feature 023](features/023-package-resorts.md) will make it with the [resort job](#resort-data).
 
 ### How Verbier was made
 
-- **Runs and lifts** come from one manual download of OpenSkiData's `runs.geojson` and `lifts.geojson` on 23 December 2026, built that morning. Downloads are limited to one a day, so don't script them.
+- **Runs and lifts** come from one manual download of OpenSkiData's `runs.geojson` and `lifts.geojson` on 23 December 2026, built that morning. To get newer files, use the resort job's [download command](#download-the-source-files), which keeps to OpenSkiData's limit of one a day.
   - It has the 50 downhill runs and 10 lifts wholly between latitudes 46.078 and 46.108 and longitudes 7.210 and 7.262. Ski touring routes, freeride routes and anything crossing the edge were left out.
   - IDs are our own. Some lines are also part of a longer named trail, and OpenSkiData lists every name. Only the run's own name was kept, and names of ski touring routes were dropped.
   - Directions were checked against the elevations in the data. Every lift goes up. Three short, almost flat runs rise by 0.3 to 1.1 metres, which is within the elevation data's error, so they keep the direction they are mapped in.
