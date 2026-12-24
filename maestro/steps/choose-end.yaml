@@ -2,6 +2,8 @@
 appId: io.github.josephsilcock.skimapper
 ---
 - scrollUntilVisible: { element: { id: "${BUTTON}" }, direction: UP, timeout: 60000, speed: 80 }
+# A button that is mostly hidden can count as visible and miss its tap, so bring all of it into view.
+- swipe: { from: { id: list }, direction: DOWN }
 - tapOn: { id: "${BUTTON}" }
 - assertVisible: { id: search-status, text: "Type the name of a run or lift." }
 - inputText: ${TYPED}
