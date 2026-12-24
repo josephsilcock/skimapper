@@ -31,7 +31,14 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             MaterialTheme {
-                ResortScreenView(model.screen, model.location, model::updateLocation, onTryAgain = model::load)
+                ResortScreenView(
+                    model.screen,
+                    model.search,
+                    onSearch = model::change,
+                    model.location,
+                    onLocation = model::updateLocation,
+                    onTryAgain = model::load,
+                )
             }
         }
     }

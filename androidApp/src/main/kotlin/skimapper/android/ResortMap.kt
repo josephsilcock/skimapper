@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
@@ -30,6 +31,8 @@ import skimapper.core.BaseMap
 import skimapper.core.LocationState
 import skimapper.core.MapArea
 import skimapper.core.MapCamera
+import skimapper.core.MapFocus
+import skimapper.core.MapOverlay
 import skimapper.core.MapMove
 import skimapper.core.MapPart
 import skimapper.core.MapSource
@@ -39,12 +42,15 @@ import skimapper.core.Wording
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Draws the resort and the user's position. In debug builds only, [onDrawn] says which of the style's layers are drawn
- * in the current view, and [onCamera] says where the map is each time it stops moving.
+ * Draws the resort, [overlay] and the user's position, and moves to [focus] each time it changes. In debug builds only,
+ * [onDrawn] says which of the style's layers are drawn in the current view, and [onCamera] says where the map is each
+ * time it stops moving.
  */
 @Composable
 fun ResortMap(
     resort: ResortScreen.Ready,
+    focus: MapFocus,
+    overlay: MapOverlay,
     location: LocationState,
     onLocation: ((LocationState) -> LocationState) -> Unit,
     onState: (MapState) -> Unit,
@@ -73,8 +79,23 @@ fun ResortMap(
                         currentOnLocation(LocationState::mapMovedByUser)
                     }
                 }
-                // The map can only fit an area once it knows its own size.
-                doOnLayout { map.show(resort, padding = (AREA_PADDING * resources.displayMetrics.density).toInt()) }
+                map.show(resort)
+            }
+        }
+    }
+    LaunchedEffect(mapView, focus) {
+        mapView.getMapAsync { map ->
+            // The map can only fit an area once it knows its own size.
+            mapView.doOnLayout {
+                map.moveTo(focus.area, padding = (AREA_PADDING * it.resources.displayMetrics.density).toInt())
+            }
+        }
+    }
+    LaunchedEffect(mapView, overlay) {
+        mapView.getMapAsync { map ->
+            // Waits for the style if it is still loading.
+            map.getStyle { style ->
+                for ((source, geoJson) in overlay.geoJson) style.getSourceAs<GeoJsonSource>(source)?.setGeoJson(geoJson)
             }
         }
     }
@@ -87,8 +108,11 @@ fun ResortMap(
     LaunchedEffect(mapView, location.move) {
         val move = location.move ?: return@LaunchedEffect
         mapView.getMapAsync { map ->
-            map.moveTo(move)
-            currentOnLocation(LocationState::moved)
+            // Waits its turn after the focus above, which is always the older of the two.
+            mapView.doOnLayout {
+                map.moveTo(move)
+                currentOnLocation(LocationState::moved)
+            }
         }
     }
     MapLifecycle(mapView)
@@ -109,19 +133,23 @@ fun ResortMap(
 
 private const val AREA_PADDING = 32
 
-private fun MapLibreMap.show(resort: ResortScreen.Ready, padding: Int) {
+private fun MapLibreMap.show(resort: ResortScreen.Ready) {
     // The credit is always on the screen, so the map doesn't need its own.
     uiSettings.isAttributionEnabled = false
     uiSettings.isLogoEnabled = false
 
     setMinZoomPreference(BaseMap.MIN_ZOOM)
     setLatLngBoundsForCameraTarget(BaseMap.AREA.toBounds())
-    moveCamera(CameraUpdateFactory.newLatLngBounds(resort.mapArea.toBounds(), padding))
 
     setStyle(Style.Builder().fromJson(resort.mapStyle)) { style ->
         style.getSourceAs<GeoJsonSource>(MapSource.RESORT)?.setGeoJson(resort.resortGeoJson)
-        style.getSourceAs<GeoJsonSource>(MapSource.ROUTE)?.setGeoJson(resort.routeGeoJson)
     }
+}
+
+private fun MapLibreMap.moveTo(area: MapArea, padding: Int) {
+    val fitted = getCameraForLatLngBounds(area.toBounds(), intArrayOf(padding, padding, padding, padding)) ?: return
+    val zoom = minOf(fitted.zoom, BaseMap.CLOSEST_FOCUS_ZOOM)
+    moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(fitted).zoom(zoom).build()))
 }
 
 private fun MapLibreMap.moveTo(move: MapMove) {

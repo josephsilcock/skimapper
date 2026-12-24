@@ -1,0 +1,20 @@
+# Expects the screen to have just opened, with no route and no limit.
+appId: io.github.josephsilcock.skimapper
+---
+- extendedWaitUntil:
+    visible: { id: route-start, text: "From, Choose a start" }
+    timeout: 30000
+- assertVisible: { id: route-end, text: "To, Choose an end" }
+- assertVisible: { id: map, text: "Map of Verbier" }
+- assertVisible: { id: credit, text: ".*OpenSkiData.*OpenSkiMap.org.*OpenStreetMap contributors.*ODbL.*Protomaps.*" }
+- assertNotVisible: { id: route-status }
+- assertNotVisible: { id: clear-route }
+- assertNotVisible: { id: step-1 }
+- scrollUntilVisible: { element: { id: route-limit, text: "Hardest runs, No limit" }, speed: 15 }
+- scrollUntilVisible: { element: { id: key-novice, text: "Green \\(novice\\)" }, speed: 15 }
+- scrollUntilVisible: { element: { id: key-lift, text: "Lift" }, speed: 15 }
+- assertVisible: { id: key-easy, text: "Blue \\(easy\\)" }
+- assertVisible: { id: key-intermediate, text: "Red \\(intermediate\\)" }
+- assertVisible: { id: key-advanced, text: "Black \\(advanced\\)" }
+- assertNotVisible: { id: key-expert }
+- assertNotVisible: { id: key-route }

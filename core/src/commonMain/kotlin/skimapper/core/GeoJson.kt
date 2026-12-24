@@ -26,6 +26,26 @@ internal fun routeGeoJson(steps: List<RouteStep>): String = featureCollection(
     if (steps.isEmpty()) emptyList() else listOf(feature(lineString(routeLine(steps)), "route", name = null)),
 )
 
+/** The data for the map style's `route-ends` source: a labelled point at each end of the route, if there is one. */
+internal fun routeEndsGeoJson(steps: List<RouteStep>): String {
+    val line = routeLine(steps)
+    if (line.isEmpty()) return featureCollection(emptyList())
+    // The words go on opposite sides, so that each is clearly next to its own marker when the ends are close together.
+    // An anchor is the side of the text that touches the marker.
+    val above = "bottom"
+    val below = "top"
+    val isStartHigher = line.first().latitude >= line.last().latitude
+    fun end(point: Point, name: String, isHigher: Boolean) =
+        feature(geometry("Point", point.toJson()), "route-end", name, textAnchor = if (isHigher) above else below)
+    return featureCollection(
+        listOf(end(line.first(), Wording.START, isStartHigher), end(line.last(), Wording.END, !isStartHigher)),
+    )
+}
+
+/** The data for the map style's `highlight` source: a line for each piece of what is selected. */
+internal fun highlightGeoJson(lines: List<List<Point>>): String =
+    featureCollection(lines.map { feature(lineString(it), "highlight", name = null) })
+
 /**
  * The data for the map style's `location` source: a circle as big as the position's accuracy, and a dot at the
  * position if [hasDot]. Nothing if there is no position.
@@ -58,7 +78,7 @@ internal fun routeLine(steps: List<RouteStep>): List<Point> =
 
 /** The point halfway along a line. */
 internal fun middle(line: List<Point>): Point {
-    var remaining = line.zipWithNext(::metresBetween).sum() / 2
+    var remaining = lengthInMetres(line) / 2
     for ((from, to) in line.zipWithNext()) {
         val length = metresBetween(from, to)
         if (length > 0 && remaining <= length) {
@@ -78,7 +98,13 @@ private fun featureCollection(features: List<JsonObject>): String = buildJsonObj
     put("features", JsonArray(features))
 }.toString()
 
-private fun feature(geometry: JsonObject, kind: String, name: String?, colour: RunColour? = null) =
+private fun feature(
+    geometry: JsonObject,
+    kind: String,
+    name: String?,
+    colour: RunColour? = null,
+    textAnchor: String? = null,
+) =
     buildJsonObject {
         put("type", "Feature")
         put("geometry", geometry)
@@ -86,6 +112,7 @@ private fun feature(geometry: JsonObject, kind: String, name: String?, colour: R
             put("kind", kind)
             name?.let { put("name", it) }
             colour?.let { put("colour", "#" + it.rgb.toString(16).padStart(6, '0')) }
+            textAnchor?.let { put("text-anchor", it) }
         })
     }
 

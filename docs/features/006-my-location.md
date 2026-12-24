@@ -7,13 +7,13 @@ release: first
 
 See where I am on the map, and which run or lift I'm nearest to, so that I don't have to work it out myself.
 
-[Feature 026](026-route-from-my-location.md) adds plotting a route from there, once [feature 004](004-plot-route.md) can plot one.
+[Feature 026](026-route-from-my-location.md) adds plotting a route from there with [feature 004](004-plot-route.md).
 
 ## Spec
 
 ### Problem
 
-A skier who has stopped on the mountain wants to know where they are. Signs are often out of sight, and pistes look alike. Today the map shows the resort but not the skier, so they have to match what they see to the map.
+A skier who has stopped on the mountain wants to know where they are. Signs are often out of sight, and pistes look alike. Without this, the map shows the resort but not the skier, so they have to match what they see to the map.
 
 ### Behaviour
 
@@ -24,14 +24,23 @@ A skier who has stopped on the mountain wants to know where they are. Signs are 
 **Tapping the button** when location is allowed:
 
 - Shows the user's position, and moves the map once to centre on it. The map zooms in to level 15, or stays as it is if it is already closer.
-- Scrolls the list to the top, where the "Your location" section is.
-- Doesn't make the map follow the user. Tapping again centres it again. If there is no position yet, the map moves when the first one arrives, unless the user has moved the map or chosen a search result since tapping. If the precise position is over 60 seconds old, the map moves to it at once, and once more when a new position arrives, unless the user has moved the map or chosen a search result since tapping.
+- Scrolls the list to the top, where the "Your location" section is, below any "Selected" section.
+- Leaves the selected item, the route, its ends and the limit as they are.
+- Doesn't make the map follow the user. Tapping again centres it again. If there is no position yet, the map moves when the first one arrives, unless the user has done something else with the map since tapping, as described below. If the precise position is over 60 seconds old, the map moves to it at once, and once more when a new position arrives, with the same exception.
+
+**What moves the map.** Search, the route and this button can all move it, and the latest one wins:
+
+- A tap that is still waiting for a position no longer moves the map once the user moves the map or chooses a search result, including a start or end. The same goes once the map moves to a new route, or back to the opening view or the whole route after **Clear** or **Clear route**. The section still updates, and the result of the tap is still announced.
+- Opening search, typing, **Cancel**, or a new limit that leaves the map alone doesn't affect a waiting tap.
+- A tap while a route is being found moves the map to the user, and then the route moves it again once it is found, as in feature 004.
+- After a tap, **Clear** and **Clear route** move the map as they do in features 003 and 004, not back to the user.
+- New positions never move the map without a tap.
 
 **On later openings,** if location is already allowed, the position and section appear without a tap. The map still opens on the whole resort, and doesn't move until the user taps the button.
 
-**On the map,** the position is a blue dot with a white edge, above everything else. A pale blue circle around it shows how accurate it is. If the accuracy is worse than 100 metres, only the circle is drawn, and tapping the button centres the map without zooming.
+**On the map,** the position is a blue dot with a white edge, above everything else, including the route's "Start" and "End" markers. A pale blue circle around it shows how accurate it is. If the accuracy is worse than 100 metres, only the circle is drawn, and tapping the button centres the map without zooming.
 
-**The "Your location" section** is above the key, and below feature 003's "Selected" section when there is one. It appears only once location is allowed, or after a tap that couldn't show it. It says, for example, "Nearest: Combe, Run, Red (intermediate)" and "About 10 metres away". It updates as the user moves.
+**The "Your location" section** is above the "Route" section, and below feature 003's "Selected" section when there is one. It appears only once location is allowed, or after a tap that couldn't show it. It says, for example, "Nearest: Combe, Run, Red (intermediate)" and "About 10 metres away". It updates as the user moves. If it leaves no room for the "Route" section on a small screen, the list scrolls on to that section after a start or end is chosen, so that the choice can be seen and a screen reader can move to it.
 
 **The nearest run or lift** is worked out in the core, as the most sensible place to start from:
 
@@ -56,7 +65,7 @@ The distance shown is a straight line, rounded up to the next 10 metres, and at 
 | Outside the base map's area | "You're outside the area of this map." Nothing is drawn, and tapping doesn't move the map |
 | No update for over 60 seconds | The dot turns grey, and "Last updated 2 minutes ago" is added. It goes when a new position arrives |
 | Offline | No difference from online, except that the first position can take longer |
-| Map fails to load | No button. If location is already allowed, the section still works |
+| Map fails to load | No button. If location is already allowed, the section still works, and so do search and the route |
 | Resort loading, can't be read, or empty | No button or section, and location isn't used |
 
 After **Open Settings**, the app checks again when the user comes back, and shows the right state without another tap. If permission has been taken away, the position disappears.
@@ -70,7 +79,7 @@ After **Open Settings**, the app checks again when the user comes back, and show
 - **Privacy.** A position is kept only in memory. Don't log it, save it with the screen's state, add it to diagnostics, or put it in a request or error message.
 - **Battery.** Updates run only while the app is on screen, and stop when it goes to the background or the phone is locked. No background location permission or mode.
 - **Android manifest.** It currently removes both location permissions. Declare them instead, and correct its comment and the one in `docs/development.md`. Ask for both together, as Android requires. Support Android 8 onwards, where there may be no combined ("fused") source and the app has to use GPS and network positions itself.
-- **Feature 003** is changing the same screen and `style.json`. Keep changes there small, and merge `main` once 003 lands. If this feature lands first, leave out what refers to 003.
+- **With search and the route.** The core decides whether a change to search or the route cancels a waiting tap. The apps tell it about each change.
 
 **Tests**
 
@@ -86,14 +95,14 @@ Check each one on both the iOS Simulator and the Android emulator, with the Verb
 2. At 46.0931, 7.2508, allowing location and tapping the button centres the map on a blue dot on the Combe run. The section says "Nearest: Combe, Run, Red (intermediate)" and "About 10 metres away".
 3. At 46.0936, 7.2336 the nearest is "Médran 2, Lift". At 46.0923, 7.2432, almost under the middle of the Médran 4 lift, it is "Hattey, Run, Red (intermediate)". The section changes between them without a tap.
 4. At 46.0950, 7.2200 the dot is drawn and the section says "No runs or lifts within 500 metres." At 46.2044, 6.1432 it says "You're outside the area of this map.", and tapping the button doesn't move the map.
-5. After refusing, the section says "SkiMapper can't see your location. You can allow it in Settings." **Open Settings** opens the app's settings. After allowing it there and returning, the position appears. The map, key and list work throughout.
+5. After refusing, the section says "SkiMapper can't see your location. You can allow it in Settings." **Open Settings** opens the app's settings. After allowing it there and returning, the position appears. The map, search, route, key and list work throughout.
 6. With only approximate location allowed, the section says so, offers **Open Settings**, and names no run or lift.
-7. After closing and reopening with location allowed, the position appears without a tap or prompt, and the map opens on the same view as before this feature. After panning away, the map stays there as positions arrive, until the button is tapped.
+7. After closing and reopening with location allowed, the position appears without a tap or prompt, and the map opens on the same view as before this feature. After panning away, the map stays there as positions arrive, until the button is tapped. The same goes for choosing Combe from search, or a route: the map stays there as positions arrive, and tapping the button centres it on the user and keeps the selected run or the route.
 8. With VoiceOver and TalkBack, someone can find the button, use it, and hear the nearest run or lift. At the largest system text size, and in landscape, the button and the whole section can be reached and nothing is cut off.
 
 The Maestro flow covers criteria 1 to 4, the refusal message in 5, and 7 on both apps with the network blocked, still passes its existing checks, and finds 0 network requests. Check the rest by hand and record the results in the pull request, with a screenshot of the dot from each app.
 
-Core tests cover every state in the table, the 30 and 60 second changes, accuracy at and just over 100 metres, and each rule for the nearest place: under a lift, at the end of a run, a run beside a lift's bottom station, ties, 500 metres exactly, and a place between two points of a line. One checks the order of the full list for feature 026.
+Core tests cover every state in the table, the 30 and 60 second changes, accuracy at and just over 100 metres, and each rule for the nearest place: under a lift, at the end of a run, a run beside a lift's bottom station, ties, 500 metres exactly, and a place between two points of a line. They also cover each rule for what cancels a waiting tap. One checks the order of the full list for feature 026.
 
 ### Non-functional needs
 

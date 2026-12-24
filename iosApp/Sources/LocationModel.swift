@@ -53,6 +53,7 @@ final class LocationModel: NSObject, @preconcurrency CLLocationManagerDelegate {
     }
 
     func mapMovedByUser() { change(state.mapMovedByUser()) }
+    func searchChanged(from old: SearchState, to new: SearchState) { change(state.searchChanged(old: old, new: new)) }
     func moved() { change(state.moved()) }
     func announced() { change(state.announced()) }
 

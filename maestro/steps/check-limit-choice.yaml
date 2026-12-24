@@ -1,0 +1,13 @@
+# Checks one of the choices that open-limits.yaml shows. ABOVE is the identifier of the one above it.
+appId: io.github.josephsilcock.skimapper
+---
+- assertVisible: { id: "${CHOICE}", below: { id: "${ABOVE}" } }
+# On Android the words are an element of their own inside the choice.
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - assertVisible: { id: "${CHOICE}", containsChild: { text: "${WORDS}" } }
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - assertVisible: { id: "${CHOICE}", text: "${WORDS}" }

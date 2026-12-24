@@ -143,7 +143,11 @@ class LocationState private constructor(private val source: Source, private val 
     }
 
     /** The user has moved the map, or chosen something else to see on it. */
-    fun mapMovedByUser(): LocationState = LocationState(source, facts.copy(isMovePending = false))
+    fun mapMovedByUser(): LocationState = LocationState(source, facts.copy(isMovePending = false, move = null))
+
+    /** To be called after each change to search or the route, so that a tap from before it can't move the map again. */
+    fun searchChanged(old: SearchState, new: SearchState): LocationState =
+        if (new.choice === old.choice && new.focus === old.focus) this else mapMovedByUser()
 
     fun moved(): LocationState = LocationState(source, facts.copy(move = null))
 
@@ -162,7 +166,7 @@ class LocationState private constructor(private val source: Source, private val 
         val place = source.startingPlaces.near(position.point).firstOrNull() ?: return null
         val resort = source.resort
         val row = resort.lifts.find { it.id == place.id }?.let { liftRow(it.id, it.name) }
-            ?: resort.runs.first { it.id == place.id }.let { runRow(it.id, it.name, it.difficulty, resort.country) }
+            ?: resort.runs.first { it.id == place.id }.let { runRow(it.id, it.name, listOf(it.difficulty), resort.country) }
         return ListRow(ElementId.LOCATION_NEAREST, Wording.nearest(row.label), Wording.metresAway(place.centimetres))
     }
 

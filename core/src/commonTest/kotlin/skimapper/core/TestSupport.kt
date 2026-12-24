@@ -74,3 +74,23 @@ internal fun metres(east: Int, north: Int): Point {
     val metresPerDegreeEast = metresBetween(Point(7.23, 46.09), Point(8.23, 46.09))
     return Point(7.23 + east / metresPerDegreeEast, 46.09 + north / metresPerDegree)
 }
+
+internal fun searchState(resort: ResortFile, limits: LimitStore = LimitStore(temporaryDirectory())): SearchState {
+    val area = MapArea.around(resort.runs.flatMap { it.line } + resort.lifts.flatMap { it.line })
+    return SearchState(resort, area, limits)
+}
+
+internal fun SearchState.withLimit(words: String): SearchState =
+    limited(route.limitChoices.single { it.words == words })
+
+internal fun SearchState.chooseItem(name: String): SearchState = opened().choose(name)
+
+internal fun SearchState.chooseStart(name: String): SearchState = openedForStart().choose(name)
+
+internal fun SearchState.chooseEnd(name: String): SearchState = openedForEnd().choose(name)
+
+/** Types [title] without "Top of" or "Bottom of", which aren't part of any name, and chooses the result called that. */
+private fun SearchState.choose(title: String): SearchState =
+    typed(title.removePrefix("Top of ").removePrefix("Bottom of ")).run { chosen(results.first { it.row.title == title }) }
+
+internal suspend fun SearchState.withRouteFound(): SearchState = answered(checkNotNull(route.request).find())

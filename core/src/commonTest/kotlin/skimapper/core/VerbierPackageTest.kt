@@ -1,5 +1,6 @@
 package skimapper.core
 
+import kotlinx.coroutines.test.runTest
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlinx.serialization.json.Json
@@ -20,9 +21,10 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.measureTimedValue
 
-/** Checks the resort package itself, and the route that both apps show. */
+/** Checks the resort package itself, and its example route. */
 class VerbierPackageTest {
     private val manifest = PackageManifest.decode(realPackage.read(PackageManifest.PATH))
     private val resort = realResort
@@ -61,7 +63,7 @@ class VerbierPackageTest {
     fun findsTheExpectedPlacesToStart() {
         fun nearest(latitude: Double, longitude: Double): List<String> {
             val time = 0L
-            return ResortScreen.Ready(resort, emptyList(), mapStyle = "", loadedFrom = "").location
+            return LocationState(resort)
                 .checked(LocationAccess.PRECISE, time)
                 .located(Position(latitude, longitude, accuracyMetres = 5.0, time, isFallback = false), time)
                 .rows.map { it.label }
@@ -74,6 +76,45 @@ class VerbierPackageTest {
         assertTrue(nearest(46.0923, 7.2432).single().startsWith("Nearest: Hattey, Run, Red (intermediate), "))
         assertEquals(listOf("No runs or lifts within 500 metres."), nearest(46.0950, 7.2200))
         assertEquals(listOf("You're outside the area of this map."), nearest(46.2044, 6.1432))
+    }
+
+    @Test
+    fun findsTheLimitThatWouldHelpInUnder200Milliseconds() = runTest {
+        // No limit helps here, so it has to try them all.
+        val finding = searchState(resort).withLimit("Green (novice)")
+            .chooseStart("Bottom of Médran 2").chooseEnd("Top of Médran 4")
+        val request = assertNotNull(finding.route.request)
+        request.find() // Leaves out the time the JVM takes to load the code.
+        val (answer, time) = measureTimedValue { request.find() }
+        assertNull(answer.steps)
+        assertNull(answer.helpful)
+        assertTrue(time < 200.milliseconds, "It took $time")
+    }
+
+    @Test
+    fun everyLimitIsKeptBetweenAllNamedRunsAndLifts() = runTest(timeout = 5.minutes) {
+        val searching = searchState(resort).openedForStart()
+        val names = (resort.runs.map { it.name } + resort.lifts.map { it.name }).filterNotNull().distinct()
+        val points = names.flatMap { searching.typed(it).results }.map { assertNotNull(it.point) }.distinct()
+        val finder = RouteFinder(resort)
+
+        for (limit in RouteLimit.entries) {
+            val withoutHarderRuns = RouteFinder(resort.copy(runs = resort.runs.filter { limit.allows(it.difficulty) }))
+            for (start in points) {
+                for (end in points - start) {
+                    val ends = RouteEnds(start, end)
+                    val answer = RouteRequest(finder, ends, limit).find()
+                    for (step in answer.steps.orEmpty()) {
+                        assertTrue(step.difficulty?.let(limit::allows) ?: true, "$step with the limit $limit")
+                    }
+                    assertEquals(withoutHarderRuns.find(ends), answer.steps, "$ends with the limit $limit")
+                    if (answer.steps == null) {
+                        val expected = limit.higher.find { finder.find(ends, it) != null }
+                        assertEquals(expected, answer.helpful, "$ends with the limit $limit")
+                    }
+                }
+            }
+        }
     }
 
     @Test
@@ -195,6 +236,34 @@ class VerbierPackageTest {
         assertEquals("""["match",["get","kind"],"$dot"]""", JsonArray(colour.take(3)).toString())
         assertEquals(5, colour.size)
         assertEquals(listOf("#1d4ed8", "#6b7280"), colour.drop(3).map { it.jsonPrimitive.content })
+    }
+
+    @Test
+    fun theHighlightShowsOnBothSidesOfTheRouteRunsAndLifts() {
+        val layers = style.getValue("layers").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
+        assertEquals(listOf("highlight-edge", "highlight", "route"), layers.subList(layers.indexOf("route") - 2, layers.indexOf("route") + 1))
+
+        val edge = widthStops("highlight-edge")
+        val band = widthStops("highlight")
+        for ((zoom, width) in widthStops("route")) {
+            assertTrue(band.getValue(zoom) >= width + 6, "The route would hide the highlight at zoom $zoom")
+            assertTrue(edge.getValue(zoom) >= band.getValue(zoom) + 3, "The band would hide its edge at zoom $zoom")
+        }
+    }
+
+    @Test
+    fun theRoutesEndsAreDrawnOnTopOfEverythingButThePositionAndNeverLoseTheirWords() {
+        val layers = style.getValue("layers").jsonArray.map { it.jsonObject }
+        val top = layers.takeLast(4).take(2)
+        assertEquals(listOf("route-ends", "route-end-labels"), top.map { it.getValue("id").jsonPrimitive.content })
+        assertEquals("true", top.last().getValue("layout").jsonObject.getValue("text-allow-overlap").jsonPrimitive.content)
+    }
+
+    @Test
+    fun styleHasTheSourcesThatTheAppsFill() {
+        val overlay = searchState(resort).overlay
+        val sources = style.getValue("sources").jsonObject.keys
+        assertEquals(emptySet(), overlay.geoJson.keys + MapSource.RESORT + MapSource.LOCATION - sources)
     }
 
     /** The line's width at each zoom that the style gives one for. */

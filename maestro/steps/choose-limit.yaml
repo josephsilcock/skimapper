@@ -1,0 +1,8 @@
+# Chooses the hardest runs that routes may use. CHOICE is the choice's identifier, and LABEL is what the button should
+# say afterwards.
+appId: io.github.josephsilcock.skimapper
+---
+- runFlow: open-limits.yaml
+- tapOn: { id: "${CHOICE}" }
+- assertNotVisible: { id: "${CHOICE}" }
+- assertVisible: { id: route-limit, text: "${LABEL}" }

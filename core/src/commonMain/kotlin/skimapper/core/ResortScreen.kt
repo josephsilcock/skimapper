@@ -10,35 +10,25 @@ sealed interface ResortScreen {
     /** The map and list. */
     class Ready internal constructor(
         resort: ResortFile,
-        steps: List<RouteStep>,
         /** The map style as JSON, with file locations filled in. */
         val mapStyle: String,
         val loadedFrom: String,
+        limits: LimitStore,
     ) : ResortScreen {
         val resortName: String = resort.name
         val credit: String = resort.credit
 
-        /** Empty if there is no route, in which case the screen shows [Wording.NO_ROUTE]. */
-        val steps: List<ListRow> = steps.mapIndexed { index, step ->
-            val id = "step-${index + 1}"
-            when (step.kind) {
-                StepKind.RUN -> runRow(id, step.name, step.difficulty, resort.country)
-                StepKind.LIFT -> liftRow(id, step.name)
-                StepKind.WALK -> ListRow(id, Wording.WALK, detail = null)
-            }
-        }
-        val key: List<KeyEntry> = mapKey(resort, hasRoute = steps.isNotEmpty())
         val lifts: List<ListRow> = resort.lifts.map { liftRow(it.id, it.name) }
-        val runs: List<ListRow> = resort.runs.map { runRow(it.id, it.name, it.difficulty, resort.country) }
+        val runs: List<ListRow> = resort.runs.map { runRow(it.id, it.name, listOf(it.difficulty), resort.country) }
 
         /** GeoJSON for the style's source called [MapSource.RESORT]. */
         val resortGeoJson: String = resortGeoJson(resort)
 
-        /** GeoJSON for the style's source called [MapSource.ROUTE]. */
-        val routeGeoJson: String = routeGeoJson(steps)
-
         /** The area to open the map on: every run and lift. */
         val mapArea: MapArea = MapArea.around(resort.runs.flatMap { it.line } + resort.lifts.flatMap { it.line })
+
+        /** Search and the route as they are when the resort opens, with the limit from last time. */
+        val search: SearchState = SearchState(resort, mapArea, limits)
 
         /** The user's position as it is when the resort opens, which is unknown. */
         val location: LocationState = LocationState(resort)
@@ -62,9 +52,9 @@ data class MapArea(val west: Double, val south: Double, val east: Double, val no
     }
 }
 
-internal fun runRow(id: String, name: String?, difficulty: Difficulty?, country: String?): ListRow {
-    val words = difficulty?.let { signFor(it, country).words }
-    return ListRow(id, name ?: Wording.UNNAMED_RUN, listOfNotNull(Wording.RUN, words).joinToString(", "))
+internal fun runRow(id: String, name: String?, difficulties: List<Difficulty>, country: String?): ListRow {
+    val words = difficulties.distinct().sorted().map { signFor(it, country).words }
+    return ListRow(id, name ?: Wording.UNNAMED_RUN, (listOf(Wording.RUN) + words).joinToString(", "))
 }
 
 internal fun liftRow(id: String, name: String?) = ListRow(id, name ?: Wording.UNNAMED_LIFT, Wording.LIFT)

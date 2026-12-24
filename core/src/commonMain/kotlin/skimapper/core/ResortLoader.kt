@@ -8,7 +8,7 @@ import kotlinx.io.files.Path
 internal const val RESORT_PATH = "resort.json"
 internal const val STYLE_PATH = "style.json"
 
-/** Stores the resort on the phone, reads it and finds its route. [countryOverride] replaces the one in the resort file. */
+/** Stores the resort on the phone and reads it. [countryOverride] replaces the one in the resort file. */
 class ResortLoader internal constructor(
     source: PackageSource,
     storageDirectory: String,
@@ -20,6 +20,7 @@ class ResortLoader internal constructor(
         parent = Path(storageDirectory),
         name = "verbier",
     )
+    private val limits = LimitStore(Path(storageDirectory))
 
     /** Runs in the background and never fails: a problem becomes a message to show. Call it again to retry. */
     suspend fun load(): ResortScreen = withContext(Dispatchers.Default) {
@@ -46,9 +47,9 @@ class ResortLoader internal constructor(
         }
         return ResortScreen.Ready(
             resort = resort,
-            steps = RouteFinder(resort).find(resort.route).orEmpty(),
             mapStyle = fillStyle(store.read(STYLE_PATH).decodeToString(), store.location),
             loadedFrom = if (copied) Wording.COPIED_THIS_LAUNCH else Wording.ALREADY_STORED,
+            limits = limits,
         )
     }
 }

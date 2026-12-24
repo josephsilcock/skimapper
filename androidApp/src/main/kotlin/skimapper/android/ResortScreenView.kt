@@ -2,28 +2,44 @@ package skimapper.android
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,35 +47,51 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import skimapper.core.ElementId
 import skimapper.core.KeyEntry
 import skimapper.core.KeyLine
+import skimapper.core.LimitChoice
 import skimapper.core.ListRow
 import skimapper.core.LocationState
 import skimapper.core.MapCamera
 import skimapper.core.MapState
 import skimapper.core.ResortScreen
+import skimapper.core.RouteButton
+import skimapper.core.RoutePlan
+import skimapper.core.SearchState
 import skimapper.core.Wording
 import skimapper.core.diagnosticRows
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun ResortScreenView(
     screen: ResortScreen,
+    search: SearchState?,
+    onSearch: (SearchState) -> Unit,
     location: LocationState?,
     onLocation: ((LocationState) -> LocationState) -> Unit,
     onTryAgain: () -> Unit,
@@ -68,7 +100,6 @@ fun ResortScreenView(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding()
             .semantics { testTagsAsResourceId = true },
     ) {
         when (screen) {
@@ -78,7 +109,8 @@ fun ResortScreenView(
                     Button(onTryAgain, Modifier.testTag(ElementId.TRY_AGAIN)) { Text(Wording.TRY_AGAIN) }
                 }
             }
-            is ResortScreen.Ready -> ResortView(screen, location ?: screen.location, onLocation)
+            is ResortScreen.Ready ->
+                ResortWithSearch(screen, search ?: screen.search, onSearch, location ?: screen.location, onLocation)
         }
     }
 }
@@ -86,7 +118,7 @@ fun ResortScreenView(
 @Composable
 private fun CentredMessage(text: String, id: String, action: @Composable () -> Unit = {}) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -99,27 +131,75 @@ private fun CentredMessage(text: String, id: String, action: @Composable () -> U
     }
 }
 
+/** Search covers the map and list instead of replacing them, so that they are as they were when it closes. */
+@Composable
+private fun ResortWithSearch(
+    resort: ResortScreen.Ready,
+    search: SearchState,
+    onSearch: (SearchState) -> Unit,
+    location: LocationState,
+    onLocation: ((LocationState) -> LocationState) -> Unit,
+) {
+    val list = rememberLazyListState()
+    val chosen = remember { FocusRequester() }
+    var wasJustChosen by remember { mutableStateOf(false) }
+    LaunchedEffect(search.choice) {
+        if (wasJustChosen) {
+            wasJustChosen = false
+            list.scrollToItem(0)
+            // "Your location" can fill a small screen, and TalkBack can only be moved to something that is on it.
+            val route = if (search.selected == null && location.rows.isNotEmpty()) 1 else 0
+            if (list.layoutInfo.visibleItemsInfo.none { it.index == route }) list.scrollToItem(route)
+            chosen.requestFocus() // Moves TalkBack there.
+        }
+    }
+
+    ResortView(resort, search, onSearch, location, onLocation, list, chosen)
+    if (search.isOpen) {
+        SearchView(
+            search,
+            onSearch,
+            onChoose = {
+                wasJustChosen = true
+                onSearch(search.chosen(it))
+            },
+        )
+    }
+}
+
 @Composable
 private fun ResortView(
     resort: ResortScreen.Ready,
+    search: SearchState,
+    onSearch: (SearchState) -> Unit,
     location: LocationState,
     onLocation: ((LocationState) -> LocationState) -> Unit,
+    list: LazyListState,
+    chosen: FocusRequester,
 ) {
     var mapState by remember(resort) { mutableStateOf(MapState.LOADING) }
     var drawn by remember(resort) { mutableStateOf(emptySet<String>()) }
     var camera by remember(resort) { mutableStateOf<MapCamera?>(null) }
-    val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val onShowLocation = followLocation(location, onLocation)
     LocationAnnouncement(location, onLocation)
 
-    Column {
-        Box(Modifier.fillMaxWidth().fillMaxHeight(0.4f)) {
+    // Leaves out the keyboard, which would make the map shorter while search is open.
+    Column(Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
+        OutlinedButton(
+            { onSearch(search.opened()) },
+            Modifier.fillMaxWidth().padding(16.dp, 4.dp).heightIn(min = 48.dp).testTag(ElementId.SEARCH),
+        ) {
+            Text(Wording.SEARCH, Modifier.weight(1f))
+        }
+        Box(Modifier.fillMaxWidth().fillMaxHeight(0.35f)) {
             if (mapState == MapState.FAILED) {
                 CentredMessage(Wording.MAP_FAILED, ElementId.MAP_FAILED)
             } else {
                 ResortMap(
                     resort,
+                    search.focus,
+                    search.overlay,
                     location,
                     onLocation,
                     onState = { mapState = it },
@@ -143,14 +223,22 @@ private fun ResortView(
         )
         HorizontalDivider()
         LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag(ElementId.LIST), list) {
-            if (location.rows.isNotEmpty()) item { LocationSection(location) }
-            heading(Wording.KEY_HEADING)
-            item { Key(resort.key) }
-            heading(Wording.ROUTE_HEADING)
-            if (resort.steps.isEmpty()) {
-                item { Text(Wording.NO_ROUTE, Modifier.testTag(ElementId.NO_ROUTE).padding(16.dp, 8.dp)) }
+            search.selected?.let { selected ->
+                heading(Wording.SELECTED_HEADING)
+                item { ListRowView(selected, Modifier.takesFocus(chosen, search, selected.id)) }
+                item {
+                    TextButton(
+                        { onSearch(search.cleared()) },
+                        Modifier.padding(start = 4.dp).testTag(ElementId.CLEAR),
+                    ) { Text(Wording.CLEAR) }
+                }
             }
-            rows(resort.steps)
+            if (location.rows.isNotEmpty()) item { LocationSection(location) }
+            // One item, because TalkBack can only be moved to something in an item that is on the screen.
+            item { RouteChoices(search, onSearch, chosen) }
+            rows(search.route.steps)
+            heading(Wording.KEY_HEADING)
+            item { Key(search.key) }
             heading(Wording.LIFTS_HEADING)
             rows(resort.lifts)
             heading(Wording.RUNS_HEADING)
@@ -160,6 +248,111 @@ private fun ResortView(
                 rows(diagnosticRows(resort.loadedFrom, mapState, drawn, camera, MapNetwork.requests))
             }
         }
+    }
+}
+
+/** Lets [chosen] move TalkBack to the element with this [id], if it is the one that shows the last choice. */
+private fun Modifier.takesFocus(chosen: FocusRequester, search: SearchState, id: String): Modifier =
+    if (search.choice?.elementId == id) focusRequester(chosen).focusable() else this
+
+@Composable
+private fun RouteChoices(search: SearchState, onSearch: (SearchState) -> Unit, chosen: FocusRequester) {
+    val route = search.route
+    // TalkBack misses a result that arrives while the menu is closing, so it gets it once it is back on the button.
+    var isResultHeld by remember { mutableStateOf(false) }
+    val isMenuClosed = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(isResultHeld, isMenuClosed, route.request) {
+        if (isResultHeld && isMenuClosed && route.request == null) {
+            delay(500.milliseconds)
+            isResultHeld = false
+        }
+    }
+
+    Column {
+        Heading(Wording.ROUTE_HEADING)
+        RouteButtonView(route.startButton, Modifier.takesFocus(chosen, search, route.startButton.id)) {
+            onSearch(search.openedForStart())
+        }
+        RouteButtonView(route.endButton, Modifier.takesFocus(chosen, search, route.endButton.id)) {
+            onSearch(search.openedForEnd())
+        }
+        LimitPicker(route) {
+            isResultHeld = true
+            onSearch(search.limited(it))
+        }
+        route.status?.let {
+            Text(
+                it,
+                Modifier
+                    .takesFocus(chosen, search, ElementId.ROUTE_STATUS)
+                    .clearAndSetSemantics {
+                        testTag = ElementId.ROUTE_STATUS
+                        liveRegion = LiveRegionMode.Polite
+                        contentDescription = if (isResultHeld) "" else it
+                    }
+                    .padding(16.dp, 8.dp),
+            )
+        }
+        if (route.canClear) {
+            TextButton(
+                { onSearch(search.routeCleared()) },
+                Modifier.padding(start = 4.dp).testTag(ElementId.CLEAR_ROUTE),
+            ) { Text(Wording.CLEAR_ROUTE) }
+        }
+    }
+}
+
+@Composable
+private fun LimitPicker(route: RoutePlan, onChoose: (LimitChoice) -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    Box {
+        RouteButtonView(route.limitButton, Modifier) { isOpen = true }
+        DropdownMenu(
+            expanded = isOpen,
+            onDismissRequest = { isOpen = false },
+            // The menu is a window of its own, so it doesn't get this from the screen.
+            Modifier.semantics { testTagsAsResourceId = true },
+            offset = DpOffset(16.dp, 0.dp),
+        ) {
+            for (choice in route.limitChoices) {
+                DropdownMenuItem(
+                    text = { Text(choice.words) },
+                    onClick = {
+                        isOpen = false
+                        if (!choice.isCurrent) onChoose(choice)
+                    },
+                    Modifier.testTag(choice.id).semantics {
+                        role = Role.RadioButton
+                        selected = choice.isCurrent
+                    },
+                    leadingIcon = { RadioButton(choice.isCurrent, onClick = null) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RouteButtonView(button: RouteButton, modifier: Modifier, onClick: () -> Unit) {
+    val shape = MaterialTheme.shapes.medium
+    Column(
+        modifier
+            .fillMaxWidth()
+            .padding(16.dp, 4.dp)
+            .clip(shape)
+            .border(1.dp, MaterialTheme.colorScheme.outline, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            // One label, so that TalkBack reads the whole button together.
+            .clearAndSetSemantics {
+                testTag = button.id
+                contentDescription = button.label
+            }
+            .heightIn(min = 48.dp)
+            .padding(16.dp, 8.dp),
+    ) {
+        Text(button.heading, style = MaterialTheme.typography.bodySmall)
+        Text(button.title)
+        button.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     }
 }
 

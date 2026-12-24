@@ -7,6 +7,9 @@ object BaseMap {
      */
     const val MIN_ZOOM = 11.0
 
+    /** A run or lift that has been chosen is shown no closer than this, so that a short one keeps some surroundings. */
+    const val CLOSEST_FOCUS_ZOOM = 16.0
+
     /** Close enough to see which run someone is on. */
     internal const val LOCATION_ZOOM = 15.0
 

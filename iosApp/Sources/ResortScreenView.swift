@@ -52,21 +52,46 @@ private struct ResortView: View {
     @State private var mapState: MapState
     @State private var drawn: Set<String> = []
     @State private var camera: MapCamera?
+    @State private var search: SearchState
     @State private var location: LocationModel
     /// How many times the user has asked for their location.
     @State private var taps = 0
     @Environment(\.scenePhase) private var scenePhase
+    /// The identifier of the element that VoiceOver is on, if it shows a choice.
+    @AccessibilityFocusState private var focused: String?
+    /// Whether the route is being found for a new limit. VoiceOver stays on the limit's button then.
+    @State private var isLimitNew = false
 
     init(resort: ResortScreenReady) {
         self.resort = resort
         mapState = ResortMap.canRead(style: resort.mapStyle) ? .loading : .failed
+        search = resort.search
         location = LocationModel(state: resort.location)
     }
 
+    /// Search covers the map and list instead of replacing them, so that they are as they were when it closes.
     var body: some View {
+        ZStack {
+            mapAndList
+                .ignoresSafeArea(.keyboard) // Otherwise the map gets shorter while search is open.
+                .accessibilityHidden(search.isOpen)
+            if search.isOpen {
+                SearchView(search: $search)
+            }
+        }
+        .task(id: search.route.request.map { ObjectIdentifier($0) }) {
+            // The core ignores the answer if an end or the limit has changed meanwhile. Finding a route never fails.
+            guard let request = search.route.request, let answer = try? await request.find() else { return }
+            search = search.answered(answer: answer)
+        }
+        .onChange(of: search) { old, new in location.searchChanged(from: old, to: new) }
+    }
+
+    private var mapAndList: some View {
         GeometryReader { screen in
             VStack(spacing: 0) {
-                map.frame(height: screen.size.height * 0.4)
+                searchButton
+                map.frame(height: screen.size.height * 0.35)
                 Text(resort.credit)
                     .font(.caption2)
                     // It has to be visible in full, so it can't grow until it fills the screen.
@@ -77,7 +102,7 @@ private struct ResortView: View {
                     .padding(.vertical, 4)
                     .accessibilityIdentifier(ElementId.shared.CREDIT)
                 Divider()
-                list.id(taps) // A new list starts at the top, where "Your location" is.
+                list
             }
         }
         .onChange(of: scenePhase, initial: true) {
@@ -94,12 +119,27 @@ private struct ResortView: View {
         }
     }
 
+    private var searchButton: some View {
+        Button { search = search.opened() } label: {
+            Text(Wording.shared.SEARCH)
+                // It is always on the screen, so it can't grow until it fills it.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .searchBox()
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 4)
+        .accessibilityIdentifier(ElementId.shared.SEARCH)
+    }
+
     @ViewBuilder private var map: some View {
         if mapState == .failed {
             CentredMessage(text: Wording.shared.MAP_FAILED, id: ElementId.shared.MAP_FAILED) {}
         } else {
             ResortMap(
                 resort: resort,
+                focus: search.focus,
+                overlay: search.overlay,
                 location: location,
                 onState: { mapState = $0 },
                 onDrawn: { drawn = $0 },
@@ -119,15 +159,65 @@ private struct ResortView: View {
     }
 
     private var list: some View {
-        List {
-            if !location.state.rows.isEmpty { LocationSection(location: location.state) }
-            Section(Wording.shared.KEY_HEADING) { Key(entries: resort.key) }
-            Section(Wording.shared.ROUTE_HEADING) {
-                if resort.steps.isEmpty {
-                    Text(Wording.shared.NO_ROUTE).accessibilityIdentifier(ElementId.shared.NO_ROUTE)
+        ScrollViewReader { reader in
+            rows
+                // A new list starts at the top, where the choice or the user's location is shown.
+                .id(ListStart(choice: search.choice.map { ObjectIdentifier($0) }, taps: taps))
+                .onChange(of: search.choice) { _, choice in
+                    isLimitNew = false
+                    Task {
+                        // VoiceOver chooses an item of its own when search closes, so wait until it has.
+                        try? await Task.sleep(for: .milliseconds(500))
+                        // "Your location" can fill a small screen, and VoiceOver can only be moved to something on it.
+                        if !location.state.rows.isEmpty, choice?.elementId != ElementId.shared.SELECTED {
+                            reader.scrollTo(ElementId.shared.ROUTE_START)
+                            try? await Task.sleep(for: .milliseconds(100))
+                        }
+                        focused = choice?.elementId
+                    }
                 }
-                rows(resort.steps)
+                .onChange(of: search.route.status) { _, status in
+                    if isLimitNew {
+                        announceResult()
+                        return
+                    }
+                    // Until VoiceOver is on the status it will read the new words when it gets there.
+                    guard let status, focused == ElementId.shared.ROUTE_STATUS else { return }
+                    AccessibilityNotification.Announcement(status).post()
+                }
+        }
+    }
+
+    /// Says what came of a new limit, but not that the route is being found.
+    private func announceResult() {
+        let route = search.route
+        guard let status = route.status, route.request == nil else { return }
+        isLimitNew = false
+        Task {
+            // VoiceOver reads the limit's button when the menu closes, which would cut this short.
+            try? await Task.sleep(for: .milliseconds(500))
+            guard search.route === route else { return }
+            var announcement = AttributedString(status)
+            announcement.accessibilitySpeechAnnouncementPriority = .high
+            AccessibilityNotification.Announcement(announcement).post()
+        }
+    }
+
+    private var rows: some View {
+        List {
+            if let selected = search.selected {
+                Section(Wording.shared.SELECTED_HEADING) {
+                    ListRowView(row: selected).accessibilityFocused($focused, equals: selected.id)
+                    Button(Wording.shared.CLEAR) { search = search.cleared() }
+                        .accessibilityIdentifier(ElementId.shared.CLEAR)
+                }
             }
+            if !location.state.rows.isEmpty { LocationSection(location: location.state) }
+            Section(Wording.shared.ROUTE_HEADING) {
+                routeChoices.id(ElementId.shared.ROUTE_START)
+                rows(search.route.steps)
+            }
+            Section(Wording.shared.KEY_HEADING) { Key(entries: search.key) }
             Section(Wording.shared.LIFTS_HEADING) { rows(resort.lifts) }
             Section(Wording.shared.RUNS_HEADING) { rows(resort.runs) }
             #if DEBUG
@@ -146,9 +236,83 @@ private struct ResortView: View {
         .accessibilityIdentifier(ElementId.shared.LIST)
     }
 
+    /// One row, because VoiceOver can only be moved to something in a row that is on the screen.
+    private var routeChoices: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            routeButton(search.route.startButton) { search = search.openedForStart() }
+            routeButton(search.route.endButton) { search = search.openedForEnd() }
+            limitMenu
+            if let status = search.route.status {
+                Text(status)
+                    .accessibilityIdentifier(ElementId.shared.ROUTE_STATUS)
+                    .accessibilityFocused($focused, equals: ElementId.shared.ROUTE_STATUS)
+            }
+            if search.route.canClear {
+                Button { search = search.routeCleared() } label: {
+                    Text(Wording.shared.CLEAR_ROUTE).frame(minHeight: 44).contentShape(.rect)
+                }
+                .buttonStyle(.borderless) // Otherwise a tap anywhere in the row would press every button in it.
+                .accessibilityIdentifier(ElementId.shared.CLEAR_ROUTE)
+            }
+        }
+    }
+
+    private var limitMenu: some View {
+        let choices = search.route.limitChoices
+        let current = Binding {
+            choices.first { $0.isCurrent }?.id
+        } set: { id in
+            guard let choice = choices.first(where: { $0.id == id }), !choice.isCurrent else { return }
+            search = search.limited(choice: choice)
+            isLimitNew = search.route.request != nil
+        }
+        return Menu {
+            Picker(search.route.limitButton.heading, selection: current) {
+                ForEach(choices, id: \.id) { choice in
+                    Text(choice.words)
+                        .accessibilityIdentifier(choice.id)
+                        .tag(Optional(choice.id))
+                }
+            }
+        } label: {
+            routeButtonLabel(search.route.limitButton)
+        }
+        .menuOrder(.fixed) // Otherwise the choices are upside down when the menu opens upwards.
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .accessibilityLabel(search.route.limitButton.label)
+        .accessibilityIdentifier(search.route.limitButton.id)
+    }
+
+    private func routeButtonLabel(_ button: RouteButton) -> some View {
+        VStack(alignment: .leading) {
+            Text(button.heading).font(.footnote)
+            Text(button.title)
+            if let detail = button.detail {
+                Text(detail).font(.footnote)
+            }
+        }
+        .padding(.vertical, 8)
+        .searchBox()
+    }
+
+    private func routeButton(_ button: RouteButton, action: @escaping () -> Void) -> some View {
+        Button(action: action) { routeButtonLabel(button) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(button.label)
+            .accessibilityIdentifier(button.id)
+            .accessibilityFocused($focused, equals: button.id)
+    }
+
     private func rows(_ rows: [ListRow]) -> some View {
         ForEach(rows, id: \.id) { ListRowView(row: $0) }
     }
+}
+
+/// A list with a new one of these starts at its top.
+private struct ListStart: Hashable {
+    let choice: ObjectIdentifier?
+    let taps: Int
 }
 
 struct ListRowView: View {

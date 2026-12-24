@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-24.2",
+  "version": "2026-12-24.3",
   "files": {
     "basemap.pmtiles": "dedf5954ecf5d07dcaccdf8ab0aff2852726149aaba46a56f7be1a2c9ecb419e",
     "fonts/NotoSansRegular/0-255.pbf": "62c6d49b15fa836eb6aa45e259c7ca6762f44b011b09e47776efbe4a6db1b397",
@@ -10,6 +10,6 @@
     "sprites/sprite.png": "6df7f4631f55912f664894ca835d3aeeefd2820a61694d3b90aa1ff690cb7097",
     "sprites/sprite@2x.json": "dfb15c1341a27bcd3be09242dd6e78c868cc2e702577d683029e6901ec63899a",
     "sprites/sprite@2x.png": "f0b665a244be95ad30a7bee41445f6e15b078d169f637470399b25c0998c49b7",
-    "style.json": "c8b84330b1174706492daae10e4f65ea167663e9972a52e88419657cb28200f3"
+    "style.json": "65dd542b87d0f5b5fb8204bfa7788fdcd8296b0719d3711fc8c5b4a6425aad15"
   }
 }

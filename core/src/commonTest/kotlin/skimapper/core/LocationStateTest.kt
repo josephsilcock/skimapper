@@ -1,11 +1,13 @@
 package skimapper.core
 
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
@@ -15,7 +17,8 @@ import kotlin.test.assertTrue
 class LocationStateTest {
     private val run = run("a", metres(-200, 0), metres(200, 0), name = "Combe", difficulty = Difficulty.INTERMEDIATE)
     private val lift = lift("Médran", metres(0, 300), metres(0, 600))
-    private val opened = LocationState(resort(run.line.first(), run.line.last(), listOf(run), listOf(lift)))
+    private val resort = resort(run.line.first(), run.line.last(), listOf(run), listOf(lift))
+    private val opened = LocationState(resort)
 
     private val finding = "Finding your location…"
     private val stillFinding = "Still finding your location. This can take longer indoors."
@@ -222,6 +225,53 @@ class LocationStateTest {
         assertNotNull(waiting.located(position(), 0).move)
         assertNull(waiting.mapMovedByUser().located(position(), 0).move)
         assertNotNull(waiting.mapMovedByUser().tapped(LocationAccess.PRECISE, 0).located(position(), 0).move)
+    }
+
+    /** Whether a tap that is waiting for a position still moves the map if search changes like this meanwhile. */
+    private fun movesAfter(old: SearchState, new: SearchState): Boolean =
+        allowed().tapped(LocationAccess.PRECISE, 0).searchChanged(old, new).located(position(), 0).move != null
+
+    @Test
+    fun choosingAResultWhileWaitingKeepsTheMapWhereThatPutIt() {
+        val search = searchState(resort)
+        val selected = search.chooseItem("Combe")
+        assertFalse(movesAfter(search, selected))
+        assertFalse(movesAfter(selected, selected.chooseItem("Combe")))
+        assertFalse(movesAfter(selected, selected.cleared()))
+        // The first end leaves the map alone, but the user has still gone on to something else.
+        assertFalse(movesAfter(search, search.chooseStart("Top of Combe")))
+    }
+
+    @Test
+    fun aRouteFoundWhileWaitingKeepsTheMapOnTheRoute() = runTest {
+        val finding = searchState(resort).chooseStart("Top of Combe").chooseEnd("Bottom of Combe")
+        val found = finding.withRouteFound()
+        assertFalse(movesAfter(finding, found))
+        assertFalse(movesAfter(found, found.routeCleared()))
+
+        // With something selected, a new limit's route leaves the map alone.
+        val limiting = found.chooseItem("Médran").withLimit("Blue (easy)")
+        assertTrue(movesAfter(limiting, limiting.withRouteFound()))
+    }
+
+    @Test
+    fun openingSearchTypingAndCancellingLeaveATapWaiting() {
+        val search = searchState(resort)
+        val typed = search.opened().typed("combe")
+        assertTrue(movesAfter(search, search.opened()))
+        assertTrue(movesAfter(search.opened(), typed))
+        assertTrue(movesAfter(typed, typed.cancelled()))
+        assertTrue(movesAfter(search, search.withLimit("Blue (easy)")))
+    }
+
+    @Test
+    fun choosingAResultStopsAMoveThatHasNotBeenMadeAndTheNextTapMovesAgain() {
+        val search = searchState(resort)
+        val selected = search.chooseItem("Combe")
+        val chosen = allowed().located(position(), 0).tapped(LocationAccess.PRECISE, 0).searchChanged(search, selected)
+        assertNull(chosen.move)
+        assertEquals(combe, chosen.words)
+        assertNotNull(chosen.tapped(LocationAccess.PRECISE, 0).move)
     }
 
     @Test

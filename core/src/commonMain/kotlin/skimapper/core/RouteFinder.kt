@@ -58,8 +58,8 @@ internal class RouteFinder(resort: ResortFile) {
     private val indexes = points.withIndex().associate { (index, point) -> point to index }
     private val edgesFrom = edges.groupBy { indexes.getValue(it.from) }
 
-    /** Returns the steps in order, or null if the end can't be reached. */
-    fun find(ends: RouteEnds): List<RouteStep>? {
+    /** Returns the steps in order, or null if the end can't be reached without a run that [limit] doesn't allow. */
+    fun find(ends: RouteEnds, limit: RouteLimit = RouteLimit.NONE): List<RouteStep>? {
         val start = indexes[ends.start] ?: return null
         val end = indexes[ends.end] ?: return null
 
@@ -78,6 +78,7 @@ internal class RouteFinder(resort: ResortFile) {
             if (nearest < 0) return null
             done[nearest] = true
             for (edge in edgesFrom[nearest].orEmpty()) {
+                if (edge.difficulty != null && !limit.allows(edge.difficulty)) continue
                 val to = indexes.getValue(edge.to)
                 val time = times[nearest] + edge.milliseconds
                 // On a tie the first arrival stays, and the order points and edges are visited in is fixed.
@@ -125,9 +126,11 @@ internal class RouteFinder(resort: ResortFile) {
 
         /** Never zero, so that a route can't go round in circles for free. */
         fun milliseconds(line: List<Point>, metresPerSecond: Double): Long =
-            (line.zipWithNext(::metresBetween).sum() / metresPerSecond * 1000).roundToLong().coerceAtLeast(1)
+            (lengthInMetres(line) / metresPerSecond * 1000).roundToLong().coerceAtLeast(1)
     }
 }
+
+internal fun lengthInMetres(line: List<Point>): Double = line.zipWithNext(::metresBetween).sum()
 
 /** Accurate to well under a metre at the size of a ski resort. */
 internal fun metresBetween(a: Point, b: Point): Double {
@@ -135,4 +138,41 @@ internal fun metresBetween(a: Point, b: Point): Double {
     val north = (b.latitude - a.latitude) * radians
     val east = (b.longitude - a.longitude) * radians * cos((a.latitude + b.latitude) / 2 * radians)
     return sqrt(north * north + east * east) * 6_371_008.8
+}
+
+/** Whether any part of one line is within [metres] of any part of the other. */
+internal fun areWithin(metres: Double, a: List<Point>, b: List<Point>): Boolean {
+    val segments = b.zipWithNext()
+    return a.zipWithNext().any { (from, to) ->
+        segments.any { (otherFrom, otherTo) ->
+            cross(from, to, otherFrom, otherTo) ||
+                metresToSegment(from, otherFrom, otherTo) <= metres || metresToSegment(to, otherFrom, otherTo) <= metres ||
+                metresToSegment(otherFrom, from, to) <= metres || metresToSegment(otherTo, from, to) <= metres
+        }
+    }
+}
+
+private fun cross(a: Point, b: Point, c: Point, d: Point): Boolean =
+    side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0
+
+/** Positive on one side of the line from [from] to [to], and negative on the other. */
+private fun side(from: Point, to: Point, point: Point): Double =
+    (to.longitude - from.longitude) * (point.latitude - from.latitude) -
+        (to.latitude - from.latitude) * (point.longitude - from.longitude)
+
+private fun metresToSegment(point: Point, from: Point, to: Point): Double {
+    // One degree east is shorter than one degree north, so scale it before measuring angles.
+    val scale = cos(point.latitude * PI / 180)
+    val east = (to.longitude - from.longitude) * scale
+    val north = to.latitude - from.latitude
+    val length = east * east + north * north
+    val along = if (length == 0.0) 0.0 else {
+        ((point.longitude - from.longitude) * scale * east + (point.latitude - from.latitude) * north) / length
+    }
+    val part = along.coerceIn(0.0, 1.0)
+    val nearest = Point(
+        from.longitude + (to.longitude - from.longitude) * part,
+        from.latitude + (to.latitude - from.latitude) * part,
+    )
+    return metresBetween(point, nearest)
 }

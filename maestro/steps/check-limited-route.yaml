@@ -1,0 +1,15 @@
+# Expects the ends from choose-route.yaml with the limit at red. The steps match RoutePlanTest in the core.
+appId: io.github.josephsilcock.skimapper
+---
+- scrollUntilVisible: { element: { id: route-status }, speed: 15 }
+- extendedWaitUntil:
+    visible: { id: route-status, text: "7 steps" }
+    timeout: 5000
+- scrollUntilVisible: { element: { id: step-1, text: "1\\. Médran 2, Lift" }, speed: 15 }
+- scrollUntilVisible: { element: { id: step-2, text: "2\\. Walk, About 40 metres" }, speed: 15 }
+- scrollUntilVisible: { element: { id: step-3, text: "3\\. Mix, Run, Red \\(intermediate\\)" }, speed: 15 }
+- scrollUntilVisible: { element: { id: step-4, text: "4\\. Route des Ruinettes, Run, Blue \\(easy\\)" }, speed: 15 }
+- scrollUntilVisible: { element: { id: step-5, text: "5\\. Combe, Run, Red \\(intermediate\\)" }, speed: 15 }
+- scrollUntilVisible: { element: { id: step-6, text: "6\\. Unnamed run, Run, Red \\(intermediate\\)" }, speed: 15 }
+- scrollUntilVisible: { element: { id: step-7, text: "7\\. Walk, About 20 metres" }, speed: 15 }
+- assertNotVisible: { id: step-8 }
