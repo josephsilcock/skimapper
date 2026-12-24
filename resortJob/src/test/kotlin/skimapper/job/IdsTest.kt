@@ -269,6 +269,39 @@ class IdsTest {
     }
 
     @Test
+    fun aRunThatComesBackIsRecognisedByOpenSkiDatasId() {
+        // It has no name or way, so nothing else can identify it.
+        val onlyRelation =
+            sourceRun("w1", westTop, westMiddle, westBottom, name = null, sources = listOf("relation/5"))
+        build(23, listOf(run, onlyRelation))
+        val before = runId(null)
+        build(24, listOf(run))
+        assertEquals(IdState.GONE, state(before))
+        build(25, listOf(run, onlyRelation))
+
+        assertEquals(before, runId(null))
+        assertContains(section("Back, with the ID it had before").single(), before)
+    }
+
+    @Test
+    fun anIdInUseIsMatchedBeforeOneThatIsGone() {
+        val split = At(-248, 300, 1090)
+        val upper = sourceRun("u", westTop, westMiddle, split, name = "Upper", sources = listOf("way/1"))
+        val lower = sourceRun("l", split, westBottom, name = "Lower", sources = listOf("way/2"))
+        build(23, listOf(run, upper, lower))
+        val (gone, inUse) = runId("Upper") to runId("Lower")
+        build(24, listOf(run, lower))
+
+        // Covers all of both lines, and the one that is gone is longer.
+        val merged = sourceRun(
+            "m", westTop, westMiddle, split, westBottom, name = "Merged", sources = listOf("way/1", "way/2"),
+        )
+        build(25, listOf(run, merged))
+        assertEquals(inUse, runId("Merged"))
+        assertEquals(IdState.GONE, state(gone))
+    }
+
+    @Test
     fun aRunThatIsNowLeftOutIsGone() {
         build(23, listOf(run, west("w1")))
         val before = runId("West")
@@ -350,6 +383,16 @@ class IdsTest {
             assertEquals(new, runId(name))
             assertEquals(expected, section("Uncertain, so given a new ID"))
         }
+    }
+
+    @Test
+    fun aPairIsNoLongerUncertainOnceTheOldRunComesBack() {
+        val (old, new) = uncertainPair()
+        build(25, listOf(run, west("w1", null), west("w2", null, way = 2)))
+        val ids = workspace.ids().entries.filter { it.state == IdState.IN_USE }.associate { it.ways to it.id }
+        assertEquals(old, ids[listOf(1L)])
+        assertEquals(new, ids[listOf(2L)])
+        assertEquals(emptyList(), section("Uncertain, so given a new ID"))
     }
 
     @Test
@@ -525,12 +568,16 @@ class IdsTest {
         build(23, listOf(run, west("w1")))
         val list = folder.resolve(IDS_FILE)
         val good = list.readText()
+        val entry = good.lines().single { it.startsWith("{\"id\":\"${runId("West")}\"") }.removeSuffix(",")
+        val sameSource = entry.replace(runId("West"), "run-000000000000")
         for ((text, message) in listOf(
             "" to "is damaged",
             good.take(good.length / 2) to "is damaged",
             good.replace("\"formatVersion\":1", "\"formatVersion\":2") to "unknown format version, 2",
             good.replace("\"formatVersion\":1,\n", "") to "is damaged",
             good.replace("\"in use\"", "\"lost\"") to "is damaged",
+            good.replace(entry, "$entry,\n$entry") to "is damaged",
+            good.replace(entry, "$entry,\n$sameSource") to "is damaged",
             good.replace(runId("West"), "run-000000000000") to "IDs that aren't in ids.json: ${runId("West")}",
         )) {
             assertNotEquals(good, text)
