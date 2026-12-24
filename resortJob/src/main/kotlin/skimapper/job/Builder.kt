@@ -40,30 +40,17 @@ internal class Directions {
 internal class Builder(private val data: Path, private val downloads: Downloads, private val print: (String) -> Unit) {
     /** Builds one resort, or all of them if [id] is null. */
     fun build(id: String?) {
-        val known = resortIds(data)
-        if (known.isEmpty()) throw JobException("There are no resorts in $data")
-        if (id != null && id !in known) {
-            throw JobException("There is no resort called $id. The ones with settings are: ${known.joinToString()}")
-        }
+        val chosen = chosenResorts(data, id)
         val record = downloads.existing()
         val failed = mutableListOf<String>()
-        val settings = (if (id == null) known else listOf(id)).mapNotNull { resort ->
-            tryResort(resort, failed) { readSettings(data, resort) }
+        val settings = chosen.mapNotNull { resort ->
+            tryResort(resort, failed, print) { readSettings(data, resort) }
         }
         val selections = select(downloads.folder, settings.map { it.area }, print)
         for ((resort, selection) in settings.zip(selections)) {
-            tryResort(resort.id, failed) { build(resort, selection, record) }
+            tryResort(resort.id, failed, print) { build(resort, selection, record) }
         }
         if (failed.isNotEmpty()) throw JobException("Not built: ${failed.sorted().joinToString()}")
-    }
-
-    /** A problem with one resort doesn't stop the others. */
-    private fun <T> tryResort(id: String, failed: MutableList<String>, action: () -> T): T? = try {
-        action()
-    } catch (error: JobException) {
-        print("$id failed. ${error.message}")
-        failed += id
-        null
     }
 
     private fun build(settings: Settings, selection: Selection, record: DownloadRecord) {

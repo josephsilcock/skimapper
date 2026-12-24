@@ -104,8 +104,8 @@ internal fun report(
     )
 }
 
-private fun describe(run: Run) = describe(run.id, run.name, run.line.first())
-private fun describe(lift: Lift) = describe(lift.id, lift.name, lift.line.first())
+internal fun describe(run: Run) = describe(run.id, run.name, run.line.first())
+internal fun describe(lift: Lift) = describe(lift.id, lift.name, lift.line.first())
 private fun describe(entry: IdEntry) = describe(entry.id, entry.name, entry.line.first())
 
 /** A line that isn't in the resort file, so it has no ID of ours. */

@@ -92,6 +92,21 @@ class PackageStoreTest {
     }
 
     @Test
+    fun keepsTheBaseMapsAreaInTheManifest() {
+        source.area = MapArea(west = 7.1, south = 46.0, east = 7.4, north = 46.2)
+        assertTrue(launch())
+
+        val manifest = PackageManifest.decode(readFile(Path(stored, PackageManifest.PATH)))
+        assertEquals(source.area, manifest.baseMapArea)
+        assertFalse(launch())
+
+        for (fault in PackageFault.entries - PackageFault.ONLINE_FONT) {
+            val faulty = FaultyPackageSource(source, fault).read(PackageManifest.PATH)
+            assertEquals(source.area, PackageManifest.decode(faulty).baseMapArea, fault.option)
+        }
+    }
+
+    @Test
     fun rejectsASourceFileThatDoesNotMatchItsChecksum() {
         val damaged = object : PackageSource {
             override fun read(path: String) =
