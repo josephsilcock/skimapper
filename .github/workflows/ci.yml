@@ -124,6 +124,8 @@ jobs:
         run: |
           "$ANDROID_HOME/platform-tools/adb" install androidApp/build/outputs/apk/debug/androidApp-debug.apk
           test_app() { maestro test maestro/resort.yaml --test-output-dir "$RUNNER_TEMP/maestro-output/$1"; }
+          # TRIAL ONLY: drop the connection as Maestro clears the app's data.
+          (tail -n 0 -F "$RUNNER_TEMP/logcat.txt" | grep -m1 'Force stopping io.github.josephsilcock.skimapper.*clear data'; "$ANDROID_HOME/platform-tools/adb" reconnect; echo "TRIAL: dropped the connection") &
           if ! test_app first; then
             # Maestro doesn't print every error itself.
             grep -rhE --include=maestro.log '\[ERROR\]|^Caused by' "$RUNNER_TEMP/maestro-output/first" || true
@@ -133,6 +135,7 @@ jobs:
             echo "retried=true" >> "$GITHUB_OUTPUT"
             timeout 60 "$ANDROID_HOME/platform-tools/adb" wait-for-device
             # The Android log stops with the connection, and the next step needs it to be running.
+            pgrep -af 'logcat -b all' || echo "TRIAL: the Android log had stopped"
             if ! pgrep -f 'logcat -b all' > /dev/null; then
               nohup "$ANDROID_HOME/platform-tools/adb" logcat -b all >> "$RUNNER_TEMP/logcat.txt" 2>&1 &
             fi
