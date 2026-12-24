@@ -20,12 +20,16 @@ import kotlin.io.path.name
 /** A point with its height in metres, if OpenSkiData has one. */
 internal data class Spot(val point: Point, val elevation: Double?)
 
-/** A run or lift from OpenSkiData. [difficulty] is null for a lift, and [ways] are the IDs of its OpenStreetMap ways. */
+/**
+ * A run or lift from OpenSkiData. [difficulty] is null for a lift. [ways] and [relations] are the OpenStreetMap IDs of what
+ * it was made from. Only the ways help to recognise it later, because one relation can cover hundreds of runs.
+ */
 internal data class SourceLine(
     val id: String,
     val name: String?,
     val difficulty: Difficulty?,
     val ways: List<Long>,
+    val relations: List<Long>,
     val line: List<Spot>,
 )
 
@@ -63,7 +67,8 @@ internal class Selection(private val area: Area) {
             "expert" -> Difficulty.EXPERT
             else -> throw SourceException("difficulty is $known, which isn't known")
         }
-        val ways = feature.ways()
+        val ways = feature.sources("way")
+        val relations = feature.sources("relation")
         val reason = when {
             "downhill" !in feature.texts("uses") -> LeftOut.NOT_DOWNHILL
             known == "freeride" || known == "extreme" -> LeftOut.FREERIDE
@@ -75,7 +80,7 @@ internal class Selection(private val area: Area) {
             leftOut.merge(reason, 1, Int::plus)
             return
         }
-        val run = SourceLine(feature.id, feature.text("name"), difficulty, ways, points)
+        val run = SourceLine(feature.id, feature.text("name"), difficulty, ways, relations, points)
         (if (points.all { it.point in area }) runs else crossingRuns).add(run)
     }
 
@@ -87,7 +92,8 @@ internal class Selection(private val area: Area) {
         if (type !in LIFT_TYPES) throw SourceException("liftType is $type, which isn't known")
         val access = feature.text("access")
         if (access != null && access != "private") throw SourceException("access is $access, which isn't known")
-        val ways = feature.ways()
+        val ways = feature.sources("way")
+        val relations = feature.sources("relation")
         val reason = when {
             feature.text("status") != "operating" -> LeftOut.NOT_OPERATING
             access != null -> LeftOut.PRIVATE
@@ -100,7 +106,7 @@ internal class Selection(private val area: Area) {
         }
         val parts = feature.lines.mapIndexed { index, line ->
             val id = if (feature.lines.size == 1) feature.id else "${feature.id} part ${index + 1}"
-            SourceLine(id, feature.text("name"), null, ways, line)
+            SourceLine(id, feature.text("name"), null, ways, relations, line)
         }
         (if (points.all { it.point in area }) lifts else crossingLifts).addAll(parts)
     }
@@ -157,18 +163,18 @@ internal class Feature(json: JsonObject) {
     fun texts(name: String): List<String> =
         properties.member(name).items().map { it.text() ?: throw SourceException("$name holds something that isn't text") }
 
-    /** The IDs of the OpenStreetMap ways it was made from. Relations don't count, because one can cover hundreds of runs. */
-    fun ways(): List<Long> = properties.member("sources").items().mapNotNull { element ->
+    /** The IDs of the OpenStreetMap items it was made from that are of this [kind], `way` or `relation`. */
+    fun sources(kind: String): List<Long> = properties.member("sources").items().mapNotNull { element ->
         val source = element as? JsonObject ?: throw SourceException("sources holds something that isn't an object")
         val type = source.text("type")
         if (type != "openstreetmap") throw SourceException("a source's type is $type, which isn't known")
         val id = source.text("id").orEmpty()
         val number = id.substringAfter('/').takeIf { digits -> digits.all { it in '0'..'9' } }?.toLongOrNull()
-        when (id.substringBefore('/').takeIf { number != null }) {
-            "way" -> number
-            "relation" -> null
-            else -> throw SourceException("a source's ID is $id, which isn't a way or a relation")
+        val itsKind = id.substringBefore('/')
+        if (number == null || itsKind !in listOf("way", "relation")) {
+            throw SourceException("a source's ID is $id, which isn't a way or a relation")
         }
+        number.takeIf { itsKind == kind }
     }.distinct().sorted()
 
     private fun spot(element: JsonElement): Spot {

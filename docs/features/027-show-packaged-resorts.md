@@ -7,7 +7,7 @@ release: first
 
 Show the resort job's Verbier in both apps, in place of the trial format and hand-made files from feature 017. Skiers then see the whole linked ski area, from Bruson to Thyon, instead of a small part of it.
 
-This follows [feature 023](023-package-resorts.md), which makes the package, and [feature 028](028-resort-names.md), which makes its names fit to show. Until it is done, both apps keep using the hand-made files.
+This follows [feature 023](023-package-resorts.md), which makes the package, [feature 028](028-resort-names.md), which gives each run its own name, and [feature 031](031-name-characters.md), which adds the characters that the map's font doesn't have. Until it is done, both apps keep using the hand-made files.
 
 Things to settle:
 

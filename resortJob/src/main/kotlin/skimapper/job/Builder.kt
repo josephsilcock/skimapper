@@ -63,7 +63,7 @@ internal class Builder(private val data: Path, private val downloads: Downloads,
 
         print("$id: joining ${selection.lifts.size} lifts and ${selection.runs.size} runs")
         val directions = Directions()
-        val tracks = (selection.runs.map { track("run", it, ids, directions) } +
+        val tracks = (withOwnNames(selection.runs).map { track("run", it, ids, directions) } +
             selection.lifts.map { track("lift", it, ids, directions) }).sortedBy { it.id }
         val joiner = Joiner(tracks)
         settings.links.forEach(joiner::link)

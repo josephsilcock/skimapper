@@ -35,6 +35,16 @@ IDs
 
 Uncertain, so given a new ID: 0
 
+Names changed: 5
+  run-1e0f97ae4d48, L'Arbiche, 23 Aminona superieure -> 23 Aminona superieure, starts at 46.3396789, 7.5213059
+  run-9c3c727191be, L'Arbiche, 23b Arbiche inferieure -> 23b Arbiche inferieure, starts at 46.3381417, 7.5256052
+  run-cb578c148b15, Colombyre, L'Arbiche -> L'Arbiche, starts at 46.3396789, 7.5213059
+  run-f65a028d329c, L'Arbiche, 23 Aminona inferieure -> 23 Aminona inferieure, starts at 46.3343115, 7.5343319
+  run-fd79767b9c1a, L'Arbiche, 23 Aminona superieure -> 23 Aminona superieure, starts at 46.3390091, 7.522724
+
+Joined names left as they are: 1
+  run-b5a1349f00d3, Aprili, 23 Aminona inferieure, starts at 46.3381417, 7.5256052
+
 Lifts outside the main part: 18
   lift-0a0495a25c43, no name, starts at 46.3023489, 7.5153434
   lift-0b66ad650230, no name, starts at 46.3117816, 7.4974405
@@ -62,7 +72,7 @@ Runs that can't be reached from the main part: 22
   run-0f1d355066d1, Petit Mont Bonvin, starts at 46.3519478, 7.5229696
   run-12ea0fa812ee, Boverèche, starts at 46.3344241, 7.5161957
   run-180c168469f8, L'Arbiche, starts at 46.3346698, 7.5274672
-  run-1e0f97ae4d48, L'Arbiche, 23 Aminona superieure, starts at 46.3396789, 7.5213059
+  run-1e0f97ae4d48, 23 Aminona superieure, starts at 46.3396789, 7.5213059
   run-3df516bf4b77, Prabaron, starts at 46.3461847, 7.5154484
   run-512364a8578c, La Rouge, starts at 46.3510906, 7.5121544
   run-5303e095c551, no name, starts at 46.351916, 7.5236174
@@ -70,14 +80,14 @@ Runs that can't be reached from the main part: 22
   run-64c3c0c0c4a6, Petit Mont Bonvin, starts at 46.3531238, 7.5209429
   run-69d59a43fb07, Colombyre, starts at 46.3396161, 7.521237
   run-888b897784f9, no name, starts at 46.3469731, 7.5155148
-  run-9c3c727191be, L'Arbiche, 23b Arbiche inferieure, starts at 46.3381417, 7.5256052
+  run-9c3c727191be, 23b Arbiche inferieure, starts at 46.3381417, 7.5256052
   run-a706943834f2, La Noire, starts at 46.351771, 7.5097785
   run-b5a1349f00d3, Aprili, 23 Aminona inferieure, starts at 46.3381417, 7.5256052
-  run-cb578c148b15, Colombyre, L'Arbiche, starts at 46.3396789, 7.5213059
+  run-cb578c148b15, L'Arbiche, starts at 46.3396789, 7.5213059
   run-d7f5b90a47b0, Taules, starts at 46.3470052, 7.5073309
   run-e2faf3c790c1, Ploumachit, starts at 46.3405278, 7.5146215
-  run-f65a028d329c, L'Arbiche, 23 Aminona inferieure, starts at 46.3343115, 7.5343319
-  run-fd79767b9c1a, L'Arbiche, 23 Aminona superieure, starts at 46.3390091, 7.522724
+  run-f65a028d329c, 23 Aminona inferieure, starts at 46.3343115, 7.5343319
+  run-fd79767b9c1a, 23 Aminona superieure, starts at 46.3390091, 7.522724
 
 Runs that can only be joined part way along: 2
   run-98613abb9f82, Dahu, starts at 46.3519332, 7.5090561, first 2053 m missed
@@ -85,11 +95,11 @@ Runs that can only be joined part way along: 2
 
 Runs with no way back to a lift: 6
   run-180c168469f8, L'Arbiche, starts at 46.3346698, 7.5274672
-  run-1e0f97ae4d48, L'Arbiche, 23 Aminona superieure, starts at 46.3396789, 7.5213059
-  run-9c3c727191be, L'Arbiche, 23b Arbiche inferieure, starts at 46.3381417, 7.5256052
+  run-1e0f97ae4d48, 23 Aminona superieure, starts at 46.3396789, 7.5213059
+  run-9c3c727191be, 23b Arbiche inferieure, starts at 46.3381417, 7.5256052
   run-b5a1349f00d3, Aprili, 23 Aminona inferieure, starts at 46.3381417, 7.5256052
-  run-f65a028d329c, L'Arbiche, 23 Aminona inferieure, starts at 46.3343115, 7.5343319
-  run-fd79767b9c1a, L'Arbiche, 23 Aminona superieure, starts at 46.3390091, 7.522724
+  run-f65a028d329c, 23 Aminona inferieure, starts at 46.3343115, 7.5343319
+  run-fd79767b9c1a, 23 Aminona superieure, starts at 46.3390091, 7.522724
 
 Runs that cross the area's edge: 0
 
