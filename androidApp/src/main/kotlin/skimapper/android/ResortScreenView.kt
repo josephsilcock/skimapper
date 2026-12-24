@@ -2,33 +2,47 @@ package skimapper.android
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -50,16 +64,21 @@ import skimapper.core.ListRow
 import skimapper.core.MapCamera
 import skimapper.core.MapState
 import skimapper.core.ResortScreen
+import skimapper.core.SearchState
 import skimapper.core.Wording
 import skimapper.core.diagnosticRows
 
 @Composable
-fun ResortScreenView(screen: ResortScreen, onTryAgain: () -> Unit) {
+fun ResortScreenView(
+    screen: ResortScreen,
+    search: SearchState?,
+    onSearch: (SearchState) -> Unit,
+    onTryAgain: () -> Unit,
+) {
     Box(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding()
             .semantics { testTagsAsResourceId = true },
     ) {
         when (screen) {
@@ -69,7 +88,7 @@ fun ResortScreenView(screen: ResortScreen, onTryAgain: () -> Unit) {
                     Button(onTryAgain, Modifier.testTag(ElementId.TRY_AGAIN)) { Text(Wording.TRY_AGAIN) }
                 }
             }
-            is ResortScreen.Ready -> ResortView(screen)
+            is ResortScreen.Ready -> ResortWithSearch(screen, search ?: screen.search, onSearch)
         }
     }
 }
@@ -77,7 +96,7 @@ fun ResortScreenView(screen: ResortScreen, onTryAgain: () -> Unit) {
 @Composable
 private fun CentredMessage(text: String, id: String, action: @Composable () -> Unit = {}) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -90,19 +109,60 @@ private fun CentredMessage(text: String, id: String, action: @Composable () -> U
     }
 }
 
+/** Search covers the map and list instead of replacing them, so that they are as they were when it closes. */
 @Composable
-private fun ResortView(resort: ResortScreen.Ready) {
+private fun ResortWithSearch(resort: ResortScreen.Ready, search: SearchState, onSearch: (SearchState) -> Unit) {
+    val list = rememberLazyListState()
+    val selectedRow = remember { FocusRequester() }
+    var wasJustChosen by remember { mutableStateOf(false) }
+    LaunchedEffect(search.focus) {
+        if (wasJustChosen) {
+            wasJustChosen = false
+            list.scrollToItem(0)
+            selectedRow.requestFocus() // Moves TalkBack there.
+        }
+    }
+
+    ResortView(resort, search, onSearch, list, selectedRow)
+    if (search.isOpen) {
+        SearchView(
+            search,
+            onSearch,
+            onChoose = {
+                wasJustChosen = true
+                onSearch(search.chosen(it))
+            },
+        )
+    }
+}
+
+@Composable
+private fun ResortView(
+    resort: ResortScreen.Ready,
+    search: SearchState,
+    onSearch: (SearchState) -> Unit,
+    list: LazyListState,
+    selectedRow: FocusRequester,
+) {
     var mapState by remember(resort) { mutableStateOf(MapState.LOADING) }
     var drawn by remember(resort) { mutableStateOf(emptySet<String>()) }
     var camera by remember(resort) { mutableStateOf<MapCamera?>(null) }
 
-    Column {
+    // Leaves out the keyboard, which would make the map shorter while search is open.
+    Column(Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
+        OutlinedButton(
+            { onSearch(search.opened()) },
+            Modifier.fillMaxWidth().padding(16.dp, 4.dp).heightIn(min = 48.dp).testTag(ElementId.SEARCH),
+        ) {
+            Text(Wording.SEARCH, Modifier.weight(1f))
+        }
         Box(Modifier.fillMaxWidth().fillMaxHeight(0.4f)) {
             if (mapState == MapState.FAILED) {
                 CentredMessage(Wording.MAP_FAILED, ElementId.MAP_FAILED)
             } else {
                 ResortMap(
                     resort,
+                    search.focus,
                     onState = { mapState = it },
                     onDrawn = { drawn = it },
                     onCamera = { camera = it },
@@ -116,7 +176,17 @@ private fun ResortView(resort: ResortScreen.Ready) {
             style = MaterialTheme.typography.labelSmall,
         )
         HorizontalDivider()
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag(ElementId.LIST)) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag(ElementId.LIST), list) {
+            search.selected?.let { selected ->
+                heading(Wording.SELECTED_HEADING)
+                item { ListRowView(selected, Modifier.focusRequester(selectedRow).focusable()) }
+                item {
+                    TextButton(
+                        { onSearch(search.cleared()) },
+                        Modifier.padding(start = 4.dp).testTag(ElementId.CLEAR),
+                    ) { Text(Wording.CLEAR) }
+                }
+            }
             heading(Wording.KEY_HEADING)
             item { Key(resort.key) }
             heading(Wording.ROUTE_HEADING)
@@ -184,10 +254,13 @@ private fun LazyListScope.heading(text: String) = item {
     )
 }
 
-private fun LazyListScope.rows(rows: List<ListRow>) = items(rows, key = { it.id }) { row ->
+private fun LazyListScope.rows(rows: List<ListRow>) = items(rows, key = { it.id }) { ListRowView(it) }
+
+@Composable
+internal fun ListRowView(row: ListRow, modifier: Modifier = Modifier) {
     // One label, so that TalkBack reads the name, kind and difficulty together.
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
             .clearAndSetSemantics {
                 testTag = row.id

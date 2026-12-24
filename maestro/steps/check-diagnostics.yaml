@@ -29,5 +29,7 @@ appId: io.github.josephsilcock.skimapper
 - assertVisible: { id: drawn-icons, text: "Icons: drawn" }
 - scrollUntilVisible: { element: { id: drawn-route }, speed: 15 }
 - assertVisible: { id: drawn-route, text: "Route: drawn" }
+- scrollUntilVisible: { element: { id: drawn-highlight }, speed: 15 }
+- assertVisible: { id: drawn-highlight, text: "Highlight: not drawn" }
 - scrollUntilVisible: { element: { id: diagnostic-network }, speed: 15 }
 - assertVisible: { id: diagnostic-network, text: "Network requests: 0" }

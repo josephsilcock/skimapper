@@ -146,6 +146,19 @@ class VerbierPackageTest {
         }
     }
 
+    @Test
+    fun theHighlightShowsOnBothSidesOfTheRouteRunsAndLifts() {
+        val layers = style.getValue("layers").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
+        assertEquals(listOf("highlight-edge", "highlight", "route"), layers.subList(layers.indexOf("route") - 2, layers.indexOf("route") + 1))
+
+        val edge = widthStops("highlight-edge")
+        val band = widthStops("highlight")
+        for ((zoom, width) in widthStops("route")) {
+            assertTrue(band.getValue(zoom) >= width + 6, "The route would hide the highlight at zoom $zoom")
+            assertTrue(edge.getValue(zoom) >= band.getValue(zoom) + 3, "The band would hide its edge at zoom $zoom")
+        }
+    }
+
     /** The line's width at each zoom that the style gives one for. */
     private fun widthStops(layer: String): Map<Double, Double> {
         val width = paint(layer).getValue("line-width").jsonArray

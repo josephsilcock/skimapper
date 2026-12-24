@@ -1,0 +1,95 @@
+# Expects the screen to have just opened. Leaves it as it was, except that the list may have moved.
+appId: io.github.josephsilcock.skimapper
+---
+- runFlow: copy-view.yaml
+- evalScript: ${output.openingZoom = output.zoom; output.openingCentre = output.centre}
+- assertVisible: "Search runs and lifts"
+
+# Opening and cancelling leaves the map alone. Typing without tapping the text field first shows that it has the focus.
+- tapOn: { id: search }
+- assertVisible: { id: search-status, text: "Type the name of a run or lift." }
+- assertNotVisible: { id: map }
+- inputText: medran
+- assertVisible: { id: search-status, text: "3 results" }
+- assertVisible: { id: result-run-medran, text: "Medran, Run, Red \\(intermediate\\)" }
+- assertVisible:
+    id: result-lift-medran-2
+    text: "Médran 2, Lift"
+    below: { id: result-run-medran }
+- assertVisible:
+    id: result-lift-medran-4
+    text: "Médran 4, Lift"
+    below: { id: result-lift-medran-2 }
+- tapOn: { id: search-cancel }
+- assertNotVisible: { id: search-text }
+- assertNotVisible: { id: selected }
+- runFlow: copy-view.yaml
+- assertTrue: ${output.zoom == output.openingZoom && output.centre == output.openingCentre}
+
+# It starts empty again.
+- tapOn: { id: search }
+- assertVisible: { id: search-status, text: "Type the name of a run or lift." }
+- inputText: MÉDRAN
+- assertVisible: { id: search-status, text: "3 results" }
+- assertVisible: { id: result-run-medran }
+- eraseText
+- inputText: rouge
+- assertVisible: { id: search-status, text: "3 results" }
+- assertVisible: { id: result-lift-rouge, text: "Rouge, Lift" }
+- assertVisible:
+    id: result-run-le-rouge-1
+    text: "Le Rouge, Run, Blue \\(easy\\)"
+    below: { id: result-lift-rouge }
+- assertVisible:
+    id: result-run-esserts-le-rouge
+    text: "Esserts-Le Rouge, Run, Blue \\(easy\\)"
+    below: { id: result-run-le-rouge-1 }
+- eraseText
+- inputText: route ruin
+- assertVisible: { id: search-status, text: "1 result" }
+- assertVisible: { id: result-run-route-des-ruinettes-1, text: "Route des Ruinettes, Run, Blue \\(easy\\)" }
+- eraseText
+- inputText: hattey
+- assertVisible: { id: search-status, text: "1 result" }
+- assertVisible: { id: result-run-hattey-1, text: "Hattey, Run, Blue \\(easy\\), Red \\(intermediate\\)" }
+- eraseText
+- inputText: xyz
+- assertVisible: { id: search-status, text: "No runs or lifts match “xyz”." }
+- eraseText
+
+# Choosing a run. The keyboard's search key keeps the results.
+- inputText: combe
+- pressKey: Enter
+- assertVisible: { id: search-status, text: "1 result" }
+- tapOn: { id: result-run-combe-1 }
+- assertVisible: { id: selected, text: "Combe, Run, Red \\(intermediate\\)" }
+- assertVisible: { id: map }
+- runFlow: copy-view.yaml
+- assertTrue: ${output.zoom != output.openingZoom && output.centre != output.openingCentre}
+- scrollUntilVisible: { element: { id: drawn-highlight, text: "Highlight: drawn" }, direction: UP, speed: 15 }
+
+# Another choice replaces it, and the list goes back to the top to show it.
+- tapOn: { id: search }
+- assertVisible: { id: search-status, text: "Type the name of a run or lift." }
+- inputText: medran 2
+- tapOn: { id: result-lift-medran-2 }
+- assertVisible: { id: selected, text: "Médran 2, Lift" }
+- runFlow: copy-view.yaml
+- scrollUntilVisible: { element: { id: drawn-highlight, text: "Highlight: drawn" }, direction: UP, speed: 15 }
+
+# A very short run keeps some surroundings.
+- tapOn: { id: search }
+- inputText: etiertses
+- tapOn: { id: result-run-etiertses }
+- assertVisible: { id: selected, text: "Etiértses, Run, Blue \\(easy\\)" }
+- scrollUntilVisible: { element: { id: diagnostic-zoom, text: "Zoom: 16.0" }, timeout: 60000, speed: 80 }
+
+# Clearing returns to the opening view.
+- scrollUntilVisible: { element: { id: clear }, direction: UP, timeout: 60000, speed: 80 }
+- tapOn: { id: clear }
+- assertNotVisible: { id: selected }
+- assertNotVisible: { id: clear }
+- runFlow: copy-view.yaml
+- assertTrue: ${output.zoom == output.openingZoom && output.centre == output.openingCentre}
+- scrollUntilVisible: { element: { id: drawn-highlight, text: "Highlight: not drawn" }, direction: UP, speed: 15 }
+- scrollUntilVisible: { element: { id: key-novice }, direction: UP, timeout: 60000, speed: 80 }

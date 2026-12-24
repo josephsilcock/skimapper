@@ -30,7 +30,14 @@ class MainActivity : ComponentActivity() {
             MapNetwork.watch(applicationContext, block = launchOption(LaunchOption.BLOCK_NETWORK) == "true")
         }
         setContent {
-            MaterialTheme { ResortScreenView(model.screen, onTryAgain = model::load) }
+            MaterialTheme {
+                ResortScreenView(
+                    model.screen,
+                    model.search,
+                    onSearch = { model.search = it },
+                    onTryAgain = model::load,
+                )
+            }
         }
     }
 

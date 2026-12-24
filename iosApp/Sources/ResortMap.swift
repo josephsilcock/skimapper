@@ -2,10 +2,11 @@ import MapLibre
 import SkiMapperCore
 import SwiftUI
 
-/// Draws the resort. In debug builds only, `onDrawn` says which of the style's layers are drawn in the current view, and
-/// `onCamera` says where the map is each time it stops moving.
+/// Draws the resort, and moves to `focus` each time it changes. In debug builds only, `onDrawn` says which of the style's
+/// layers are drawn in the current view, and `onCamera` says where the map is each time it stops moving.
 struct ResortMap: UIViewRepresentable {
     let resort: ResortScreenReady
+    let focus: MapFocus
     let onState: (MapState) -> Void
     let onDrawn: (Set<String>) -> Void
     let onCamera: (MapCamera) -> Void
@@ -33,11 +34,16 @@ struct ResortMap: UIViewRepresentable {
         #if DEBUG
         context.coordinator.watchDrawnLayers(of: map)
         #endif
-        return FittedMapView(map: map, area: resort.mapArea)
+        return FittedMapView(map: map, area: focus.area)
     }
 
     func updateUIView(_ view: FittedMapView, context: Context) {
+        let isMoving = context.coordinator.parent.focus !== focus
         context.coordinator.parent = self
+        if isMoving {
+            view.area = focus.area
+            context.coordinator.fillHighlight(of: view.map)
+        }
     }
 
     #if DEBUG
@@ -57,6 +63,13 @@ struct ResortMap: UIViewRepresentable {
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             fill(MapSource.shared.RESORT, with: parent.resort.resortGeoJson, in: style)
             fill(MapSource.shared.ROUTE, with: parent.resort.routeGeoJson, in: style)
+            fillHighlight(of: mapView)
+        }
+
+        /// Does nothing while the style is loading, because `didFinishLoading` will do it.
+        func fillHighlight(of map: MLNMapView) {
+            guard let style = map.style else { return }
+            fill(MapSource.shared.HIGHLIGHT, with: parent.focus.highlightGeoJson, in: style)
         }
 
         func mapViewDidFailLoadingMap(_ mapView: MLNMapView, withError error: any Error) {
@@ -94,18 +107,20 @@ struct ResortMap: UIViewRepresentable {
 
         func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
             let centre = mapView.centerCoordinate
-            parent.onCamera(
-                MapCamera(zoom: mapView.zoomLevel, latitude: centre.latitude, longitude: centre.longitude)
-            )
+            let camera = MapCamera(zoom: mapView.zoomLevel, latitude: centre.latitude, longitude: centre.longitude)
+            // Moving to a new focus happens while SwiftUI is updating its views, when their state can't be changed.
+            Task { parent.onCamera(camera) }
         }
         #endif
     }
 }
 
-/// Fits the map to an area once, when the map first has a size.
+/// Fits the map to an area when the map first has a size, and again whenever the area is set.
 final class FittedMapView: UIView {
-    private let map: MLNMapView
-    private let area: MapArea
+    let map: MLNMapView
+    var area: MapArea {
+        didSet { if isFitted { fit() } }
+    }
     private var isFitted = false
 
     init(map: MLNMapView, area: MapArea) {
@@ -126,8 +141,15 @@ final class FittedMapView: UIView {
         map.layoutIfNeeded() // Otherwise the map still works from its old size.
         map.minimumZoomLevel = BaseMap.shared.MIN_ZOOM
         map.maximumScreenBounds = BaseMap.shared.AREA.bounds
+        fit()
+    }
+
+    private func fit() {
         let padding = UIEdgeInsets(top: 32, left: 32, bottom: 32, right: 32)
         map.setVisibleCoordinateBounds(area.bounds, edgePadding: padding, animated: false, completionHandler: nil)
+        if map.zoomLevel > BaseMap.shared.CLOSEST_FOCUS_ZOOM {
+            map.setZoomLevel(BaseMap.shared.CLOSEST_FOCUS_ZOOM, animated: false)
+        }
     }
 }
 
