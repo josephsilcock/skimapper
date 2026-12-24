@@ -168,9 +168,9 @@ private struct ResortView: View {
                     Task {
                         // VoiceOver chooses an item of its own when search closes, so wait until it has.
                         try? await Task.sleep(for: .milliseconds(500))
-                        // "Your location" can fill a small screen, and VoiceOver can only be moved to something on it.
-                        if !location.state.rows.isEmpty, choice?.elementId != ElementId.shared.SELECTED {
-                            reader.scrollTo(ElementId.shared.ROUTE_START)
+                        // What was chosen can be off a small screen, and VoiceOver can only be moved to something on it.
+                        if let choice, choice.elementId != ElementId.shared.SELECTED {
+                            reader.scrollTo(choice.elementId)
                             try? await Task.sleep(for: .milliseconds(100))
                         }
                         focused = choice?.elementId
@@ -214,7 +214,7 @@ private struct ResortView: View {
             }
             if !location.state.rows.isEmpty { LocationSection(location: location.state) }
             Section(Wording.shared.ROUTE_HEADING) {
-                routeChoices.id(ElementId.shared.ROUTE_START)
+                routeChoices
                 rows(search.route.steps)
             }
             Section(Wording.shared.KEY_HEADING) { Key(entries: search.key) }
@@ -236,9 +236,9 @@ private struct ResortView: View {
         .accessibilityIdentifier(ElementId.shared.LIST)
     }
 
-    /// One row, because VoiceOver can only be moved to something in a row that is on the screen.
+    /// A row for each, because the list can only scroll to a whole row.
     private var routeChoices: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        Group {
             routeButton(search.route.startButton) { search = search.openedForStart() }
             routeButton(search.route.endButton) { search = search.openedForEnd() }
             limitMenu
@@ -247,15 +247,18 @@ private struct ResortView: View {
                     .fixedSize(horizontal: false, vertical: true) // Otherwise the largest text can be cut off.
                     .accessibilityIdentifier(ElementId.shared.ROUTE_STATUS)
                     .accessibilityFocused($focused, equals: ElementId.shared.ROUTE_STATUS)
+                    .id(ElementId.shared.ROUTE_STATUS)
             }
             if search.route.canClear {
                 Button { search = search.routeCleared() } label: {
                     Text(Wording.shared.CLEAR_ROUTE).frame(minHeight: 44).contentShape(.rect)
                 }
-                .buttonStyle(.borderless) // Otherwise a tap anywhere in the row would press every button in it.
+                .buttonStyle(.borderless) // Otherwise a tap anywhere in the row would press it.
                 .accessibilityIdentifier(ElementId.shared.CLEAR_ROUTE)
             }
         }
+        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+        .listRowSeparator(.hidden, edges: .top)
     }
 
     private var limitMenu: some View {
@@ -303,6 +306,7 @@ private struct ResortView: View {
             .accessibilityLabel(button.label)
             .accessibilityIdentifier(button.id)
             .accessibilityFocused($focused, equals: button.id)
+            .id(button.id)
     }
 
     private func rows(_ rows: [ListRow]) -> some View {
