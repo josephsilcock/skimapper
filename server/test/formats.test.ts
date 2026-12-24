@@ -64,6 +64,25 @@ test("a manifest's paths must be safe", () => {
   }
 });
 
+test("a manifest's checksums must be SHA-256 in lowercase hexadecimal", () => {
+  const manifest = read(join(examples, "manifest/valid/every-field.json"));
+  for (const checksum of ["", "a".repeat(63), "a".repeat(65), "A".repeat(64), "g".repeat(64), `${"a".repeat(64)}\n`]) {
+    const problems = formatProblems("manifest", { ...manifest, files: { "style.json": checksum } });
+    assert.equal(problems.length, 1, checksum);
+    assert.match(problems[0]!, /^\/files\/style\.json: must match pattern/);
+  }
+});
+
+test("a problem with a file whose name has a control character doesn't repeat the character", () => {
+  const manifest = read(join(examples, "manifest/valid/every-field.json"));
+  const problems = formatProblems("manifest", { ...manifest, files: { "a\u001b[2Jb": "not a checksum" } });
+  assert.equal(problems.length, 2);
+  for (const problem of problems) {
+    assert.ok(problem.includes("a\\u001b[2Jb"), problem);
+    assert.doesNotMatch(problem, /\p{Cc}/u);
+  }
+});
+
 test("a manifest's version must be safe in an address", () => {
   const manifest = read(join(examples, "manifest/valid/every-field.json"));
   for (const version of ["", ".", "..", "../a", "a/b", "a b"]) {

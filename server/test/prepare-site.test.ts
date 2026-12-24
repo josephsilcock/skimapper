@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
+import fsPromises from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { suite, test } from "node:test";
 import { contents, fileStates, filesIn, repository, Workspace, write } from "./support.ts";
@@ -9,6 +11,20 @@ function workspaceWith(...ids: string[]): Workspace {
   const workspace = new Workspace();
   for (const id of ids) workspace.resort(id);
   return workspace;
+}
+
+/** Files and folders, so that an empty folder shows too. */
+function everythingIn(folder: string): string[] {
+  return readdirSync(folder, { recursive: true, encoding: "utf8" }).sort();
+}
+
+function assertListedPackagesAreComplete(workspace: Workspace, ids: string[]): void {
+  const { resorts } = workspace.list();
+  assert.deepEqual(resorts.map((resort: any) => resort.id), ids);
+  for (const resort of resorts) {
+    const published = join(workspace.folders.site, "v1", resort.package);
+    assert.deepEqual(contents(published), contents(join(workspace.folders.packages, resort.id)));
+  }
 }
 
 /** Prepares a good site, then checks that [change] stops the next run and leaves the site alone. */
@@ -112,6 +128,66 @@ suite("preparing the site", () => {
     rmSync(join(workspace.folders.site, "v1/packages/two"), { recursive: true });
     await workspace.prepare();
     assert.deepEqual(contents(workspace.folders.site), complete);
+  });
+
+  test("replaces the list last, so that a run that fails while adding packages leaves a working site", async () => {
+    const workspace = workspaceWith("one");
+    await workspace.prepare();
+    const before = contents(workspace.folders.site);
+    workspace.resort("one", "Corrected");
+    workspace.resort("two");
+    const obstacle = join(workspace.folders.site, "v1/packages/two");
+    writeFileSync(obstacle, "Not a folder");
+
+    await assert.rejects(workspace.prepare());
+    const after = contents(workspace.folders.site);
+    // The old list, and every file of the version it names.
+    for (const [path, bytes] of before) assert.deepEqual(after.get(path), bytes, path);
+
+    rmSync(obstacle);
+    await workspace.prepare();
+    assertListedPackagesAreComplete(workspace, ["one", "two"]);
+    assert.equal(workspace.list().resorts[0].name, "Corrected");
+  });
+
+  test("adds each version in one step, so that a copy that fails leaves no part of it in the site", async (t) => {
+    const workspace = workspaceWith("one");
+    await workspace.prepare();
+    const before = everythingIn(workspace.folders.site);
+    const states = fileStates(workspace.folders.site);
+    workspace.resort("one", "Corrected");
+
+    const copy = fsPromises.cp;
+    let copied = 0;
+    const failing = t.mock.method(fsPromises, "cp", async (from: string, to: string, options: object) => {
+      let seen = 0;
+      const filter = () => {
+        // The folder itself is the first.
+        if (++seen === 4) throw new Error("The disk is full");
+        return true;
+      };
+      try {
+        await copy(from, to, { ...options, filter });
+      } finally {
+        copied = filesIn(to).length;
+      }
+    });
+    // Makes the change reach the code's own import of `cp`.
+    syncBuiltinESMExports();
+    try {
+      await assert.rejects(workspace.prepare(), /The disk is full/);
+    } finally {
+      failing.mock.restore();
+      syncBuiltinESMExports();
+    }
+    assert.ok(copied > 0 && copied < 5, `${copied} files were copied`);
+    assert.deepEqual(everythingIn(workspace.folders.site), before);
+    assert.deepEqual(fileStates(workspace.folders.site), states);
+    assert.deepEqual(everythingIn(workspace.parent).filter((path) => path.includes("partial")), []);
+
+    await workspace.prepare();
+    assertListedPackagesAreComplete(workspace, ["one"]);
+    assert.equal(workspace.list().resorts[0].name, "Corrected");
   });
 
   test("allows a file of exactly 25 MiB", async () => {

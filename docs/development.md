@@ -327,7 +327,9 @@ The site is the folder of files that the Worker serves. [Make the packages](#mak
 npm run prepare-site
 ```
 
-This checks every package, adds the new versions to `server/site/`, which Git ignores, and writes the list. It lists the resorts that have a `settings.json` in `resort-data/`. To stop offering a resort, remove its folder there.
+This checks every package, adds the new versions to `server/site/`, which Git ignores, and writes the list. It lists the resorts that have a `settings.json` in `resort-data/`.
+
+To stop offering a resort, remove its folder there. That also removes its `ids.json`, so to offer it again later, first restore the whole folder from Git. Otherwise the job starts a new ID list without a warning, and IDs that phones have stored could change. The server's and the resort job's tests expect the first three resorts, so change those tests if you remove one of them.
 
 - **Old versions stay in the site**, so that a phone can finish downloading one. **Don't delete the site once it has been published.** It has the only copy of the old versions, and base maps can't be cut again from old Protomaps builds.
 - If any check fails, it prints each problem and leaves the site as it was. If it stops halfway, run it again. You can delete any `site.partial-` folder left beside the site.
@@ -392,7 +394,7 @@ The schemas in `formats/` describe the resort list, the manifest and the resort 
 
 | Change | What to do |
 |---|---|
-| A new optional field | Stay on `v1`. Add it to the schema and an example |
+| A new optional field | Stay on `v1`. Add it to the schema, an example and, for the manifest or resort file, the core's class (`PackageManifest` or `ResortFile`). The resort job's tests fail until the core has it |
 | A field removed, renamed, now required or with a new meaning, or a style that needs a newer map library | Publish it under `/v2/` beside `/v1/`. Keep serving `/v1/` while installed apps use it |
 
 The examples in `formats/examples/` keep the TypeScript and Kotlin sides the same. The server's tests check them against the schemas. The resort job's tests check that the core reads and writes back the valid ones, and refuses the invalid ones. The core can't read the resort list yet, so only the server's tests cover that. Give each invalid example one mistake, which the core refuses too.

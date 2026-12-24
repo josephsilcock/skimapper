@@ -19,7 +19,9 @@ export function formatProblems(format: Format, contents: unknown): string[] {
 }
 
 function describe(error: ErrorObject): string {
-  const place = error.instancePath === "" ? "" : `${error.instancePath}: `;
+  // It can include a file's name, so keep characters that could change the terminal out of the output.
+  const path = JSON.stringify(error.instancePath).slice(1, -1);
+  const place = path === "" ? "" : `${path}: `;
   if (error.keyword === "propertyNames") return `${place}${JSON.stringify(error.params.propertyName)} isn't a safe path`;
   return `${place}${error.message}`;
 }
