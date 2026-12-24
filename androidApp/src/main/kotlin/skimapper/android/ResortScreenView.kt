@@ -156,7 +156,7 @@ private fun ResortView(
         ) {
             Text(Wording.SEARCH, Modifier.weight(1f))
         }
-        Box(Modifier.fillMaxWidth().fillMaxHeight(0.4f)) {
+        Box(Modifier.fillMaxWidth().fillMaxHeight(0.35f)) {
             if (mapState == MapState.FAILED) {
                 CentredMessage(Wording.MAP_FAILED, ElementId.MAP_FAILED)
             } else {

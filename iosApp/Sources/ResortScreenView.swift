@@ -77,7 +77,7 @@ private struct ResortView: View {
         GeometryReader { screen in
             VStack(spacing: 0) {
                 searchButton
-                map.frame(height: screen.size.height * 0.4)
+                map.frame(height: screen.size.height * 0.35)
                 Text(resort.credit)
                     .font(.caption2)
                     // It has to be visible in full, so it can't grow until it fills the screen.
