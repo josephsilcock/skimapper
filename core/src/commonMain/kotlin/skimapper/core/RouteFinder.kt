@@ -136,3 +136,40 @@ internal fun metresBetween(a: Point, b: Point): Double {
     val east = (b.longitude - a.longitude) * radians * cos((a.latitude + b.latitude) / 2 * radians)
     return sqrt(north * north + east * east) * 6_371_008.8
 }
+
+/** Whether any part of one line is within [metres] of any part of the other. */
+internal fun areWithin(metres: Double, a: List<Point>, b: List<Point>): Boolean {
+    val segments = b.zipWithNext()
+    return a.zipWithNext().any { (from, to) ->
+        segments.any { (otherFrom, otherTo) ->
+            cross(from, to, otherFrom, otherTo) ||
+                metresToSegment(from, otherFrom, otherTo) <= metres || metresToSegment(to, otherFrom, otherTo) <= metres ||
+                metresToSegment(otherFrom, from, to) <= metres || metresToSegment(otherTo, from, to) <= metres
+        }
+    }
+}
+
+private fun cross(a: Point, b: Point, c: Point, d: Point): Boolean =
+    side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0
+
+/** Positive on one side of the line from [from] to [to], and negative on the other. */
+private fun side(from: Point, to: Point, point: Point): Double =
+    (to.longitude - from.longitude) * (point.latitude - from.latitude) -
+        (to.latitude - from.latitude) * (point.longitude - from.longitude)
+
+private fun metresToSegment(point: Point, from: Point, to: Point): Double {
+    // One degree east is shorter than one degree north, so scale it before measuring angles.
+    val scale = cos(point.latitude * PI / 180)
+    val east = (to.longitude - from.longitude) * scale
+    val north = to.latitude - from.latitude
+    val length = east * east + north * north
+    val along = if (length == 0.0) 0.0 else {
+        ((point.longitude - from.longitude) * scale * east + (point.latitude - from.latitude) * north) / length
+    }
+    val part = along.coerceIn(0.0, 1.0)
+    val nearest = Point(
+        from.longitude + (to.longitude - from.longitude) * part,
+        from.latitude + (to.latitude - from.latitude) * part,
+    )
+    return metresBetween(point, nearest)
+}

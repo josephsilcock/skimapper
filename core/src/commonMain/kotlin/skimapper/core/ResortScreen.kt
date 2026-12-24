@@ -24,14 +24,14 @@ sealed interface ResortScreen {
         val steps: List<ListRow> = steps.mapIndexed { index, step ->
             val id = "step-${index + 1}"
             when (step.kind) {
-                StepKind.RUN -> runRow(id, step.name, step.difficulty, resort.country)
+                StepKind.RUN -> runRow(id, step.name, listOfNotNull(step.difficulty), resort.country)
                 StepKind.LIFT -> liftRow(id, step.name)
                 StepKind.WALK -> ListRow(id, Wording.WALK, detail = null)
             }
         }
         val key: List<KeyEntry> = mapKey(resort, hasRoute = steps.isNotEmpty())
         val lifts: List<ListRow> = resort.lifts.map { liftRow(it.id, it.name) }
-        val runs: List<ListRow> = resort.runs.map { runRow(it.id, it.name, it.difficulty, resort.country) }
+        val runs: List<ListRow> = resort.runs.map { runRow(it.id, it.name, listOf(it.difficulty), resort.country) }
 
         /** GeoJSON for the style's source called [MapSource.RESORT]. */
         val resortGeoJson: String = resortGeoJson(resort)
@@ -41,6 +41,9 @@ sealed interface ResortScreen {
 
         /** The area to open the map on: every run and lift. */
         val mapArea: MapArea = MapArea.around(resort.runs.flatMap { it.line } + resort.lifts.flatMap { it.line })
+
+        /** Search as it is when the resort opens. */
+        val search: SearchState = SearchState(resort, mapArea)
     }
 }
 
@@ -62,9 +65,9 @@ data class MapArea(val west: Double, val south: Double, val east: Double, val no
     }
 }
 
-private fun runRow(id: String, name: String?, difficulty: Difficulty?, country: String?): ListRow {
-    val words = difficulty?.let { signFor(it, country).words }
-    return ListRow(id, name ?: Wording.UNNAMED_RUN, listOfNotNull(Wording.RUN, words).joinToString(", "))
+internal fun runRow(id: String, name: String?, difficulties: List<Difficulty>, country: String?): ListRow {
+    val words = difficulties.distinct().sorted().map { signFor(it, country).words }
+    return ListRow(id, name ?: Wording.UNNAMED_RUN, (listOf(Wording.RUN) + words).joinToString(", "))
 }
 
-private fun liftRow(id: String, name: String?) = ListRow(id, name ?: Wording.UNNAMED_LIFT, Wording.LIFT)
+internal fun liftRow(id: String, name: String?) = ListRow(id, name ?: Wording.UNNAMED_LIFT, Wording.LIFT)

@@ -23,6 +23,10 @@ internal fun routeGeoJson(steps: List<RouteStep>): String = featureCollection(
     if (steps.isEmpty()) emptyList() else listOf(feature(lineString(routeLine(steps)), "route", name = null)),
 )
 
+/** The data for the map style's `highlight` source: a line for each piece of what is selected. */
+internal fun highlightGeoJson(lines: List<List<Point>>): String =
+    featureCollection(lines.map { feature(lineString(it), "highlight", name = null) })
+
 internal fun routeLine(steps: List<RouteStep>): List<Point> =
     steps.flatMapIndexed { index, step -> if (index == 0) step.line else step.line.drop(1) }
 

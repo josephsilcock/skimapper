@@ -59,6 +59,7 @@ appId: io.github.josephsilcock.skimapper
     arguments:
       blockNetwork: "true"
 - runFlow: steps/check-route.yaml
+- runFlow: steps/check-search.yaml
 - runFlow: steps/zoom-in.yaml
 - runFlow:
     file: steps/check-diagnostics.yaml
@@ -98,6 +99,7 @@ appId: io.github.josephsilcock.skimapper
     visible: { id: message, text: "This resort has no runs or lifts." }
     timeout: 30000
 - assertNotVisible: { id: try-again }
+- assertNotVisible: { id: search }
 
 - launchApp:
     arguments:
@@ -134,6 +136,13 @@ appId: io.github.josephsilcock.skimapper
     element: { id: lift-medran-2 }
     timeout: 60000
     speed: 15
+- tapOn: { id: search }
+- inputText: combe
+- tapOn: { id: result-run-combe-1 }
+- assertVisible: { id: selected, text: "Combe, Run, Red \\(intermediate\\)" }
+- assertVisible: { id: map-failed, text: "Couldn't load the map." }
+- tapOn: { id: clear }
+- assertNotVisible: { id: selected }
 
 # Another country's words for the same difficulties.
 - launchApp:
@@ -155,6 +164,9 @@ appId: io.github.josephsilcock.skimapper
     element: { id: run-attelas, text: "Attelas, Run, Blue \\(intermediate\\)" }
     timeout: 60000
     speed: 15
+- tapOn: { id: search }
+- inputText: hattey
+- assertVisible: { id: result-run-hattey-1, text: "Hattey, Run, Green \\(easy\\), Blue \\(intermediate\\)" }
 
 # Requests are counted when there are some. Otherwise the zeros above and below would prove nothing.
 - launchApp:
