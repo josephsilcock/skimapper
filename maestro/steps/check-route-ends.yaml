@@ -8,7 +8,7 @@ appId: io.github.josephsilcock.skimapper
 # The map shows the whole route in landscape too, so it has the same centre. The view is read back in portrait, where
 # there is room to scroll the list.
 - scrollUntilVisible: { element: { id: route-start }, direction: UP, timeout: 60000, speed: 80 }
-- swipe: { from: { id: list }, direction: DOWN }
+- swipe: { from: { id: list }, direction: DOWN, duration: 100 }
 - setOrientation: LANDSCAPE_LEFT
 - tapOn: { id: route-start }
 - inputText: medran 2
@@ -22,7 +22,7 @@ appId: io.github.josephsilcock.skimapper
 # Each run or lift gives its two ends, and cancelling changes nothing.
 - scrollUntilVisible: { element: { id: route-start }, direction: UP, timeout: 60000, speed: 80 }
 # As in choose-end.yaml, the whole button has to be in view.
-- swipe: { from: { id: list }, direction: DOWN }
+- swipe: { from: { id: list }, direction: DOWN, duration: 100 }
 - tapOn: { id: route-start }
 - assertVisible: "Choose a start"
 - inputText: medran
