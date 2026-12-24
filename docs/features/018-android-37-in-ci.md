@@ -48,7 +48,7 @@ Change only the emulator step in `.github/workflows/ci.yml`, plus the workflow's
 2. Use the image `system-images;android-37.2;google_apis;x86_64`.
 3. After creating the device, fail with a clear message unless its `.ini` file says `target=android-37.2`. Print the target in the log either way.
 4. Set `disk.dataPartition.size=6G` in the device's `config.ini`.
-5. After the app test, fail if `logcat.txt` contains `hasReadColorBufferDma`. Android can report that it has started while its display process keeps crashing, so a finished start-up isn't proof.
+5. After the app test, count the `hasReadColorBufferDma` errors and `surfaceflinger` crashes in `logcat.txt`. Print both counts, and fail if either isn't zero. Android can report that it has started while its display process keeps crashing, so a finished start-up isn't proof.
 
 Keep the current `-gpu swiftshader_indirect`. If it fails with a correct target, try `-gpu software`. Don't add `-feature` flags.
 
@@ -68,7 +68,7 @@ Check these in the pull request's own CI runs, which use its version of the work
 1. The job's log shows that the emulator is running API 37: `adb shell getprop ro.build.version.sdk` prints `37`.
 2. The job's log shows the device's target matching the chosen image, for example `target=android-37.2`, not `android-0`.
 3. The debug app installs, and the whole of `maestro/resort.yaml` passes with no steps removed, skipped or loosened.
-4. `logcat.txt` from a passing run has no `hasReadColorBufferDma` error, and `surfaceflinger` doesn't crash after start-up.
+4. The log of a passing job shows zero `hasReadColorBufferDma` errors and zero `surfaceflinger` crashes.
 5. The job passes five times in a row on one commit. A failure that has nothing to do with the emulator, such as a GitHub outage, doesn't count, but the pull request must link to it and explain it.
 6. On a temporary commit that uses the runner's own `avdmanager`, the job fails at the target check, before the app test, with a message that names the wrong target. Remove the commit before merging.
 7. When the job fails, the `android-failure` artifact still contains the emulator log, the Android log and Maestro's output, if those steps had started.
