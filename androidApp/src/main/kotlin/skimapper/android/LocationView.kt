@@ -20,7 +20,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import skimapper.core.ElementId
@@ -32,7 +34,10 @@ import skimapper.core.Wording
 fun LocationButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         onClick,
-        modifier.size(48.dp).testTag(ElementId.MY_LOCATION).semantics { contentDescription = Wording.SHOW_LOCATION },
+        modifier.size(48.dp).testTag(ElementId.MY_LOCATION).semantics {
+            contentDescription = Wording.SHOW_LOCATION
+            role = Role.Button
+        },
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 4.dp,

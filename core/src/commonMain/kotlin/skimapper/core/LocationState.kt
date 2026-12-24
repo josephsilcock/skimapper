@@ -131,8 +131,9 @@ class LocationState private constructor(private val source: Source, private val 
         val previous = facts.position
         val hasBetterSource = position.isFallback && previous != null && !previous.isFallback &&
             position.time - previous.time < FALLBACK_MILLISECONDS
-        // Phones can start with a position from long ago.
-        val isOld = now - position.time > STALE_MILLISECONDS
+        // Phones can start with a position from long ago. Android updates an approximate one only every 10 minutes, so
+        // an old one is the best there is.
+        val isOld = access == LocationAccess.PRECISE && now - position.time > STALE_MILLISECONDS
         if (!access.isAllowed || hasBetterSource || isOld) return this
         return after(facts.copy(position = position, nearest = nearest(position), now = now))
     }

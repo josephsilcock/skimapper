@@ -59,6 +59,8 @@ maestro test maestro/resort.yaml                         # Either app. Install a
 
 If both an emulator and a simulator are running, choose one with `maestro --device <id> test …`. Set `MAESTRO_CLI_NO_ANALYTICS=1` to stop Maestro sending usage data.
 
+Maestro allows every permission unless told otherwise, so launch the app with `permissions: { all: deny }` in a flow that isn't about location.
+
 When a pull request changes the Android app or something both apps use, CI tests the core on the JVM, then builds, lints and tests the Android app. The `changes` job in `.github/workflows/ci.yml` lists the paths, so update it when you add code somewhere new.
 
 The iPhone job is [skipped for now](features/019-iphone-job-in-ci.md). If a pull request changes the iPhone app or something both apps use, run the iPhone checks on a Mac before merging, on the commit to be merged. They stop at the first failure:
@@ -88,7 +90,7 @@ gh actions-lock --no-narrow
 
 ## Debug builds
 
-The list ends with a diagnostics section, which says where the resort was loaded from, which parts of the map are drawn in the current view, how many network requests the map has tried to make, and the map's zoom and centre. Labels count as drawn only if both run names and lift names are in view, so it can say "Labels: not drawn" until you zoom in. Release builds don't have it, and ignore these launch options:
+The list ends with a diagnostics section, which says where the resort was loaded from, which parts of the map are drawn in the current view, how many network requests the map has tried to make, and the map's zoom and centre. Labels count as drawn only if both run names and lift names are in view, so it can say "Labels: not drawn" until you zoom in. "Location: drawn" means that the user's dot or the circle around it is in view. It never says where the user is. Release builds don't have it, and ignore these launch options:
 
 | Option | Value | Effect |
 |---|---|---|
@@ -165,5 +167,5 @@ This is a trial format, prepared by hand. The resort build job will replace it.
 
 - **The camera's limit** differs. iPhone keeps the whole view inside the base map, but Android keeps only the centre inside it. At the edge, Android can show a strip of plain background.
 - **Android** uses the OpenGL build, `android-sdk-opengl`. The default build needs Vulkan, which some Android 8 phones don't have.
-- **Android's** library asks for location and network permissions. The app's manifest removes all but the one for checking whether there is a connection. Feature 007 will need to put `INTERNET` back.
+- **Android's** library asks for location and network permissions. The app's manifest keeps the one for checking whether there is a connection, and declares both location permissions itself for the user's position. It removes the rest. Feature 007 will need to put `INTERNET` back.
 - **iPhone:** a style given when the map view is created loads before the view can have a delegate, so its events are lost. Setting `styleJSON` to something that isn't JSON crashes the app. `ResortMap.swift` deals with both.

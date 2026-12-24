@@ -183,6 +183,10 @@ class LocationStateTest {
     fun ignoresAPositionFromLongAgo() {
         assertEquals(listOf(finding), allowed().located(position(time = -60_001), 0).words)
         assertEquals(combe, allowed().located(position(time = -60_000), 0).words)
+        assertEquals(
+            listOf(approximate, "Last updated 9 minutes ago"),
+            allowed(LocationAccess.APPROXIMATE).located(position(time = -540_000), 0).words,
+        )
     }
 
     @Test
