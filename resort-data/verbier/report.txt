@@ -35,6 +35,29 @@ IDs
 
 Uncertain, so given a new ID: 0
 
+Names changed: 15
+  run-0d13166e5187, skitour: Arolla - Verbier, randonnée à ski: Arolla - Verbier, Fontanet -> Fontanet, starts at 46.0868041, 7.2545094
+  run-1d8c58a01725, Etiértses, Chemin de Daboné -> Chemin de Daboné, starts at 46.100315, 7.2423939
+  run-24466bb714c2, Etiértses, Route des Ruinettes -> Route des Ruinettes, starts at 46.0921017, 7.2503085
+  run-30306ed494e3, Piste de Clambin, Hattey -> Hattey, starts at 46.0887869, 7.2427267
+  run-3640814aa3a8, skitour: Arolla - Verbier, randonnée à ski: Arolla - Verbier, Gentianes - La Chaux -> Gentianes - La Chaux, starts at 46.0791466, 7.2979661
+  run-3c15856f8ce7, skitour: Arolla - Verbier, randonnée à ski: Arolla - Verbier, Les Profs -> Les Profs, starts at 46.0921017, 7.2503085
+  run-40189dc1f98d, skitour: Arolla - Verbier, randonnée à ski: Arolla - Verbier, Gentianes - La Chaux -> Gentianes - La Chaux, starts at 46.0840827, 7.2740544
+  run-531f340d2022, skitour: Arolla - Verbier, randonnée à ski: Arolla - Verbier, Combe -> Combe, starts at 46.0979888, 7.2418658
+  run-83424faa86a8, skitour: Arolla - Verbier, randonnée à ski: Arolla - Verbier -> no name, starts at 46.0827838, 7.2897247
+  run-992d30b020bd, Etiértses, Route des Ruinettes -> Route des Ruinettes, starts at 46.0900381, 7.2520462
+  run-9bd1c4ab0a79, Piste de Clambin, Clambin -> Clambin, starts at 46.0895301, 7.2424424
+  run-b41e72f3cfdb, skitour: Arolla - Verbier, randonnée à ski: Arolla - Verbier -> no name, starts at 46.0868258, 7.2546127
+  run-bf9cfda0369a, Etiértses, skitour: Arolla - Verbier, randonnée à ski: Arolla - Verbier, Route des Ruinettes -> Route des Ruinettes, starts at 46.0884924, 7.2500362
+  run-cc0d546a142a, skitour: Arolla - Verbier, randonnée à ski: Arolla - Verbier -> no name, starts at 46.0982199, 7.24163
+  run-ddf9d6a1bb5a, skitour: Arolla - Verbier, randonnée à ski: Arolla - Verbier, Fontanet -> Fontanet, starts at 46.0859184, 7.2571465
+
+Joined names left as they are: 4
+  run-29a1339aebd1, Gentianes - La Chaux, La Chaux, starts at 46.0834729, 7.2709101
+  run-4c522fa42a72, Gentianes - La Chaux, La Chaux, starts at 46.0831372, 7.2703132
+  run-86f631d3b916, Moneyeu, Pissevache, starts at 46.0506278, 7.1928505
+  run-f27d2bf94467, Trabanta, Theytaz 2, starts at 46.1768337, 7.3794522
+
 Lifts outside the main part: 46
   lift-03735c10f1f2, no name, starts at 46.1048598, 7.2325946
   lift-182bc4d09ee6, Tournelle, starts at 46.1214292, 7.2142797
@@ -193,8 +216,8 @@ Steps of the example route: 8
   Lift: Médran 2, 1513 m
   Walk, 36 m
   Run: Mix (intermediate), 244 m
-  Run: Etiértses, skitour: Arolla - Verbier, randonnée à ski: Arolla - Verbier, Route des Ruinettes (easy), 258 m
-  Run: skitour: Arolla - Verbier, randonnée à ski: Arolla - Verbier, Les Profs (advanced), 995 m
-  Run: skitour: Arolla - Verbier, randonnée à ski: Arolla - Verbier, Combe (intermediate), 31 m
-  Run: skitour: Arolla - Verbier, randonnée à ski: Arolla - Verbier (easy), 42 m
+  Run: Route des Ruinettes (easy), 258 m
+  Run: Les Profs (advanced), 995 m
+  Run: Combe (intermediate), 31 m
+  Run: no name (easy), 42 m
   Walk, 12 m

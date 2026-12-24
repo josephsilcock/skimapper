@@ -162,6 +162,8 @@ This doesn't use the network. If a check fails, the job prints the problem and t
 
 Some runs and lifts are left out on purpose. The report counts them, and the table under [What goes in a file](features/020-prepare-resort-data.md#what-goes-in-a-file) says which and why. Look at these after each build:
 
+- **Names changed** shows each name in the source and what the resort file has instead. OpenSkiData adds the names of trails and ski touring routes to a run's own name, and the job removes them where the data proves which they are. Check these against a piste map. If one is wrong, correct it in OpenStreetMap from the sign beside the run or another source its rules allow, not by copying the piste map. `ids.json` keeps the source's names, because the job uses them to recognise runs.
+- **Joined names left as they are** still have several names, because nothing in the data says which is the run's own.
 - **Lifts outside the main part** can't be reached from the rest of the resort, or have no way back to it. The same goes for **runs that can't be reached**. At least 90% of each must join up.
 - **Runs that can only be joined part way along** have a start that no lift or run leads to.
 - **Runs with no way back to a lift** may be right, such as a run down to a village with a bus.
@@ -283,9 +285,9 @@ The last good base map or package is left as it was.
 | A file is over the limit | Cloudflare can't publish a file over 25 MiB (26,214,400 bytes). For a base map, make the resort's area smaller |
 | A file is missing, or the style is wrong | Fix it in `resorts/verbier/`, where every package gets its style, fonts, icons and licences |
 
-A warning lists runs and lifts whose names have a character that the font doesn't have, so a phone can't draw it. The package is still made. [Feature 028](features/028-resort-names.md) will fix these.
+A warning lists runs and lifts whose names have a character that the font doesn't have, so a phone can't draw it. The package is still made. [Feature 031](features/031-name-characters.md) will fix these.
 
-The job doesn't check the place names on the base map. Those in the first three resorts were checked by hand, but a resort elsewhere may need feature 028 first.
+The job doesn't check the place names on the base map. Those in the first three resorts were checked by hand, but a resort elsewhere may need feature 031 first.
 
 ## The resort package
 

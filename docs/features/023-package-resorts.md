@@ -76,7 +76,7 @@ If a check fails, the job says which resort, file and problem, exits with an err
 3. **Every file is at most 25 MiB** (26,214,400 bytes), the Cloudflare Worker's limit.
 4. **The core can use it.** The core's own `PackageStore` copies the package to a temporary folder, which checks every checksum. The core then reads the resort file, and finds the example route.
 
-**Missing characters are a warning, not a failure.** The job lists each run or lift name with a character the packaged font doesn't have. Three Verbier runs are affected today, all called "Cœur" something, because the font has no "œ". The fix needs another font file, which is in feature 028.
+**Missing characters are a warning, not a failure.** The job lists each run or lift name with a character the packaged font doesn't have. Three Verbier runs are affected today, all called "Cœur" something, because the font has no "œ". The fix needs another font file, which is in feature 031.
 
 ### Other states
 
@@ -118,7 +118,8 @@ Check these by running the job and its tests. Nothing changes in the apps.
 
 - Any change to the apps, what they include, or `resorts/verbier/`: feature 027
 - Using the base map's area in the apps, how far they can zoom out, and how quickly a phone finds a route: feature 027
-- Tidying up joined names, adding font files, and checking place names automatically: feature 028
+- Tidying up joined names: feature 028
+- Adding font files, and checking place names automatically: feature 031
 - Putting packages online, the list of resorts, or a JSON Schema: feature 021
 - Changing `resort.json`, `ids.json` or how they are built
 - Making base maps smaller, unless one fails the 25 MiB check
@@ -127,7 +128,7 @@ Check these by running the job and its tests. Nothing changes in the apps.
 ### Assumptions
 
 - **The sizes are known to fit.** Trial cuts from the build of 23 December 2026, with this margin and every zoom, came to 1.9 MB for Arolla, 4.7 MB for Crans-Montana and 12.2 MB for Verbier.
-- **Place names are fine for these three.** In those cuts, every place name the style shows at zooms 11 to 15 uses only characters 0 to 255. This was checked by hand, so the first resort elsewhere needs feature 028.
+- **Place names are fine for these three.** In those cuts, every place name the style shows at zooms 11 to 15 uses only characters 0 to 255. This was checked by hand, so the first resort elsewhere needs feature 031.
 - **A base map can't be made again exactly** once Protomaps removes that day's build. That is acceptable, because a newer one works as well.
 - **The style belongs in `resorts/verbier/` for now.** It isn't specific to Verbier, but moving it would clash with three open branches and change what the apps include. Feature 027 can move it.
 - **No released app reads the manifest,** so adding a field needs no new format version. An older core would refuse a manifest with the new field, but it only ever reads the one built into the same app.

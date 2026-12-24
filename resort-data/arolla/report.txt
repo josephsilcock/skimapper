@@ -34,6 +34,11 @@ IDs
 
 Uncertain, so given a new ID: 0
 
+Names changed: 0
+
+Joined names left as they are: 1
+  run-6dcf2ce4c800, Fontanesse 1, Rouge de La Remointze, starts at 46.0190132, 7.4653204
+
 Lifts outside the main part: 0
 
 Runs that can't be reached from the main part: 0

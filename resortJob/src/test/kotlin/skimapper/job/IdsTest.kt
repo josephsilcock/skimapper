@@ -98,6 +98,22 @@ class IdsTest {
     }
 
     @Test
+    fun aRunKeepsItsIdWhenAnotherRunOnItsTrailChangesTheNameItShows() {
+        // Redrawn each time, so only the name in the source and the line can match it.
+        fun trail(day: Int) =
+            sourceRun("w$day", westTop, westMiddle, westBottom, name = "Trail, West", sources = listOf("way/$day", "relation/7"))
+        val other = sourceRun("Other", top, middle, bottom, name = "Trail, Other", sources = listOf("way/1", "relation/7"))
+
+        build(23, listOf(run, trail(23)))
+        val id = runId("Trail, West")
+        build(24, listOf(run, trail(24), other))
+        assertEquals(id, runId("West"))
+        assertEquals("Trail, West", workspace.ids().entries.single { it.id == id }.name)
+        build(25, listOf(run, trail(25)))
+        assertEquals(id, runId("Trail, West"))
+    }
+
+    @Test
     fun aRunAndALiftRedrawnWithTheSameNameKeepTheirIds() {
         build(23, listOf(run, west("w1")))
         val before = listOf(runId("West"), liftId("Lift"))
