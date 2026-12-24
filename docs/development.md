@@ -155,7 +155,7 @@ The files go in `resort-data/.source/`, which Git ignores. To share one copy bet
 ./gradlew :resortJob:run --args="build verbier"    # One resort
 ```
 
-This doesn't use the network. If a check fails, the job prints the problem and the report, and leaves that resort's files as they were. The same source files always give the same resort files.
+This doesn't use the network. If a check fails, the job prints the problem and the report, and leaves that resort's files as they were. The same source files, settings and `ids.json` always give the same resort files.
 
 ### Read the report
 
@@ -210,7 +210,7 @@ Two lines can be joined in more than one place, such as a run that goes from the
 
 ### Keep IDs the same
 
-Our run and lift IDs stay the same when the source changes, so other features can store them. Walking links' IDs can change, so don't store those. OpenSkiData's own IDs change whenever a run or lift is edited, so each build compares the source with `ids.json` and looks for the same OpenSkiData ID, OpenStreetMap way, or name and line. The tables under [Recognising a run or lift](features/024-stable-resort-ids.md#recognising-a-run-or-lift) give the rules.
+Our run and lift IDs stay the same when the source changes, so other features can store them. Walking links' IDs can change, so don't store those. Store the resort's ID with them, because they are unique only within a resort, and allow for an ID that is no longer in use, because a run or lift can be removed, merged or given a new ID. OpenSkiData's own IDs change whenever a run or lift is edited, so each build compares the source with `ids.json` and looks for the same OpenSkiData ID, OpenStreetMap way, or name and line. The tables under [Recognising a run or lift](features/024-stable-resort-ids.md#recognising-a-run-or-lift) give the rules.
 
 Commit `ids.json` with the resort file, and don't edit it. IDs are never deleted from it, so that a run that comes back gets its old ID, and no ID is used for something else. If the job says the list is missing or damaged, restore it from Git. Without it, the job can't tell which IDs were used before.
 

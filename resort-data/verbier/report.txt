@@ -147,7 +147,7 @@ Runs with no way back to a lift: 6
 Runs that cross the area's edge: 0
 
 Lifts that cross the area's edge: 1
-  lift-d8d341f8adae, Dixence-Lac des Dix, starts at 46.0810414, 7.397421
+  Dixence-Lac des Dix, starts at 46.0810414, 7.397421
 
 Reversed, because they were mapped the wrong way round: 11
   lift-4f426bd16748, The Siviez Magic Carpet, starts at 46.1333187, 7.3164808

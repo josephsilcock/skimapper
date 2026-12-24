@@ -94,7 +94,7 @@ Runs with no way back to a lift: 6
 Runs that cross the area's edge: 0
 
 Lifts that cross the area's edge: 1
-  lift-25e7e6596f4d, no name, starts at 46.2999882, 7.5217611
+  no name, starts at 46.2999882, 7.5217611
 
 Reversed, because they were mapped the wrong way round: 12
   lift-0a0495a25c43, no name, starts at 46.303018, 7.512737

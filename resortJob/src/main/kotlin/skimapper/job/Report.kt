@@ -80,8 +80,8 @@ internal fun report(
         result.network.runsJoinedPartWay.map { (run, missed) -> "${describe(run)}, first $missed m missed" },
     )
     section("Runs with no way back to a lift", result.network.runsWithNoWayBack.map(::describe))
-    section("Runs that cross the area's edge", selection.crossingRuns.map { describe("run", it) }.sorted())
-    section("Lifts that cross the area's edge", selection.crossingLifts.map { describe("lift", it) }.sorted())
+    section("Runs that cross the area's edge", selection.crossingRuns.map(::describe).sorted())
+    section("Lifts that cross the area's edge", selection.crossingLifts.map(::describe).sorted())
     section("Reversed, because they were mapped the wrong way round", directions.reversed.sorted())
     section("Kept in the mapped direction, though it seems slightly wrong", directions.unclear.sorted())
     section("Kept in the mapped direction, because their heights aren't known", directions.unknown.sorted())
@@ -107,7 +107,11 @@ internal fun report(
 private fun describe(run: Run) = describe(run.id, run.name, run.line.first())
 private fun describe(lift: Lift) = describe(lift.id, lift.name, lift.line.first())
 private fun describe(entry: IdEntry) = describe(entry.id, entry.name, entry.line.first())
-private fun describe(kind: String, line: SourceLine) = describe(ourId(kind, line.id), line.name, line.line.first().point)
 
-internal fun describe(id: String, name: String?, start: Point) =
-    "$id, ${name?.printable() ?: "no name"}, starts at ${start.latitude}, ${start.longitude}"
+/** A line that isn't in the resort file, so it has no ID of ours. */
+private fun describe(line: SourceLine) = describe(line.name, line.line.first().point)
+
+internal fun describe(id: String, name: String?, start: Point) = "$id, ${describe(name, start)}"
+
+private fun describe(name: String?, start: Point) =
+    "${name?.printable() ?: "no name"}, starts at ${start.latitude}, ${start.longitude}"

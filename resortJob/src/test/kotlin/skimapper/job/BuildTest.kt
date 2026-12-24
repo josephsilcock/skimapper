@@ -325,13 +325,16 @@ class BuildTest {
 
     @Test
     fun listsWhatCrossesTheEdge() {
-        val runs = listOf(run, sourceRun("Over the edge", top, At(0, 2000, 900)))
-        val resort = built(runs, listOf(lift, sourceLift("Next valley", At(0, 2000, 900), top)))
+        val outside = At(0, 2000, 900)
+        val runs = listOf(run, sourceRun("Over the edge", top, outside))
+        val resort = built(runs, listOf(lift, sourceLift("Next valley", outside, top)))
 
         assertEquals(1, resort.runs.size)
         assertEquals(1, resort.lifts.size)
-        assertContains(workspace.report(), "Runs that cross the area's edge: 1\n  ${ourId("run", "Over the edge")}")
-        assertContains(workspace.report(), "Lifts that cross the area's edge: 1\n  ${ourId("lift", "Next valley")}")
+        // They have no ID, because they aren't in the resort file or the list of IDs.
+        fun start(place: At) = "starts at ${place.point.latitude}, ${place.point.longitude}\n"
+        assertContains(workspace.report(), "Runs that cross the area's edge: 1\n  Over the edge, ${start(top)}")
+        assertContains(workspace.report(), "Lifts that cross the area's edge: 1\n  Next valley, ${start(outside)}")
     }
 
     @Test

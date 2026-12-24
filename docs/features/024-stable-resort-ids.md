@@ -57,7 +57,7 @@ Go through these steps in order. Each ID and each run or lift is matched at most
 | 2 | They share at least one way ID, and the new line covers at least half of the old one | Take pairs with exactly the same set of way IDs first, then those where the greatest length of the old line is covered |
 | 3 | They share no way ID, but have the same name, and each line covers at least 80% of the other | Match neither. They are uncertain |
 
-Do steps 1 to 3 for IDs in use, then again for IDs that are gone, so that a returning run never takes an ID from one still in use. Settle any remaining tie by ID, so that the result is always the same.
+Do steps 1 to 3 for IDs in use, then again for IDs that are gone, so that a returning run never takes an ID from one still in use. A run or lift left unmatched at step 3 because several fit can take a gone ID only at step 1. Settle any remaining tie by ID, so that the result is always the same.
 
 Anything still unmatched is **new** and gets a new ID. It is also **uncertain** if there is an unmatched old ID of the same kind, and either:
 

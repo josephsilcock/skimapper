@@ -100,10 +100,14 @@ internal class Workspace {
     val clock = FakeClock()
     val output = mutableListOf<String>()
     var server = URI("http://localhost:1/")
+    var onPrint: (String) -> Unit = {}
 
     fun run(vararg arguments: String): Int {
         output.clear()
-        return runJob(arguments.toList(), data, server, clock) { output += it }
+        return runJob(arguments.toList(), data, server, clock) {
+            output += it
+            onPrint(it)
+        }
     }
 
     fun sources(runs: List<JsonObject>, lifts: List<JsonObject>, day: Int = 24) {

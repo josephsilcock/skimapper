@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import skimapper.core.Difficulty
 import skimapper.core.metresBetween
+import kotlin.io.path.createDirectory
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.exists
 import kotlin.io.path.readText
@@ -180,6 +181,58 @@ class IdsTest {
     }
 
     @Test
+    fun aRunKeepsItsIdAsItsWaysChangeOneAtATime() {
+        fun edited(id: String, vararg ways: String) =
+            sourceRun(id, westTop, westMiddle, westBottom, sources = ways.toList())
+        build(23, listOf(run, edited("w1", "way/1")))
+        val before = runId("w1")
+        build(24, listOf(run, edited("w2", "way/1", "way/2")))
+        assertEquals(before, runId("w2"))
+        build(25, listOf(run, edited("w3", "way/2")))
+        assertEquals(before, runId("w3"))
+    }
+
+    @Test
+    fun aRunKeepsItsIdAsItsLineChangesBitByBit() {
+        fun edited(id: String, vararg places: At) = sourceRun(id, *places, sources = listOf("way/1"))
+        build(23, listOf(run, edited("w1", westMiddle, westBottom)))
+        val before = runId("w1")
+        build(24, listOf(run, edited("w2", westTop, westMiddle, westBottom)))
+        assertEquals(before, runId("w2"))
+        // Covers about 60% of the second line, but only about 20% of the first.
+        build(25, listOf(run, edited("w3", westTop, westMiddle, At(-320, 400, 1120))))
+        assertEquals(before, runId("w3"))
+    }
+
+    @Test
+    fun aRunRedrawnWithTheSameNameButAnotherLengthIsUncertain() {
+        val shorter = listOf(westTop, westMiddle, At(-320, 400, 1120)) // Covers about 60% of the old line.
+        val longer = listOf(westTop, westMiddle, westBottom, At(-20, -450, 900)) // The old line covers about 75% of it.
+        for (places in listOf(shorter, longer)) {
+            folder.toFile().deleteRecursively()
+            build(23, listOf(run, west("w1")))
+            val old = runId("West")
+            build(24, listOf(run, sourceRun("w2", *places.toTypedArray(), name = "West", sources = listOf("way/2"))))
+            val new = runId("West")
+            assertNotEquals(old, new)
+            val pair = section("Uncertain, so given a new ID").single()
+            assertContains(pair, new)
+            assertContains(pair, "It may be $old")
+        }
+    }
+
+    @Test
+    fun aRunWithANewWayAndUnderHalfTheLineIsNewAndNotUncertain() {
+        build(23, listOf(run, west("w1")))
+        val old = runId("West")
+        // Covers about 40% of the old line.
+        build(24, listOf(run, sourceRun("w2", westTop, At(-324, 600, 1180), name = "West", sources = listOf("way/2"))))
+        assertContains(section("New").single(), runId("West"))
+        assertContains(section("Gone").single(), old)
+        assertEquals(emptyList(), section("Uncertain, so given a new ID"))
+    }
+
+    @Test
     fun aRunCutToUnderHalfIsUncertain() {
         build(23, listOf(run, west("w1")))
         val before = runId("West")
@@ -345,12 +398,14 @@ class IdsTest {
 
     @Test
     fun buildingAgainFromTheSameSourceChangesNothing() {
-        build(23, listOf(run, west("w1", null), sourceRun("Old", top, At(300, 800, 1200))))
-        build(24, listOf(run, west("w2", null, way = 2)))
+        // Only OpenSkiData's ID can identify this one.
+        val onlyRelation = sourceRun("r", top, At(900, 900, 1250), name = null, sources = listOf("relation/5"))
+        build(23, listOf(run, onlyRelation, west("w1", null), sourceRun("Old", top, At(300, 800, 1200))))
+        build(24, listOf(run, onlyRelation, west("w2", null, way = 2)))
         val files = files()
         assertEquals(2, section("Gone").size)
         repeat(2) {
-            build(24, listOf(west("w2", null, way = 2), run))
+            build(24, listOf(west("w2", null, way = 2), onlyRelation, run))
             assertEquals(files, files())
         }
     }
@@ -389,11 +444,14 @@ class IdsTest {
         assertEquals(files, files())
 
         // The new ID isn't used again, even for the OpenSkiData ID it was made from.
-        build(25, listOf(run), sameAs = sameAs)
+        val edited = west("w3", null, way = 2)
+        build(25, listOf(run, edited), sameAs = sameAs)
         val elsewhere = sourceRun("w2", top, At(300, 800, 1200), name = "Elsewhere", sources = listOf("way/50"))
-        build(26, listOf(run, west("w3", null, way = 2), elsewhere), sameAs = sameAs)
+        build(26, listOf(run, edited, elsewhere), sameAs = sameAs)
+        assertNotEquals(new, runId("Elsewhere"))
+        assertNotEquals(old, runId("Elsewhere"))
         assertEquals(IdState.REPLACED, state(new))
-        assertEquals(2, workspace.resort().runs.count { it.id != old && it.id != new })
+        assertEquals(old, runId(null))
     }
 
     @Test
@@ -493,6 +551,22 @@ class IdsTest {
         for (name in listOf(RESORT_FILE, REPORT_FILE)) folder.resolve(name).writeText(old.getValue(name)!!)
         build(24, listOf(run, west("w1"), sourceRun("Extra", top, At(300, 800, 1200))))
         assertEquals(finished, files())
+    }
+
+    @Test
+    fun theListIsReplacedBeforeTheResortFile() {
+        build(23, listOf(run))
+        val resortFile = folder.resolve(RESORT_FILE)
+        // A folder with something in it can't be replaced, so the build stops there.
+        workspace.onPrint = {
+            if (it == "test: checking") {
+                resortFile.deleteExisting()
+                resortFile.createDirectory().resolve("file").writeText("")
+            }
+        }
+        assertEquals(1, tryBuild(24, listOf(run, west("w1")), listOf(lift), emptyList()))
+        assertContains(workspace.output.joinToString("\n"), "Its files can't be written")
+        assertTrue(workspace.ids().entries.any { it.name == "West" })
     }
 
     @Test
