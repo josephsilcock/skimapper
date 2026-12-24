@@ -172,6 +172,11 @@ appId: io.github.josephsilcock.skimapper
 - extendedWaitUntil:
     visible: { id: route-status, text: "8 steps" }
     timeout: 5000
+# On iPhone "Your location" leaves too little room for the choices, so the list has scrolled on to them.
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - swipe: { from: { id: list }, direction: DOWN, duration: 100 }
 - assertVisible: { id: route-start, below: { id: location-nearest } }
 - runFlow: copy-view.yaml
 - assertTrue: '${output.centre != "Centre: 46.0931, 7.2508"}'
@@ -186,7 +191,7 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: copy-view.yaml
 - assertTrue: ${output.zoom == output.routeZoom && output.centre == output.routeCentre}
 - tapOn: { id: my-location }
-- assertVisible: { id: route-status, text: "8 steps" }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: route-status, TEXT: "8 steps" } }
 - runFlow: copy-view.yaml
 - assertTrue: '${output.centre == "Centre: 46.0936, 7.2336"}'
 - assertVisible: { id: diagnostic-network, text: "Network requests: 0" }
