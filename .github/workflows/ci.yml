@@ -11,6 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  ANDROID_TOOLS_VERSION: "24.0"
   MAESTRO_VERSION: 2.14.0
   MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
   MAESTRO_CLI_NO_ANALYTICS: 1
@@ -87,17 +88,31 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-          image="system-images;android-36;google_apis;x86_64"
-          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          target=android-37.2
+          image="system-images;$target;google_apis;x86_64"
           # sdkmanager checks each download against the checksum in Google's package list.
-          (yes || true) | "$tools/sdkmanager" emulator platform-tools "$image" > /dev/null
-          echo no | "$tools/avdmanager" create avd --name ci --package "$image" --device pixel_6
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "cmdline-tools;$ANDROID_TOOLS_VERSION" emulator platform-tools "$image" > /dev/null
+          # The runner's own avdmanager is too old for versions like 37.2, and writes android-0 as the target.
+          echo no | "$ANDROID_HOME/cmdline-tools/$ANDROID_TOOLS_VERSION/bin/avdmanager" \
+            create avd --name ci --package "$image" --device pixel_6
+          actual=$(sed -n 's/^target=//p' "$ANDROID_AVD_HOME/ci.ini")
+          echo "The emulated device has target=$actual"
+          if [ "$actual" != "$target" ]; then
+            echo "::error::The emulated device has target=$actual, but it should be target=$target."
+            exit 1
+          fi
+          # The default storage is too small to install the app.
+          sed -i '/^disk\.dataPartition\.size *=/d' "$ANDROID_AVD_HOME/ci.avd/config.ini"
+          echo "disk.dataPartition.size=6G" >> "$ANDROID_AVD_HOME/ci.avd/config.ini"
+
           nohup "$ANDROID_HOME/emulator/emulator" -avd ci -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
           "$ANDROID_HOME/platform-tools/adb" start-server
           nohup "$ANDROID_HOME/platform-tools/adb" wait-for-device logcat -b all > "$RUNNER_TEMP/logcat.txt" 2>&1 &
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
             'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          echo "The emulator is running API $("$ANDROID_HOME/platform-tools/adb" shell getprop ro.build.version.sdk)"
           # A slow emulator can show "isn't responding" messages about Android itself, on top of the app.
           "$ANDROID_HOME/platform-tools/adb" shell settings put global hide_error_dialogs 1
           # Installing while Android is still busy starting up can overload the emulator and crash it.
@@ -107,6 +122,21 @@ jobs:
         run: |
           "$ANDROID_HOME/platform-tools/adb" install androidApp/build/outputs/apk/debug/androidApp-debug.apk
           maestro test maestro/resort.yaml --test-output-dir "$RUNNER_TEMP/maestro-output"
+
+      # Android can say it has started, and even pass the app test, while its display process keeps crashing.
+      - name: Check that Android's display didn't crash
+        run: |
+          count() { awk -v pattern="$1" '$0 ~ pattern { n++ } END { print n + 0 }' "$RUNNER_TEMP/logcat.txt"; }
+          errors=$(count 'hasReadColorBufferDma')
+          crashes=$(count 'Fatal signal .*[(]surfaceflinger[)]')
+          echo "hasReadColorBufferDma errors: $errors"
+          echo "surfaceflinger crashes: $crashes"
+          if [ "$errors" != 0 ] || [ "$crashes" != 0 ]; then
+            echo "::error::Android's display failed: $errors hasReadColorBufferDma errors, $crashes surfaceflinger crashes."
+            exit 1
+          fi
+          # Otherwise crashes after logcat stopped would be missed.
+          pgrep -f 'logcat -b all' > /dev/null || { echo "::error::The Android log stopped before the test ended."; exit 1; }
 
       - name: Keep the evidence of a failure
         if: failure()
