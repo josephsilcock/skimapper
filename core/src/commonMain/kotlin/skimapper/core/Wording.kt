@@ -9,6 +9,7 @@ object Wording {
     const val NO_ROUTE = "No route found."
     const val MAP_FAILED = "Couldn't load the map."
 
+    const val KEY_HEADING = "Key"
     const val ROUTE_HEADING = "Route"
     const val LIFTS_HEADING = "Lifts"
     const val RUNS_HEADING = "Runs"
@@ -16,6 +17,7 @@ object Wording {
 
     const val RUN = "Run"
     const val LIFT = "Lift"
+    const val ROUTE = "Route"
     const val WALK = "Walk"
     const val UNNAMED_RUN = "Unnamed run"
     const val UNNAMED_LIFT = "Unnamed lift"

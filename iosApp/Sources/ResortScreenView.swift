@@ -90,6 +90,7 @@ private struct ResortView: View {
 
     private var list: some View {
         List {
+            Section(Wording.shared.KEY_HEADING) { Key(entries: resort.key) }
             Section(Wording.shared.ROUTE_HEADING) {
                 if resort.steps.isEmpty {
                     Text(Wording.shared.NO_ROUTE).accessibilityIdentifier(ElementId.shared.NO_ROUTE)
@@ -127,5 +128,54 @@ private struct ResortView: View {
             .accessibilityLabel(row.label)
             .accessibilityIdentifier(row.id)
         }
+    }
+}
+
+private struct Key: View {
+    let entries: [KeyEntry]
+    /// Wide enough for most entries on one line. Longer ones wrap.
+    @ScaledMetric(relativeTo: .footnote) private var columnWidth = 150
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: columnWidth), spacing: 16)], alignment: .leading, spacing: 8) {
+            ForEach(entries, id: \.id) { entry in
+                HStack(spacing: 8) {
+                    Sample(line: entry.line)
+                    Text(entry.words)
+                        .font(.footnote)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(entry.words)
+                .accessibilityIdentifier(entry.id)
+            }
+        }
+    }
+}
+
+private struct Sample: View {
+    let line: KeyLine
+
+    var body: some View {
+        Canvas { context, size in
+            var path = Path()
+            path.move(to: CGPoint(x: 0, y: size.height / 2))
+            path.addLine(to: CGPoint(x: size.width, y: size.height / 2))
+            let style = StrokeStyle(lineWidth: line.width, dash: line.dashes.map { CGFloat($0.doubleValue) })
+            context.stroke(path, with: .color(Color(rgb: line.colour)), style: style)
+        }
+        .frame(width: 32, height: 16)
+        .background(Color(rgb: KeyLine.companion.BACKGROUND))
+    }
+}
+
+private extension Color {
+    init(rgb: Int32) {
+        self.init(
+            red: Double(rgb >> 16 & 0xff) / 255,
+            green: Double(rgb >> 8 & 0xff) / 255,
+            blue: Double(rgb & 0xff) / 255
+        )
     }
 }

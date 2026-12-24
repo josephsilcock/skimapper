@@ -25,6 +25,8 @@ internal data class ResortFile(
     val runs: List<Run>,
     val lifts: List<Lift>,
     val walkingLinks: List<WalkingLink>,
+    /** A two-letter ISO 3166-1 code in capitals, which decides how difficulties are shown. */
+    val country: String? = null,
 ) {
     fun encode(): ByteArray = Json.encodeToString(this).encodeToByteArray()
 
@@ -76,13 +78,14 @@ internal data class Lift(val id: String, val name: String? = null, val line: Lis
 @Serializable
 internal data class WalkingLink(val id: String, val line: List<Point>)
 
+/** Easiest first. */
 @Serializable
-internal enum class Difficulty(val label: String) {
-    @SerialName("novice") NOVICE("Green (novice)"),
-    @SerialName("easy") EASY("Blue (easy)"),
-    @SerialName("intermediate") INTERMEDIATE("Red (intermediate)"),
-    @SerialName("advanced") ADVANCED("Black (advanced)"),
-    @SerialName("expert") EXPERT("Black (expert)"),
+internal enum class Difficulty {
+    @SerialName("novice") NOVICE,
+    @SerialName("easy") EASY,
+    @SerialName("intermediate") INTERMEDIATE,
+    @SerialName("advanced") ADVANCED,
+    @SerialName("expert") EXPERT,
 }
 
 @Serializable(with = PointSerializer::class)

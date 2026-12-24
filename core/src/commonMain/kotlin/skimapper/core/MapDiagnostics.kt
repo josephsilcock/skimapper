@@ -52,6 +52,9 @@ object LaunchOption {
 
     /** Set to one of [PackageFault]'s options. */
     const val BREAK_PACKAGE = "breakPackage"
+
+    /** Set to a country's code, such as "US", to see the resort with that country's signs. */
+    const val COUNTRY = "country"
 }
 
 /**

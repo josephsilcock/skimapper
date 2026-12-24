@@ -88,7 +88,7 @@ gh actions-lock --no-narrow
 
 ## Debug builds
 
-The list ends with a diagnostics section, which says where the resort was loaded from, which parts of the map are drawn in the current view, how many network requests the map has tried to make, and the map's zoom and centre. Labels count as drawn only if both run names and lift names are in view, so zooming a long way out can show "Labels: not drawn". Release builds don't have it, and ignore these launch options:
+The list ends with a diagnostics section, which says where the resort was loaded from, which parts of the map are drawn in the current view, how many network requests the map has tried to make, and the map's zoom and centre. Labels count as drawn only if both run names and lift names are in view, so it can say "Labels: not drawn" until you zoom in. Release builds don't have it, and ignore these launch options:
 
 | Option | Value | Effect |
 |---|---|---|
@@ -99,6 +99,7 @@ The list ends with a diagnostics section, which says where the resort was loaded
 | | `no-route` | The resort has no walking links, so there is no route |
 | | `broken-style` | The map style isn't valid |
 | | `online-font` | The map style asks for its font from `example.invalid`, a web address that can't exist, to check that requests are counted. Names aren't drawn |
+| `country` | Such as `US` | Uses that country's difficulty colours and words, whatever the resort's country is. The stored package doesn't change |
 
 ```sh
 adb shell am start -S -n io.github.josephsilcock.skimapper/skimapper.android.MainActivity --es breakPackage no-route
@@ -113,7 +114,7 @@ Simulators can't prove that this works with no signal on a mountain. Repeat this
 
 1. Connect the phone and install the app as described above, without opening it. For the iPhone, use Product > Build in Xcode, then add the built app to the phone in Window > Devices and Simulators.
 2. Turn on airplane mode. Check that Wi-Fi and Bluetooth are off too.
-3. Open the app. The base map, runs, lifts, names, icons and route should all appear. Diagnostics should say "Copied this launch". If the iPhone won't open the app because the developer isn't trusted or can't be verified, go online, trust it in Settings, open it once, and carry on from step 4.
+3. Open the app. The base map, runs, lifts, icons and route should all appear, and run names once you zoom in. Diagnostics should say "Copied this launch". If the iPhone won't open the app because the developer isn't trusted or can't be verified, go online, trust it in Settings, open it once, and carry on from step 4.
 4. Restart the phone, leaving airplane mode on.
 5. Open the app again and check the same things. Diagnostics should say "Already stored" and 0 network requests.
 6. Pan and zoom around the resort. Nothing should be missing, and movement should be smooth.
@@ -124,7 +125,7 @@ Simulators can't prove that this works with no signal on a mountain. Repeat this
 | File | Contents |
 |---|---|
 | `manifest.json` | The package's version, and a SHA-256 checksum for each file |
-| `resort.json` | Runs, lifts, walking links, the route's ends and the credit. Published under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) |
+| `resort.json` | The resort's country, runs, lifts, walking links, the route's ends and the credit. Published under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `basemap.pmtiles` | The base map |
 | `style.json` | The map style. The core replaces `{package}` with the folder the package is stored in |
 | `fonts/` | Noto Sans, characters 0 to 255, under the SIL Open Font License |
@@ -133,8 +134,12 @@ Simulators can't prove that this works with no signal on a mountain. Repeat this
 After changing any file, give the package a new version and update the checksums. Phones copy it again when the version or a checksum changes.
 
 ```sh
-tools/update-manifest.sh verbier 2026-12-23.2
+tools/update-manifest.sh verbier 2026-12-23.3
 ```
+
+`country` in `resort.json` is optional: a two-letter ISO 3166-1 code in capitals, such as `"CH"`. `Signs.kt` in the core turns it and a run's difficulty into a colour and words. A country that isn't listed there gets the European ones.
+
+The key takes its lift, route and land colours from `MapKey.kt` in the core, so change them there and in `style.json` together.
 
 This is a trial format, prepared by hand. The resort build job will replace it.
 
