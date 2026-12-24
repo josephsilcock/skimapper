@@ -182,7 +182,7 @@ Each line gives a place as latitude and longitude, so that you can find it on a 
    }
    ```
 
-   `country` is a two-letter ISO 3166-1 code. `route` is an example that must work, using at least one lift and one run. Each end must be within 10 metres of the end of a lift or of a run.
+   `country` is a two-letter ISO 3166-1 code. `route` is an example that must work, using at least one lift and one run. Each end must be within 10 metres of either end of a lift, or of any point on a run.
 3. Build it, and read the report.
 
 If the resort doesn't join up, look at the gap on OpenSkiMap. The missing connection may be a run that was left out on purpose, such as a freeride route or one with no difficulty. That needs `lowerLimits`, not a link. There are two optional corrections, and both need a reason:
@@ -192,7 +192,7 @@ If the resort doesn't join up, look at the gap on OpenSkiMap. The missing connec
 "lowerLimits": { "lifts": 80, "runs": 85, "reason": "Two lifts across the valley are linked only by bus" }
 ```
 
-- `links` adds walking links of up to 300 metres. Each end must be within 10 metres of the end of a lift or of a run, and the link can't climb more than 15 metres.
+- `links` adds walking links of up to 300 metres. Each end must be within 10 metres of either end of a lift, or of any point on a run. The link can't climb more than 15 metres.
 - `lowerLimits` replaces the 90% for lifts and runs.
 
 ### How lines are joined

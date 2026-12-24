@@ -82,6 +82,13 @@ class BuildTest {
     }
 
     @Test
+    fun aGapOf58MetresBecomesAWalkingLink() {
+        val resort = built(listOf(sourceRun("Run", At(58, 1000, 1290), At(400, 500, 1150), bottom)))
+
+        assertEquals(setOf(top.point, At(58, 1000).point), resort.walkingLinks.single().line.toSet())
+    }
+
+    @Test
     fun aGapOf70MetresIsLeftOpen() {
         assertFails(build(listOf(runStarting(70))), "The resort doesn't join up")
         assertContains(workspace.output.joinToString("\n"), "Walking links: 0")
@@ -256,6 +263,13 @@ class BuildTest {
         val resort = built(listOf(sourceRun("Run", bottom, At(400, 500, 1150), top)))
         assertEquals(listOf(top.point, At(400, 500).point, bottom.point), resort.run("Run"))
         assertContains(workspace.report(), "Reversed, because they were mapped the wrong way round: 1")
+    }
+
+    @Test
+    fun aRunThatEnds3MetresHigherIsReversed() {
+        val gentle = sourceRun("Gentle", At(400, 500, 1150), At(500, 500, 1153))
+        val resort = built(listOf(run, sourceRun("To", top, At(500, 500, 1153)), gentle))
+        assertEquals(listOf(At(500, 500).point, At(400, 500).point), resort.run("Gentle"))
     }
 
     @Test
@@ -449,6 +463,22 @@ class BuildTest {
         assertEquals(50, pairs.size)
         assertTrue(pairs.none { (from, to) -> from == to })
         assertEquals(pairs, sample(lifts.reversed()))
+    }
+
+    @Test
+    fun printsTheSlowestSampleRouteButLeavesItOutOfTheReport() {
+        built(listOf(run), listOf(lift, sourceLift("Twin", bottom, top)))
+
+        val message = "the slowest sample route took"
+        assertContains(workspace.output.joinToString("\n"), message)
+        assertFalse(message in workspace.report())
+    }
+
+    @Test
+    fun failsIfThereIsNoExampleRoute() {
+        // The route starts where a run ends beside the middle of the lift, which leads nowhere.
+        val beside = sourceRun("Beside", top, At(300, 700, 1250), At(30, 500, 1150))
+        assertFails(build(listOf(run, beside), start = At(30, 500)), "There is no example route")
     }
 
     @Test
