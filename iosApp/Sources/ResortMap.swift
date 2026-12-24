@@ -80,7 +80,7 @@ struct ResortMap: UIViewRepresentable {
         }
 
         func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
-            // Moving the map before this returns could call it again without end.
+            // MapLibre may still be ending the last movement, and would drop a new one started before this returns.
             if !isBringingCentreBack { Task { bringCentreBack(mapView) } }
             #if DEBUG
             let centre = mapView.centerCoordinate
