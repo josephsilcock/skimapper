@@ -1,0 +1,58 @@
+Arolla (arolla)
+
+Source files, with the dates given by the server
+  runs.geojson: Wed, 23 Dec 2026 06:15:08 GMT
+  lifts.geojson: Wed, 23 Dec 2026 06:15:01 GMT
+
+In the resort file
+  Runs: 20
+  Lifts: 6
+  Walking links: 24
+  Shared points added: 0
+
+Left out, wholly or partly inside the area
+  runs that aren't for downhill skiing: 44
+  runs with difficulty freeride or extreme: 6
+  runs with no difficulty: 0
+  runs drawn as an area: 0
+  lifts that aren't operating: 1
+  private lifts: 0
+  railways: 0
+  runs that cross its edge: 0
+  lifts that cross its edge: 0
+
+Not joined
+  Places where two runs cross without a shared point: 1
+  Pairs of lines close enough to link, but too steep or with no known height: 0
+
+Main part
+  Lifts: 6 of 6
+  Runs that can be reached from it: 20 of 20
+
+Lifts outside the main part: 0
+
+Runs that can't be reached from the main part: 0
+
+Runs that can only be joined part way along: 0
+
+Runs with no way back to a lift: 1
+  run-b3486f91b00a, Chemin des Marmottes, starts at 46.0214063, 7.4661643
+
+Runs that cross the area's edge: 0
+
+Lifts that cross the area's edge: 0
+
+Reversed, because they were mapped the wrong way round: 0
+
+Kept in the mapped direction, though it seems slightly wrong: 1
+  run-2002b52823c1, Rouge de La Remointze, starts at 46.0190132, 7.4653204
+
+Kept in the mapped direction, because their heights aren't known: 0
+
+Hand-written links: 0
+
+Steps of the example route: 4
+  Lift: Fontanesses 1, 1951 m
+  Walk, 41 m
+  Run: Fontanesse 1 (easy), 684 m
+  Run: Rouge de La Remointze (intermediate), 17 m

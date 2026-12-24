@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "SkiMapper"
-include(":core", ":androidApp")
+include(":core", ":androidApp", ":resortJob")

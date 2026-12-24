@@ -1,0 +1,121 @@
+package skimapper.job
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import skimapper.core.Point
+import skimapper.core.ResortFile
+import java.net.URI
+import java.nio.file.Path
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import kotlin.io.path.createDirectories
+import kotlin.io.path.createTempDirectory
+import kotlin.io.path.readBytes
+import kotlin.io.path.readText
+import kotlin.io.path.writeText
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.roundToLong
+
+private const val METRES_PER_DEGREE = 6_371_008.8 * PI / 180
+
+/** A place given in metres east and north of the corner of the made-up resorts, and metres above the sea. */
+internal class At(east: Number, north: Number, val height: Number? = 1000) {
+    val point = Point(
+        round(7.0 + east.toDouble() / (METRES_PER_DEGREE * cos(46.0 * PI / 180))),
+        round(46.0 + north.toDouble() / METRES_PER_DEGREE),
+    )
+    val json = JsonArray(listOfNotNull(point.longitude, point.latitude, height).map(::JsonPrimitive))
+
+    private fun round(degrees: Double) = (degrees * 1e7).roundToLong() / 1e7
+}
+
+internal fun line(vararg places: At): JsonObject = shape("LineString", JsonArray(places.map { it.json }))
+
+internal fun shape(type: String, coordinates: JsonElement) = buildJsonObject {
+    put("type", type)
+    put("coordinates", coordinates)
+}
+
+internal fun sourceRun(
+    id: String,
+    vararg places: At,
+    name: String? = id,
+    difficulty: String? = "easy",
+    uses: List<String> = listOf("downhill"),
+    geometry: JsonObject = line(*places),
+) = feature(geometry, "id" to JsonPrimitive(id), "name" to JsonPrimitive(name), "difficulty" to JsonPrimitive(difficulty),
+    "uses" to JsonArray(uses.map(::JsonPrimitive)))
+
+internal fun sourceLift(
+    id: String,
+    vararg places: At,
+    name: String? = id,
+    type: String = "chair_lift",
+    status: String = "operating",
+    access: String? = null,
+    geometry: JsonObject = line(*places),
+) = feature(geometry, "id" to JsonPrimitive(id), "name" to JsonPrimitive(name), "liftType" to JsonPrimitive(type),
+    "status" to JsonPrimitive(status), "access" to JsonPrimitive(access))
+
+private fun feature(geometry: JsonObject, vararg properties: Pair<String, JsonElement>) = buildJsonObject {
+    put("type", "Feature")
+    put("properties", JsonObject(properties.toMap() + ("skiAreas" to JsonArray(listOf(JsonNull)))))
+    put("geometry", geometry)
+}
+
+internal fun JsonObject.without(property: String): JsonObject =
+    JsonObject(this + ("properties" to JsonObject((getValue("properties") as JsonObject) - property)))
+
+internal class FakeClock(var now: Instant = Instant.parse("2026-12-24T08:00:00Z")) : Clock() {
+    override fun instant() = now
+    override fun getZone() = ZoneOffset.UTC
+    override fun withZone(zone: java.time.ZoneId) = this
+}
+
+/** Runs the job in a temporary folder, on made-up data. */
+internal class Workspace {
+    val data: Path = createTempDirectory("resort-job-test")
+    val source: Path = data.resolve(".source")
+    val clock = FakeClock()
+    val output = mutableListOf<String>()
+    var server = URI("http://localhost:1/")
+
+    fun run(vararg arguments: String): Int {
+        output.clear()
+        return runJob(arguments.toList(), data, server, clock) { output += it }
+    }
+
+    fun sources(runs: List<JsonObject>, lifts: List<JsonObject>) {
+        source.createDirectories()
+        source.resolve(RUNS_FILE).writeText(collection(runs))
+        source.resolve(LIFTS_FILE).writeText(collection(lifts))
+        val file = DownloadedFile("2026-12-24T07:00:00Z", "Thu, 24 Dec 2026 06:15:08 GMT")
+        val record = DownloadRecord("2026-12-24T07:00:00Z", mapOf(RUNS_FILE to file, LIFTS_FILE to file))
+        source.resolve("downloads.json").writeText(Json.encodeToString(record))
+    }
+
+    /** The area is 2,000 metres square. */
+    fun settings(id: String, start: At, end: At, links: List<HandWrittenLink> = emptyList(), limits: LowerLimits? = null) {
+        val corners = At(-500, -500).point to At(1500, 1500).point
+        val area = Area(corners.first.latitude, corners.first.longitude, corners.second.latitude, corners.second.longitude)
+        val settings =
+            Settings(id, "Test resort", "CH", area, skimapper.core.RouteEnds(start.point, end.point), links, limits)
+        data.resolve(id).createDirectories().resolve("settings.json").writeText(Json.encodeToString(settings))
+    }
+
+    fun resort(id: String = "test") = ResortFile.decode(data.resolve(id).resolve(RESORT_FILE).readBytes())
+    fun report(id: String = "test") = data.resolve(id).resolve(REPORT_FILE).readText()
+
+    companion object {
+        fun collection(features: List<JsonObject>) =
+            """{"type":"FeatureCollection","features":[""" + "\n" + features.joinToString(",\n") + "\n]}\n"
+    }
+}

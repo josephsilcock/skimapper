@@ -1,0 +1,12 @@
+{
+  "id": "crans-montana",
+  "name": "Crans-Montana",
+  "country": "CH",
+  "area": { "south": 46.2995, "west": 7.45, "north": 46.39, "east": 7.56 },
+  "route": { "start": [7.4673134, 46.3085835], "end": [7.498532, 46.32052] },
+  "lowerLimits": {
+    "lifts": 50,
+    "runs": 75,
+    "reason": "The only way down from the top of Toula is a freeride route, which is left out, so the Toula and Tsa side isn't joined to the rest. The funicular from Sierre is mapped in many parts and no run leads to it."
+  }
+}

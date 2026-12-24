@@ -1,0 +1,131 @@
+package skimapper.job
+
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
+import java.io.ByteArrayOutputStream
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.URI
+import java.time.Duration
+import java.util.zip.GZIPOutputStream
+import kotlin.io.path.exists
+import kotlin.io.path.listDirectoryEntries
+import kotlin.io.path.name
+import kotlin.io.path.readText
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+
+class DownloadTest {
+    private val workspace = Workspace()
+    private val requests = mutableListOf<String>()
+    private var answer: (HttpExchange) -> Unit = { it.sendGzip("first ${it.requestURI.path}") }
+    private val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
+        createContext("/") { exchange ->
+            requests += exchange.requestURI.path
+            exchange.use(answer)
+        }
+        start()
+    }
+
+    init {
+        workspace.server = URI("http://localhost:${server.address.port}/geojson/")
+    }
+
+    @AfterTest
+    fun stop() = server.stop(0)
+
+    private fun gzip(text: String) =
+        ByteArrayOutputStream().also { bytes -> GZIPOutputStream(bytes).use { it.write(text.encodeToByteArray()) } }.toByteArray()
+
+    private fun HttpExchange.sendGzip(text: String, cutOff: Int = 0) {
+        responseHeaders.add("Content-Encoding", "gzip")
+        responseHeaders.add("Last-Modified", "Thu, 24 Dec 2026 06:15:08 GMT")
+        val body = gzip(text)
+        // No length, so only the compressed data itself can show that it was cut off.
+        sendResponseHeaders(200, 0)
+        responseBody.write(body, 0, body.size - cutOff)
+    }
+
+    private fun file(name: String) = workspace.source.resolve(name).readText()
+
+    private fun waitADay() {
+        workspace.clock.now += Duration.ofHours(24)
+    }
+
+    @Test
+    fun downloadsBothFilesAndRecordsTheirDates() {
+        assertEquals(0, workspace.run("download"))
+
+        assertEquals("first /geojson/runs.geojson", file(RUNS_FILE))
+        assertEquals("first /geojson/lifts.geojson", file(LIFTS_FILE))
+        val record = Downloads(workspace.source, workspace.server, workspace.clock) {}.existing()
+        assertEquals(
+            DownloadedFile("2026-12-24T08:00:00Z", "Thu, 24 Dec 2026 06:15:08 GMT"),
+            record.files[RUNS_FILE],
+        )
+    }
+
+    @Test
+    fun makesNoRequestWithin24Hours() {
+        workspace.run("download")
+        requests.clear()
+        workspace.clock.now += Duration.ofHours(24) - Duration.ofSeconds(1)
+
+        assertEquals(1, workspace.run("download"))
+        assertEquals(emptyList(), requests)
+        val output = workspace.output.joinToString("\n")
+        assertContains(output, "$RUNS_FILE was downloaded at 2026-12-24T08:00:00Z")
+        assertContains(output, "try again after 2026-12-25T08:00:00Z")
+
+        workspace.clock.now += Duration.ofSeconds(1)
+        assertEquals(0, workspace.run("download"))
+        assertEquals(2, requests.size)
+    }
+
+    @Test
+    fun anInterruptedDownloadLeavesTheOldFilesInPlace() {
+        workspace.run("download")
+        waitADay()
+        // The first file arrives in full, and the second is cut off.
+        answer = { it.sendGzip("second", cutOff = if ("lifts" in it.requestURI.path) 6 else 0) }
+
+        assertEquals(1, workspace.run("download"))
+        assertContains(workspace.output.last(), "The earlier files are still there")
+        assertEquals("first /geojson/runs.geojson", file(RUNS_FILE))
+        assertEquals("first /geojson/lifts.geojson", file(LIFTS_FILE))
+        assertEquals(
+            setOf(RUNS_FILE, LIFTS_FILE, "downloads.json", "lock"),
+            workspace.source.listDirectoryEntries().map { it.name }.toSet(),
+        )
+
+        requests.clear()
+        assertEquals(1, workspace.run("download"))
+        assertEquals(emptyList(), requests, "A failed attempt counts")
+        assertContains(workspace.output.last(), "$RUNS_FILE was downloaded at 2026-12-24T08:00:00Z")
+    }
+
+    @Test
+    fun aRefusalOrNoConnectionCountsAsAnAttempt() {
+        answer = { it.sendResponseHeaders(503, -1) }
+        assertEquals(1, workspace.run("download"))
+        assertContains(workspace.output.last(), "503")
+        assertFalse(workspace.source.resolve(RUNS_FILE).exists())
+
+        waitADay()
+        server.stop(0)
+        assertEquals(1, workspace.run("download"))
+        assertContains(workspace.output.last(), "The download failed")
+        assertEquals(1, workspace.run("download"))
+        assertContains(workspace.output.last(), "try again after")
+    }
+
+    @Test
+    fun canKeepTheFilesSomewhereElse() {
+        val folder = workspace.data.resolve("shared")
+        assertEquals(0, workspace.run("download", "--source", folder.toString()))
+        assertEquals("first /geojson/runs.geojson", folder.resolve(RUNS_FILE).readText())
+    }
+}

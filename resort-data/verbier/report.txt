@@ -1,0 +1,195 @@
+Verbier (verbier)
+
+Source files, with the dates given by the server
+  runs.geojson: Wed, 23 Dec 2026 06:15:08 GMT
+  lifts.geojson: Wed, 23 Dec 2026 06:15:01 GMT
+
+In the resort file
+  Runs: 350
+  Lifts: 78
+  Walking links: 653
+  Shared points added: 23
+
+Left out, wholly or partly inside the area
+  runs that aren't for downhill skiing: 46
+  runs with difficulty freeride or extreme: 35
+  runs with no difficulty: 3
+  runs drawn as an area: 0
+  lifts that aren't operating: 4
+  private lifts: 0
+  railways: 0
+  runs that cross its edge: 0
+  lifts that cross its edge: 1
+
+Not joined
+  Places where two runs cross without a shared point: 20
+  Pairs of lines close enough to link, but too steep or with no known height: 40
+
+Main part
+  Lifts: 32 of 78
+  Runs that can be reached from it: 307 of 350
+  Lower limits: 40% of lifts and 85% of runs. The only ways from Verbier down to Tortin and Nendaz are freeride routes, which are left out. Bruson and Verbier are joined only by riding the gondolas down to Le Châble.
+
+Lifts outside the main part: 46
+  lift-03735c10f1f2, no name, starts at 46.1048598, 7.2325946
+  lift-182bc4d09ee6, Tournelle, starts at 46.1214292, 7.2142797
+  lift-1bd00cbc72af, no name, starts at 46.1148366, 7.2302989
+  lift-267a2cc0a1f5, Greppon Blanc 1, starts at 46.1440969, 7.3368144
+  lift-303d8c0a2456, Chaux 2, starts at 46.0803683, 7.2701466
+  lift-38d6649d5773, Rouge, starts at 46.1009292, 7.2321519
+  lift-3de0970934f0, Esserts, starts at 46.1046413, 7.2326484
+  lift-3f289eb8f9f5, Les Etablons, starts at 46.1407701, 7.2338481
+  lift-4f426bd16748, The Siviez Magic Carpet, starts at 46.1334062, 7.3173767
+  lift-599b18762acc, Tzoumaz, starts at 46.144813, 7.2331108
+  lift-5a666b5b34ce, no name, starts at 46.1004777, 7.2309305
+  lift-62a4bc94dc0c, Jumbo, starts at 46.0800192, 7.2705751
+  lift-689a87a4bff2, no name, starts at 46.0995153, 7.2413622
+  lift-6f65e2668d2d, Châble - Verbier, starts at 46.0786811, 7.2147123
+  lift-71a52ac45258, TMX Savoleyres, starts at 46.1153923, 7.2349752
+  lift-7247e804aa6f, Tortin - Col des Gentianes, starts at 46.1131971, 7.3042157
+  lift-75914ff808d3, Moulins, starts at 46.0988315, 7.2254129
+  lift-779b1c9836cf, Médran 2, starts at 46.0936237, 7.2335907
+  lift-7a11a23fda90, no name, starts at 46.1809215, 7.2869427
+  lift-7b2df18c0e18, Téléphérique Riddes - Isérables, starts at 46.171087, 7.221483
+  lift-7b8129e00e49, Nord, starts at 46.1315304, 7.2237509
+  lift-810cbeea7559, Pasay, starts at 46.0580622, 7.1979868
+  lift-817f94a078f3, Lac des Vaux 2, starts at 46.1045126, 7.2697277
+  lift-88fbfd90a3db, Chaux-Express, starts at 46.0912048, 7.2539729
+  lift-91ec9872afdc, Grand-Tsai, starts at 46.0459297, 7.1815603
+  lift-9326176a4f9b, Chaux Express, starts at 46.0807631, 7.2678431
+  lift-a412a0ce5ff8, Mayentzet, starts at 46.0979224, 7.2412586
+  lift-a4b9188f7403, Tapis Magique, starts at 46.1592341, 7.282669
+  lift-a659c95bcf79, Taillay, starts at 46.1330717, 7.2361248
+  lift-aa5fa23ae31f, Moay, starts at 46.0612496, 7.1997802
+  lift-adc4be444e6f, no name, starts at 46.1620392, 7.2823562
+  lift-b68a7035f47f, Mont-Gelé, starts at 46.0990659, 7.2687726
+  lift-bad6ab94deaf, no name, starts at 46.0576794, 7.2472524
+  lift-c43202f764c8, Gentianes, starts at 46.0883521, 7.3020797
+  lift-c94d79ca0393, Lac des Vaux 1, starts at 46.1042188, 7.2694324
+  lift-cd782c70deb0, Attelas, starts at 46.0918287, 7.2578256
+  lift-d241a163b78b, Tournelle, starts at 46.1172008, 7.2192772
+  lift-d311db227412, Téléski de Lourtier, starts at 46.0498887, 7.2659968
+  lift-e0b454457c1e, L'Aviation, starts at 46.1572895, 7.2800826
+  lift-e1bcedcb89e3, Les Esserts-Les Planards, starts at 46.1033207, 7.2403532
+  lift-e34f1bd12267, Funispace, starts at 46.0912829, 7.253536
+  lift-e59c90cdec72, Médran 4, starts at 46.0934749, 7.2337866
+  lift-e75d48168be0, Funiculaire Ecluses - Telecabine, starts at 46.1808904, 7.2905852
+  lift-ead05ba7e62e, Châble - Mayens de Bruson, starts at 46.0785184, 7.2145355
+  lift-fd040ea9f3aa, Mont-Fort, starts at 46.0849395, 7.3020581
+  lift-fe1159a61cd7, Tortin-Chassoure, starts at 46.1134895, 7.3034822
+
+Runs that can't be reached from the main part: 43
+  run-0cc8955ba34e, no name, starts at 46.0437413, 7.1879309
+  run-1462b59a7b2b, Moay, starts at 46.0614919, 7.1945225
+  run-17712caba7e7, Grand Tsaï, starts at 46.0505945, 7.1833699
+  run-1aed1fc057ce, no name, starts at 46.0602143, 7.1962849
+  run-1b6a27e60335, Grand Tsaï, starts at 46.046676, 7.1869591
+  run-1c111ccd2be8, Pissevache, starts at 46.0435855, 7.1886078
+  run-252615b1c302, no name, starts at 46.057854, 7.1984814
+  run-286af8fb4211, no name, starts at 46.0516284, 7.2708314
+  run-2f2aeb272a30, Pissevache, starts at 46.0436506, 7.1883123
+  run-4225b9af01a6, La Pasay, starts at 46.0559604, 7.1944896
+  run-460f638e4dd6, Moneyeu, starts at 46.0479451, 7.1901611
+  run-463a19ef4832, Pissevache, starts at 46.0553943, 7.1950117
+  run-50e47cdc961b, no name, starts at 46.0471799, 7.1914765
+  run-61bd74cdb319, no name, starts at 46.061078, 7.355377
+  run-63020a29445c, no name, starts at 46.0531678, 7.1876013
+  run-7561f1378bb1, La Pasay, starts at 46.0505945, 7.1833699
+  run-76e9d8d3422f, Les Moulins, starts at 46.1012246, 7.2271787
+  run-77e8ad5b99e7, no name, starts at 46.1448023, 7.3525989
+  run-79b2727c2456, Moay, starts at 46.0591519, 7.1962282
+  run-830c0feee2ac, no name, starts at 46.0591823, 7.1977209
+  run-86ee000ff4a8, Les Moulins, starts at 46.1014285, 7.2271669
+  run-86f631d3b916, Moneyeu, Pissevache, starts at 46.0506278, 7.1928505
+  run-8b49b0982f39, no name, starts at 46.1837909, 7.3762877
+  run-8c2102b2b1fd, Grand tsai, starts at 46.0436506, 7.1883123
+  run-8c9036f2eb1a, Pisse Vache, starts at 46.0505945, 7.1833699
+  run-99d79eb13baa, La Pasay FIS, starts at 46.055625, 7.1924476
+  run-a9d2a041b440, Moay, starts at 46.0579393, 7.1988006
+  run-b92b0224a4d4, no name, starts at 46.0436506, 7.1883123
+  run-ba0aa1d43698, Sur le Six, starts at 46.0440056, 7.1916759
+  run-bbda57217855, La Pasay, starts at 46.0521102, 7.1832619
+  run-bc1facee603d, Pissevache, starts at 46.0485121, 7.1910904
+  run-be10d698c966, no name, starts at 46.0619199, 7.1997592
+  run-cac399d922c7, Moay, starts at 46.0612282, 7.1946265
+  run-d5d86f2643c9, Moneyeu, starts at 46.0610622, 7.1990697
+  run-d672ffa2e137, Moneyeu, starts at 46.0533541, 7.187219
+  run-d93b9789ffdb, Moneyeu, starts at 46.0495794, 7.194296
+  run-db8a743b35c7, Pissevache, starts at 46.0495794, 7.194296
+  run-dbddd3a586d9, no name, starts at 46.0584249, 7.1982122
+  run-df8f6b56ff49, no name, starts at 46.0516284, 7.2708314
+  run-ebd177ee7145, Grand Tsaï, starts at 46.0436506, 7.1883123
+  run-ed9f12fbbfb9, no name, starts at 46.0473806, 7.1912136
+  run-ef5c31a99816, La Pasay-FIS, starts at 46.0506353, 7.1831746
+  run-f27e5d5c1104, Moneyeu, starts at 46.0600314, 7.1965656
+
+Runs that can only be joined part way along: 6
+  run-0fca72fcb776, no name, starts at 46.0991869, 7.2690382, first 2 m missed
+  run-28f380dc85ed, Theytaz 2, starts at 46.1758235, 7.3687963, first 175 m missed
+  run-4d2d79803109, no name, starts at 46.1758235, 7.3687963, first 107 m missed
+  run-8b7c06eb96e9, Piste Noire Greppon Blanc 3 (abandonné), starts at 46.1485007, 7.3540614, first 79 m missed
+  run-b9c5f07062f9, no name, starts at 46.1132877, 7.3038318, first 4 m missed
+  run-c794f96d009b, no name, starts at 46.1167161, 7.2295403, first 21 m missed
+
+Runs with no way back to a lift: 6
+  run-2b0c4a9c49d6, no name, starts at 46.0928834, 7.2344594
+  run-61bd74cdb319, no name, starts at 46.061078, 7.355377
+  run-6fd31c728964, Les Chottes (abandonné), starts at 46.1597377, 7.3425595
+  run-b2ae72e2c4a9, La Meina (abandonné), starts at 46.1577549, 7.3412477
+  run-d176edf19cff, no name, starts at 46.180479, 7.3693153
+  run-f48667920ee4, no name, starts at 46.1008815, 7.23237
+
+Runs that cross the area's edge: 0
+
+Lifts that cross the area's edge: 1
+  lift-d8d341f8adae, Dixence-Lac des Dix, starts at 46.0810414, 7.397421
+
+Reversed, because they were mapped the wrong way round: 11
+  lift-4f426bd16748, The Siviez Magic Carpet, starts at 46.1333187, 7.3164808
+  lift-a4b9188f7403, Tapis Magique, starts at 46.1590062, 7.2823981
+  lift-bad6ab94deaf, no name, starts at 46.0614455, 7.2500434
+  lift-e75d48168be0, Funiculaire Ecluses - Telecabine, starts at 46.1803778, 7.2908117
+  run-04b5a1472f30, no name, starts at 46.1620394, 7.3451701
+  run-16656a7c87ed, no name, starts at 46.1522393, 7.3481745
+  run-8b49b0982f39, no name, starts at 46.1832828, 7.3757969
+  run-b9c5f07062f9, no name, starts at 46.1167944, 7.3066374
+  run-c794f96d009b, no name, starts at 46.1164758, 7.2291831
+  run-e4f8986b808b, no name, starts at 46.1473008, 7.3514108
+  run-e82351811192, no name, starts at 46.1783114, 7.3702879
+
+Kept in the mapped direction, though it seems slightly wrong: 20
+  run-061876d30a8e, no name, starts at 46.1222408, 7.2123769
+  run-150a1930c10a, no name, starts at 46.084844, 7.3016729
+  run-15534447eaeb, no name, starts at 46.113544, 7.3043441
+  run-24f56f9514f1, no name, starts at 46.1446913, 7.3451404
+  run-3991a4de02b6, no name, starts at 46.1007869, 7.2319313
+  run-483039b2c0f6, no name, starts at 46.1802463, 7.3658557
+  run-509b20f4ba28, no name, starts at 46.1018696, 7.242144
+  run-5f5db8d10ad9, no name, starts at 46.177479, 7.3819761
+  run-7fe21d52cd73, no name, starts at 46.0851004, 7.3019835
+  run-9639ba6884ad, no name, starts at 46.1351427, 7.3166047
+  run-9e219e6fd510, Piccolo, starts at 46.1796994, 7.3732861
+  run-a2d09214b7ad, no name, starts at 46.1807937, 7.3675977
+  run-b2ec6f55fdb1, no name, starts at 46.1615454, 7.282826
+  run-b74c81847acb, no name, starts at 46.1525092, 7.3490694
+  run-b91a362aab29, Petit Vallon, starts at 46.177479, 7.3819761
+  run-be10d698c966, no name, starts at 46.0619199, 7.1997592
+  run-c6952a2e0534, no name, starts at 46.0986626, 7.241758
+  run-c9e9a90c0499, no name, starts at 46.170258, 7.3679302
+  run-ca9737d5640c, no name, starts at 46.1297275, 7.2269168
+  run-eb875b65ae7b, no name, starts at 46.084886, 7.3018967
+
+Kept in the mapped direction, because their heights aren't known: 0
+
+Hand-written links: 1
+  83 m: The top of the Tortin chairlift and the bottom of the gondola to Chassoure are at the same flat station area
+
+Steps of the example route: 8
+  Lift: Médran 2, 1513 m
+  Walk, 36 m
+  Run: Mix (intermediate), 244 m
+  Run: Etiértses, skitour: Arolla - Verbier, randonnée à ski: Arolla - Verbier, Route des Ruinettes (easy), 258 m
+  Run: skitour: Arolla - Verbier, randonnée à ski: Arolla - Verbier, Les Profs (advanced), 995 m
+  Run: skitour: Arolla - Verbier, randonnée à ski: Arolla - Verbier, Combe (intermediate), 31 m
+  Run: skitour: Arolla - Verbier, randonnée à ski: Arolla - Verbier (easy), 42 m
+  Walk, 12 m
