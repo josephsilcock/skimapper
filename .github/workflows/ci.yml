@@ -112,11 +112,10 @@ jobs:
           # TRIAL ONLY: drop the connection as Maestro clears the app's data.
           (tail -n 0 -F "$RUNNER_TEMP/logcat.txt" | grep -m1 'Force stopping io.github.josephsilcock.skimapper.*clear data'; "$ANDROID_HOME/platform-tools/adb" reconnect; echo "TRIAL: dropped the connection") &
           if ! test_app first; then
-            # TRIAL ONLY
-            grep -rhE --include=maestro.log 'ERROR|Exception|Caused by' "$RUNNER_TEMP/maestro-output/first" || true
-            ls -l "$RUNNER_TEMP"/adb.*.log /tmp/adb.*.log || true; tail -n 60 "$RUNNER_TEMP"/adb.*.log || true
+            # Maestro doesn't print every error itself.
+            grep -rhE --include=maestro.log '\[ERROR\]|^Caused by' "$RUNNER_TEMP/maestro-output/first" || true
             # The connection to the emulator sometimes drops for half a second. Any other failure is final.
-            grep -rqE --include=maestro.log 'CommandFailed: .*device offline' "$RUNNER_TEMP/maestro-output/first" || exit 1
+            grep -rqF --include=maestro.log 'Command failed (host:transport:emulator-5554): device' "$RUNNER_TEMP/maestro-output/first" || exit 1
             echo "::warning::The connection to the emulator dropped, so the app test is running a second time."
             echo "retried=true" >> "$GITHUB_OUTPUT"
             timeout 60 "$ANDROID_HOME/platform-tools/adb" wait-for-device
