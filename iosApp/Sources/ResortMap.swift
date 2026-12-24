@@ -54,6 +54,7 @@ struct ResortMap: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, @preconcurrency MLNMapViewDelegate {
         var parent: ResortMap
+        private var isBringingCentreBack = false
 
         init(_ parent: ResortMap) {
             self.parent = parent
@@ -78,20 +79,9 @@ struct ResortMap: UIViewRepresentable {
             parent.onState(.ready)
         }
 
-        /// Stops panning at the edge of the base map. `maximumScreenBounds` would keep the whole view inside it, and so
-        /// zoom in too far to show a long route on a wide, short map. Zooming at the edge can move the centre too, so it
-        /// is allowed here and `regionDidChangeAnimated` brings the centre back.
-        func mapView(
-            _ mapView: MLNMapView, shouldChangeFrom oldCamera: MLNMapCamera, to newCamera: MLNMapCamera,
-            reason: MLNCameraChangeReason
-        ) -> Bool {
-            guard reason.contains(.gesturePan), !reason.contains(.gesturePinch) else { return true }
-            return MLNCoordinateInCoordinateBounds(newCamera.centerCoordinate, BaseMap.shared.AREA.bounds)
-        }
-
         func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
             // Moving the map before this returns could call it again without end.
-            Task { bringCentreBack(mapView) }
+            if !isBringingCentreBack { Task { bringCentreBack(mapView) } }
             #if DEBUG
             let centre = mapView.centerCoordinate
             let camera = MapCamera(zoom: mapView.zoomLevel, latitude: centre.latitude, longitude: centre.longitude)
@@ -100,12 +90,17 @@ struct ResortMap: UIViewRepresentable {
             #endif
         }
 
+        /// Slides the map back if its centre has left the base map. `maximumScreenBounds` would keep the whole view
+        /// inside, and so zoom in too far to show a long route on a wide, short map.
         private func bringCentreBack(_ map: MLNMapView) {
             let centre = map.centerCoordinate
             let nearest = BaseMap.shared.AREA.nearest(to: centre)
             // Ignores rounding, which would move the map for ever.
             if abs(nearest.latitude - centre.latitude) + abs(nearest.longitude - centre.longitude) > 0.00001 {
+                // This ends any movement still under way, which calls `regionDidChangeAnimated` before the map is back.
+                isBringingCentreBack = true
                 map.setCenter(nearest, animated: true)
+                isBringingCentreBack = false
             }
         }
 

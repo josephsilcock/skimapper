@@ -51,14 +51,16 @@ appId: io.github.josephsilcock.skimapper
     env:
       LOADED_FROM: Copied this launch
 
-# Panning stops at the edge of the base map, whose area is in BaseMap in the core.
+# The map's centre stays inside the base map, whose area is in BaseMap in the core. iPhone lets it past the edge, then
+# slides it back.
 - repeat:
     times: 8
     commands:
       - swipe: { from: { id: map }, direction: LEFT }
 - runFlow: steps/copy-view.yaml
-- evalScript: ${output.east = Number(output.centre.split(", ")[1])}
-- assertTrue: ${output.east > 7.26 && output.east <= 7.282}
+- extendedWaitUntil:
+    visible: { id: diagnostic-centre, text: "Centre: .*, 7\\.282" }
+    timeout: 10000
 
 # Closed and reopened, still with no network.
 - stopApp

@@ -444,7 +444,7 @@ The package in `resorts/verbier/`, which both apps include, is a trial that was 
 
 ## Things to know about MapLibre
 
-- **The camera's limit:** both apps keep only the map's centre inside the base map, so plain background can show at its edge. Android has a setting for this. iPhone's nearest one, `maximumScreenBounds`, keeps the whole view inside, which zooms in too far to show a long route in landscape. So `ResortMap.swift` refuses to pan any further than the edge, and brings the centre back if zooming takes it outside.
+- **The camera's limit:** both apps keep only the map's centre inside the base map, so plain background can show at its edge. Android has a setting for this. iPhone's nearest one, `maximumScreenBounds`, keeps the whole view inside, which zooms in too far to show a long route in landscape. So `ResortMap.swift` lets the map move past the edge, then slides it back when it stops.
 - **Android** uses the OpenGL build, `android-sdk-opengl`. The default build needs Vulkan, which some Android 8 phones don't have.
 - **Android's** library asks for location and network permissions. The app's manifest removes all but the one for checking whether there is a connection. Feature 007 will need to put `INTERNET` back.
 - **iPhone:** a style given when the map view is created loads before the view can have a delegate, so its events are lost. Setting `styleJSON` to something that isn't JSON crashes the app. `ResortMap.swift` deals with both.
