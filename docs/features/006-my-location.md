@@ -25,7 +25,7 @@ A skier who has stopped on the mountain wants to know where they are. Signs are 
 
 - Shows the user's position, and moves the map once to centre on it. The map zooms in to level 15, or stays as it is if it is already closer.
 - Scrolls the list to the top, where the "Your location" section is.
-- Doesn't make the map follow the user. Tapping again centres it again. If there is no position yet, the map moves when the first one arrives, unless the user has moved the map or chosen a search result since tapping.
+- Doesn't make the map follow the user. Tapping again centres it again. If there is no position yet, the map moves when the first one arrives, unless the user has moved the map or chosen a search result since tapping. If the precise position is over 60 seconds old, the map moves to it at once, and once more when a new position arrives, unless the user has moved the map or chosen a search result since tapping.
 
 **On later openings,** if location is already allowed, the position and section appear without a tap. The map still opens on the whole resort, and doesn't move until the user taps the button.
 
@@ -98,7 +98,7 @@ Core tests cover every state in the table, the 30 and 60 second changes, accurac
 ### Non-functional needs
 
 - **Performance.** Once the phone has a position, it is on the map within a second. Finding the nearest place takes under 50 milliseconds in a core test with a made-up resort of 1,000 runs and lifts, once warmed up. Feature 017's opening times still apply, and opening never waits for a position.
-- **Accessibility.** The first result or message after a tap is announced. Later movement isn't, so that a screen reader doesn't talk constantly. The button is at least 44 points on iPhone and 48 dp on Android. Grey and blue dots are also told apart by the words in the section.
+- **Accessibility.** The first result or message after a tap is announced. If that came from a precise position over 60 seconds old, its age is announced too, and so is the next up-to-date result. Later movement isn't, so that a screen reader doesn't talk constantly. The button is at least 44 points on iPhone and 48 dp on Android. Grey and blue dots are also told apart by the words in the section.
 - **Privacy and network.** One new permission, location while in use. Nothing leaves the phone, and there are no network requests.
 - **Analytics.** No events. Feature 009 must not collect positions or the nearest run or lift without its own decision.
 - **Cost.** None. No new library or service.

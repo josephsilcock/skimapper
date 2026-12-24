@@ -16,7 +16,6 @@ import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -195,7 +194,7 @@ class VerbierPackageTest {
         val colour = paint("location-dot").getValue("circle-color").jsonArray
         assertEquals("""["match",["get","kind"],"$dot"]""", JsonArray(colour.take(3)).toString())
         assertEquals(5, colour.size)
-        assertNotEquals(colour[3], colour[4])
+        assertEquals(listOf("#1d4ed8", "#6b7280"), colour.drop(3).map { it.jsonPrimitive.content })
     }
 
     /** The line's width at each zoom that the style gives one for. */

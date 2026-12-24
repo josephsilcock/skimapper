@@ -298,6 +298,7 @@ class LocationStateTest {
         assertEquals(listOf(finding), allowed.words)
         val located = allowed.located(position(time = 5000), 5000)
         assertEquals(combe, located.words)
+        assertEquals(metres(0, 0), located.move?.let { Point(it.longitude, it.latitude) })
 
         for ((access, words) in listOf(LocationAccess.NONE to refused, LocationAccess.OFF to off)) {
             val removed = located.checked(access, 6000)
