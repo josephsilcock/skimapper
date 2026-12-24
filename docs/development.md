@@ -90,7 +90,7 @@ gh actions-lock --no-narrow
 
 ## Debug builds
 
-The list ends with a diagnostics section, which says where the resort was loaded from, which parts of the map are drawn in the current view, how many network requests the map has tried to make, and the map's zoom and centre. Labels count as drawn only if both run names and lift names are in view, so it can say "Labels: not drawn" until you zoom in. "Location: drawn" means that the user's dot or the circle around it is in view. It never says where the user is. Release builds don't have it, and ignore these launch options:
+The list ends with a diagnostics section, which says where the resort was loaded from, which parts of the map are drawn in the current view, how many network requests the map has tried to make, and the map's zoom and centre. Labels count as drawn only if both run names and lift names are in view, so it can say "Labels: not drawn" until you zoom in. "Location: drawn" means that the user's dot or the circle around it is in view. That row doesn't say where the user is, but after a tap on the location button the map's centre is their position, so check a screenshot before sharing it. Release builds don't have it, and ignore these launch options:
 
 | Option | Value | Effect |
 |---|---|---|
@@ -136,7 +136,7 @@ Simulators can't prove that this works with no signal on a mountain. Repeat this
 After changing any file, give the package a new version and update the checksums. Phones copy it again when the version or a checksum changes.
 
 ```sh
-tools/update-manifest.sh verbier 2026-12-23.3
+tools/update-manifest.sh verbier 2026-12-24.3
 ```
 
 `country` in `resort.json` is optional: a two-letter ISO 3166-1 code in capitals, such as `"CH"`. `Signs.kt` in the core turns it and a run's difficulty into a colour and words. A country that isn't listed there gets the European ones.

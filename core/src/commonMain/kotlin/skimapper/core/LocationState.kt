@@ -55,9 +55,9 @@ class LocationState private constructor(private val source: Source, private val 
         val now: Long = 0,
         val waitingSince: Long = 0,
         val wasTapped: Boolean = false,
-        /** The user has tapped, and the map hasn't moved for it yet. */
+        /** The user has tapped, and the map hasn't moved to an up-to-date position for it yet. */
         val isMovePending: Boolean = false,
-        /** The user has tapped, and hasn't been told the result yet. */
+        /** The user has tapped, and hasn't been told an up-to-date result yet. */
         val isResultPending: Boolean = false,
         val move: MapMove? = null,
         val announcement: String? = null,
@@ -114,6 +114,10 @@ class LocationState private constructor(private val source: Source, private val 
         }
     }
 
+    /** Whether a better answer to a tap is on its way. Approximate positions are often old, so they are good enough. */
+    private val isWaiting: Boolean
+        get() = access.isAllowed && (facts.position == null || access == LocationAccess.PRECISE && isStale)
+
     private val isSlow: Boolean get() = facts.now - facts.waitingSince >= SLOW_MILLISECONDS
 
     /** The app has come on screen and starts to look for a position. */
@@ -166,14 +170,15 @@ class LocationState private constructor(private val source: Source, private val 
     private fun after(facts: Facts, isTap: Boolean = false): LocationState {
         val next = LocationState(source, facts)
         var answered = facts
-        if (facts.isMovePending && facts.position != null) {
-            answered = answered.copy(isMovePending = false, move = next.moveToPosition())
+        // While waiting, a tap is answered with what is known, and once more when an up-to-date position arrives.
+        val canAnswer = isTap || !next.isWaiting
+        if (facts.isMovePending && facts.position != null && canAnswer) {
+            answered = answered.copy(isMovePending = next.isWaiting, move = next.moveToPosition())
         }
-        val result = next.rows.firstOrNull()
-        if (facts.isResultPending && result != null) {
-            // Someone who can't see the screen hears that the app is looking, and then what it finds.
-            val isWaiting = facts.access.isAllowed && facts.position == null
-            if (isTap || !isWaiting) answered = answered.copy(announcement = result.label, isResultPending = isWaiting)
+        if (facts.isResultPending && next.rows.isNotEmpty() && canAnswer) {
+            // While waiting, the second row says how old the position is.
+            val result = if (next.isWaiting) next.rows else next.rows.take(1)
+            answered = answered.copy(announcement = result.joinToString { it.label }, isResultPending = next.isWaiting)
         }
         return when {
             answered != facts -> LocationState(source, answered)

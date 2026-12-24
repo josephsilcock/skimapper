@@ -28,6 +28,14 @@ class StartingPlacesTest {
     }
 
     @Test
+    fun aDiagonalRunIsMeasuredToItsClosestPlace() {
+        // A degree east is shorter than a degree north here, which only matters to a line that goes both ways.
+        val place = near(listOf(run("a", metres(-100, 0), metres(100, 200)))).single()
+        assertTrue(metresBetween(metres(-50, 50), place.point) < 0.1, "${place.point}")
+        assertTrue(place.centimetres in 7065..7077, "${place.centimetres}")
+    }
+
+    @Test
     fun aRunCanBeJoinedAtItsStartOrAtAPointOfItsLine() {
         val start = metres(0, 30)
         assertEquals(StartingPlace("a", 3000, start, 0), near(listOf(run("a", start, metres(0, 90)))).single())

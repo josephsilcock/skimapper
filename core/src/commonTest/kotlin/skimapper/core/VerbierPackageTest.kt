@@ -16,6 +16,7 @@ import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -172,6 +173,31 @@ class VerbierPackageTest {
         assertEquals(listOf("location-accuracy", "location-dot"), layers.takeLast(2))
     }
 
+    /** The style must draw what the core sends: a circle, and a dot whose colour says whether it is old. */
+    @Test
+    fun styleDrawsThePositionAndItsAccuracy() {
+        fun kinds(isStale: Boolean): List<String> {
+            val position = Position(46.09, 7.23, accuracyMetres = 5.0, time = 0, isFallback = false)
+            val drawn = Json.parseToJsonElement(locationGeoJson(position, hasDot = true, isStale)).jsonObject
+            return drawn.getValue("features").jsonArray
+                .map { it.jsonObject.getValue("properties").jsonObject.getValue("kind").jsonPrimitive.content }
+        }
+        val (circle, dot) = kinds(isStale = false)
+        val (oldCircle, oldDot) = kinds(isStale = true)
+        assertEquals(circle, oldCircle)
+
+        assertEquals("""["==",["get","kind"],"$circle"]""", layer("location-accuracy").getValue("filter").toString())
+        assertEquals(
+            """["match",["get","kind"],["$dot","$oldDot"],true,false]""",
+            layer("location-dot").getValue("filter").toString(),
+        )
+        // The dot's colour, then the colour of anything else, which can only be the old dot.
+        val colour = paint("location-dot").getValue("circle-color").jsonArray
+        assertEquals("""["match",["get","kind"],"$dot"]""", JsonArray(colour.take(3)).toString())
+        assertEquals(5, colour.size)
+        assertNotEquals(colour[3], colour[4])
+    }
+
     /** The line's width at each zoom that the style gives one for. */
     private fun widthStops(layer: String): Map<Double, Double> {
         val width = paint(layer).getValue("line-width").jsonArray
@@ -179,8 +205,10 @@ class VerbierPackageTest {
         return width.drop(3).map { it.jsonPrimitive.double }.chunked(2).associate { (zoom, value) -> zoom to value }
     }
 
-    private fun paint(layer: String): JsonObject = style.getValue("layers").jsonArray.map { it.jsonObject }
-        .single { it.getValue("id").jsonPrimitive.content == layer }.getValue("paint").jsonObject
+    private fun paint(layer: String): JsonObject = layer(layer).getValue("paint").jsonObject
+
+    private fun layer(id: String): JsonObject = style.getValue("layers").jsonArray.map { it.jsonObject }
+        .single { it.getValue("id").jsonPrimitive.content == id }
 
     private fun hex(rgb: Int) = "#" + rgb.toString(16).padStart(6, '0')
 

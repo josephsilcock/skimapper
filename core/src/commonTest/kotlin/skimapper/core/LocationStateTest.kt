@@ -212,7 +212,7 @@ class LocationStateTest {
         assertEquals(15.0, move.minimumZoom)
         assertNull(tapped.moved().move)
         assertNull(tapped.moved().located(position(metres(50, 0), time = 1000), 1000).move)
-        assertNotSame(move, tapped.moved().tapped(LocationAccess.PRECISE, 0).move)
+        assertNotSame(move, assertNotNull(tapped.moved().tapped(LocationAccess.PRECISE, 0).move))
     }
 
     @Test
@@ -239,6 +239,56 @@ class LocationStateTest {
         // Each tap is answered, even if the answer is the same.
         assertEquals(finding, waiting.announced().tapped(LocationAccess.PRECISE, 0).announcement)
         assertNotNull(later.tapped(LocationAccess.PRECISE, 32_000).announcement)
+    }
+
+    /** Opened again after an hour, and tapped before there is a new position. */
+    private fun tappedWithAnOldPosition(access: LocationAccess = LocationAccess.PRECISE) =
+        allowed(access).located(position(), 0).started(HOUR).checked(access, HOUR).tapped(access, HOUR)
+
+    @Test
+    fun aTapWithAnOldPositionIsAnsweredAgainByTheNextOne() {
+        val tapped = tappedWithAnOldPosition()
+        assertEquals(metres(0, 0), tapped.move?.let { Point(it.longitude, it.latitude) })
+        assertEquals(
+            "Nearest: Combe, Run, Red (intermediate), About 10 metres away, Last updated 60 minutes ago",
+            tapped.announcement,
+        )
+
+        var waiting = tapped.moved().announced()
+        for (time in listOf(HOUR, HOUR + 1000, HOUR + 2000, HOUR + 60_000)) {
+            waiting = waiting.checked(LocationAccess.PRECISE, time)
+            assertNull(waiting.move)
+            assertNull(waiting.announcement)
+        }
+
+        val now = HOUR + 63_000
+        val located = waiting.located(position(metres(0, 311), time = now), now)
+        assertEquals(metres(0, 311), located.move?.let { Point(it.longitude, it.latitude) })
+        assertEquals("Nearest: Médran, Lift, About 20 metres away", located.announcement)
+
+        val later = located.moved().announced().located(position(time = now + 1000), now + 1000)
+        assertNull(later.move)
+        assertNull(later.announcement)
+    }
+
+    @Test
+    fun theMapStaysWhereTheUserMovesItAfterATapWithAnOldPosition() {
+        val located = tappedWithAnOldPosition().moved().announced()
+            .checked(LocationAccess.PRECISE, HOUR + 1000)
+            .mapMovedByUser()
+            .located(position(metres(0, 311), time = HOUR + 3000), HOUR + 3000)
+        assertNull(located.move)
+        assertEquals("Nearest: Médran, Lift, About 20 metres away", located.announcement)
+    }
+
+    @Test
+    fun anOldApproximatePositionAnswersATap() {
+        val tapped = tappedWithAnOldPosition(LocationAccess.APPROXIMATE)
+        assertNotNull(tapped.move)
+        assertEquals(approximate, tapped.announcement)
+        val located = tapped.moved().announced().located(position(time = HOUR + 3000), HOUR + 3000)
+        assertNull(located.move)
+        assertNull(located.announcement)
     }
 
     @Test
@@ -278,5 +328,9 @@ class LocationStateTest {
             val distance = metresBetween(metres(0, 0), point)
             assertTrue(distance in 79.9..80.1, "$distance")
         }
+    }
+
+    private companion object {
+        const val HOUR = 3_600_000L
     }
 }

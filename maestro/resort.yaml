@@ -81,6 +81,7 @@ appId: io.github.josephsilcock.skimapper
     visible: { id: message, text: "Couldn't load this resort." }
     timeout: 30000
 - assertNotVisible: { id: map }
+- assertNotVisible: { id: my-location }
 
 # Try again works once the package can be read.
 - launchApp:
@@ -103,6 +104,7 @@ appId: io.github.josephsilcock.skimapper
     visible: { id: message, text: "This resort has no runs or lifts." }
     timeout: 30000
 - assertNotVisible: { id: try-again }
+- assertNotVisible: { id: my-location }
 
 - launchApp:
     permissions: { all: deny }
@@ -135,6 +137,7 @@ appId: io.github.josephsilcock.skimapper
     visible: { id: map-failed, text: "Couldn't load the map." }
     timeout: 30000
 - assertNotVisible: { id: map }
+- assertNotVisible: { id: my-location }
 - assertVisible: { id: key-route, text: "Route" }
 - assertVisible: { id: step-1 }
 - scrollUntilVisible:

@@ -85,8 +85,22 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: copy-view.yaml
 - assertTrue: '${output.zoom == "Zoom: 15.0" && output.centre == "Centre: 46.095, 7.22"}'
 
-# Reopened with location allowed, the position is there without a tap, and the map opens on the whole resort.
+# The section works without the map.
 - setLocation: { latitude: 46.0931, longitude: 7.2508 }
+- launchApp:
+    permissions: { all: allow }
+    arguments:
+      blockNetwork: "true"
+      breakPackage: broken-style
+- extendedWaitUntil:
+    visible: { id: map-failed, text: "Couldn't load the map." }
+    timeout: 30000
+- extendedWaitUntil:
+    visible: { id: location-nearest, text: "Nearest: Combe, .*" }
+    timeout: 30000
+- assertNotVisible: { id: my-location }
+
+# Reopened with location allowed, the position is there without a tap, and the map opens on the whole resort.
 - launchApp:
     permissions: { all: allow }
     arguments:
@@ -119,4 +133,12 @@ appId: io.github.josephsilcock.skimapper
 - assertVisible: { id: location-nearest, text: "Nearest: Médran 2, .*" }
 - runFlow: copy-view.yaml
 - assertTrue: '${output.zoom == "Zoom: 15.0" && output.centre == "Centre: 46.0936, 7.2336"}'
+
+# A map that is already closer keeps its zoom.
+- runFlow: zoom-in.yaml
+- runFlow: copy-view.yaml
+- evalScript: ${output.closerZoom = output.zoom}
+- tapOn: { id: my-location }
+- runFlow: copy-view.yaml
+- assertTrue: '${output.zoom == output.closerZoom && output.centre == "Centre: 46.0936, 7.2336"}'
 - assertVisible: { id: diagnostic-network, text: "Network requests: 0" }

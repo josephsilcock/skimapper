@@ -84,6 +84,8 @@ struct ResortMap: UIViewRepresentable {
                     zoomLevel: max(map.zoomLevel, move.minimumZoom?.doubleValue ?? 0),
                     animated: false
                 )
+                // This can run while SwiftUI is updating its views, when their state can't be changed.
+                Task { parent.location.moved() }
             }
         }
 
