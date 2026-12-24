@@ -4,8 +4,26 @@ appId: io.github.josephsilcock.skimapper
 # To the top of the list first, so that the button is always well below its upper edge.
 - scrollUntilVisible: { element: { id: route-start }, direction: UP, timeout: 60000, speed: 80 }
 - swipe: { from: { id: list }, direction: DOWN }
-- scrollUntilVisible: { element: { id: route-limit }, speed: 15 }
 # A button that is mostly hidden can count as visible and miss its tap, so bring all of it up into view.
-- swipe: { start: "50%,75%", end: "50%,67%", duration: 1000 }
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - runFlow: { file: scroll-down-to.yaml, env: { ID: route-limit, TEXT: ".*" } }
+      - swipe: { start: "50%,75%", end: "50%,67%", duration: 1000 }
+# On iPhone all of it is already in view, unless a run or lift is selected. A swipe can run on by about 200 points, which
+# would hide it under the pinned heading in any other case.
+- runFlow:
+    when: { platform: iOS, visible: { id: selected } }
+    commands:
+      - swipe: { start: "50%,75%", end: "50%,67%", duration: 1000 }
 - tapOn: { id: route-limit }
-- assertVisible: { id: limit-none }
+- assertVisible: "No limit"
+# On iPhone the open menu hides the rest of the screen.
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - assertNotVisible: { id: route-limit }
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - assertVisible: { id: limit-none }

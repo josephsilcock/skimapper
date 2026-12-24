@@ -1,8 +1,15 @@
-# Chooses the hardest runs that routes may use. CHOICE is the choice's identifier, and LABEL is what the button should
-# say afterwards.
+# Chooses the hardest runs that routes may use. CHOICE is the choice's identifier, and WORDS is what it says.
 appId: io.github.josephsilcock.skimapper
 ---
 - runFlow: open-limits.yaml
-- tapOn: { id: "${CHOICE}" }
-- assertNotVisible: { id: "${CHOICE}" }
-- assertVisible: { id: route-limit, text: "${LABEL}" }
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - tapOn: { id: "${CHOICE}" }
+      - assertNotVisible: { id: "${CHOICE}" }
+# The iPhone's menu doesn't pass on identifiers. It hides the rest of the screen, so only a choice can have these words.
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - tapOn: { text: "${WORDS}" }
+- assertVisible: { id: route-limit, text: "Hardest runs, ${WORDS}" }
