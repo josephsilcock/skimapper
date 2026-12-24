@@ -67,3 +67,15 @@ internal fun resort(
 ) = ResortFile(ResortFile.FORMAT_VERSION, "Test", "ODbL", "Credit", RouteEnds(start, end), runs, lifts, links)
 
 internal fun ResortFile.findRoute(): List<RouteStep>? = RouteFinder(this).find(route)
+
+internal fun SearchState.chooseItem(name: String): SearchState = opened().choose(name)
+
+internal fun SearchState.chooseStart(name: String): SearchState = openedForStart().choose(name)
+
+internal fun SearchState.chooseEnd(name: String): SearchState = openedForEnd().choose(name)
+
+/** Types [title] without "Top of" or "Bottom of", which aren't part of any name, and chooses the result called that. */
+private fun SearchState.choose(title: String): SearchState =
+    typed(title.removePrefix("Top of ").removePrefix("Bottom of ")).run { chosen(results.first { it.row.title == title }) }
+
+internal suspend fun SearchState.withRouteFound(): SearchState = answered(checkNotNull(route.request).find())

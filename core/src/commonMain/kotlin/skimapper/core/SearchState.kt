@@ -1,28 +1,51 @@
 package skimapper.core
 
 /**
- * What the user is searching for and what they have selected. Each function returns the state after something the user
- * does.
+ * What the user is searching for, and what they have chosen: a run or lift to look at, and the ends of a route. Each
+ * function returns the state after something the user does.
  */
 class SearchState private constructor(
     private val source: Source,
-    /** Whether search covers the screen. */
-    val isOpen: Boolean,
+    /** What a result will be used for, or null while search is closed. */
+    private val purpose: Purpose?,
     /** Exactly as typed. */
     val text: String,
     val results: List<SearchResult>,
-    /** The chosen result, or null. */
-    val selected: ListRow?,
+    private val selection: SearchResult?,
+    val route: RoutePlan,
     val focus: MapFocus,
+    val overlay: MapOverlay,
+    /** The last result chosen, or null. */
+    val choice: Choice?,
 ) {
-    private class Source(val resort: ResortFile, val openingFocus: MapFocus) {
-        val search = ResortSearch(resort)
+    private enum class Purpose(val prompt: String) {
+        SELECT(Wording.SEARCH),
+        START(Wording.CHOOSE_START),
+        END(Wording.CHOOSE_END),
     }
 
-    internal constructor(resort: ResortFile, openingArea: MapArea) :
-        this(Source(resort, MapFocus(openingArea, highlightGeoJson(emptyList()))))
+    private class Source(val resort: ResortFile, val openingArea: MapArea) {
+        val search = ResortSearch(resort)
+        val finder = RouteFinder(resort)
+    }
 
-    private constructor(source: Source) : this(source, false, "", emptyList(), null, source.openingFocus)
+    internal constructor(resort: ResortFile, openingArea: MapArea) : this(
+        Source(resort, openingArea),
+        purpose = null,
+        text = "",
+        results = emptyList(),
+        selection = null,
+        route = RoutePlan(resort),
+        focus = MapFocus(openingArea),
+        overlay = MapOverlay(highlighted = emptyList(), route = emptyList()),
+        choice = null,
+    )
+
+    /** Whether search covers the screen. */
+    val isOpen: Boolean get() = purpose != null
+
+    /** What the text field says while it is empty. */
+    val prompt: String get() = (purpose ?: Purpose.SELECT).prompt
 
     /** The line above the results: how many there are, or why there are none. */
     val status: String
@@ -32,43 +55,114 @@ class SearchState private constructor(
             else -> Wording.resultCount(results.size)
         }
 
-    fun opened(): SearchState = with(isOpen = true)
+    /** The run or lift to look at, or null. */
+    val selected: ListRow? = selection?.row?.copy(id = ElementId.SELECTED)
 
-    fun typed(text: String): SearchState = with(isOpen, text, source.search.find(text))
+    val key: List<KeyEntry> = mapKey(source.resort, hasRoute = route.foundSteps.isNotEmpty())
 
-    fun cancelled(): SearchState = with(isOpen = false)
+    fun opened(): SearchState = with(purpose = Purpose.SELECT)
 
-    fun chosen(result: SearchResult): SearchState {
-        val lines = source.resort.run { lifts.map { it.id to it.line } + runs.map { it.id to it.line } }
-            .filter { (id, _) -> id in result.pieceIds }
-            .map { (_, line) -> line }
-        return with(
-            isOpen = false,
-            selected = result.row.copy(id = ElementId.SELECTED),
-            focus = MapFocus(MapArea.around(lines.flatten()), highlightGeoJson(lines)),
+    fun openedForStart(): SearchState = with(purpose = Purpose.START)
+
+    fun openedForEnd(): SearchState = with(purpose = Purpose.END)
+
+    fun typed(text: String): SearchState = with(
+        text = text,
+        results = when (purpose) {
+            Purpose.START, Purpose.END -> source.search.findEnds(text)
+            Purpose.SELECT, null -> source.search.find(text)
+        },
+    )
+
+    fun cancelled(): SearchState = with(purpose = null)
+
+    fun chosen(result: SearchResult): SearchState = when (purpose) {
+        Purpose.START -> planned(route.withStart(result, source.finder), ElementId.ROUTE_START)
+        Purpose.END -> planned(route.withEnd(result, source.finder), ElementId.ROUTE_END)
+        Purpose.SELECT, null -> with(
+            purpose = null,
+            selection = result,
+            focus = MapFocus(MapArea.around(lines(result).flatten())),
+            choice = Choice(ElementId.SELECTED),
         )
     }
 
-    fun cleared(): SearchState =
-        with(isOpen, selected = null, focus = source.openingFocus.run { MapFocus(area, highlightGeoJson) })
+    /** Stops looking at the selected run or lift. */
+    fun cleared(): SearchState = with(selection = null, focus = MapFocus(areaWithoutSelection(route)))
+
+    /** Does nothing if the user has changed an end since the route was asked for. */
+    fun answered(answer: RouteAnswer): SearchState {
+        if (answer.request !== route.request) return this
+        val answered = route.answered(answer)
+        return with(route = answered, focus = if (selection == null) MapFocus(areaWithoutSelection(answered)) else focus)
+    }
+
+    /** Empties both ends. */
+    fun routeCleared(): SearchState = with(
+        route = RoutePlan(source.resort),
+        focus = if (selection == null && route.hasBothEnds) MapFocus(source.openingArea) else focus,
+    )
+
+    private fun planned(route: RoutePlan, chosenEnd: String): SearchState {
+        // While a route is being found the map stays where it is, so that it moves only once.
+        val movesNow = if (route.hasBothEnds) route.request == null else selection != null
+        return with(
+            purpose = null,
+            selection = null,
+            route = route,
+            focus = if (movesNow) MapFocus(source.openingArea) else focus,
+            choice = Choice(if (route.hasBothEnds) ElementId.ROUTE_STATUS else chosenEnd),
+        )
+    }
+
+    private fun areaWithoutSelection(route: RoutePlan): MapArea =
+        if (route.foundSteps.isEmpty()) source.openingArea else MapArea.around(routeLine(route.foundSteps))
+
+    private fun lines(result: SearchResult): List<List<Point>> =
+        source.resort.run { lifts.map { it.id to it.line } + runs.map { it.id to it.line } }
+            .filter { (id, _) -> id in result.pieceIds }
+            .map { (_, line) -> line }
 
     /** Opening and closing search both forget what was typed. */
     private fun with(
-        isOpen: Boolean,
-        text: String = "",
-        results: List<SearchResult> = emptyList(),
-        selected: ListRow? = this.selected,
+        purpose: Purpose? = this.purpose,
+        text: String = if (purpose == this.purpose) this.text else "",
+        results: List<SearchResult> = if (purpose == this.purpose) this.results else emptyList(),
+        selection: SearchResult? = this.selection,
+        route: RoutePlan = this.route,
         focus: MapFocus = this.focus,
-    ) = SearchState(source, isOpen, text, results, selected, focus)
+        choice: Choice? = this.choice,
+    ): SearchState {
+        val overlay = if (selection === this.selection && route === this.route) {
+            overlay
+        } else {
+            MapOverlay(selection?.let(::lines).orEmpty(), route.foundSteps)
+        }
+        return SearchState(source, purpose, text, results, selection, route, focus, overlay, choice)
+    }
 }
 
+/** A result that the user chose. Each is a new object, for which the list goes to the top. */
+class Choice internal constructor(
+    /** The identifier of the part of the screen that shows what came of it, where a screen reader should go. */
+    val elementId: String,
+)
+
 /**
- * What the map should show. A new one means that the map should move there, even if it is the same place as before. The
+ * Where the map should look. A new one means that the map should move there, even if it is the same place as before. The
  * map stays where the user moved it while this is the same object.
  */
 class MapFocus internal constructor(
     /** To fit in view, without zooming in further than [BaseMap.CLOSEST_FOCUS_ZOOM]. */
     val area: MapArea,
-    /** GeoJSON for the style's source called [MapSource.HIGHLIGHT]. */
-    val highlightGeoJson: String,
 )
+
+/** What to draw on the map because of what the user chose. It is the same object until that changes. */
+class MapOverlay internal constructor(highlighted: List<List<Point>>, route: List<RouteStep>) {
+    /** GeoJSON for some of the style's sources, by the names in [MapSource]. */
+    val geoJson: Map<String, String> = mapOf(
+        MapSource.HIGHLIGHT to highlightGeoJson(highlighted),
+        MapSource.ROUTE to routeGeoJson(route),
+        MapSource.ROUTE_ENDS to routeEndsGeoJson(route),
+    )
+}

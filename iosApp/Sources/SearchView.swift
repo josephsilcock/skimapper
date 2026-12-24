@@ -8,7 +8,7 @@ struct SearchView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 16) {
-                TextField(Wording.shared.SEARCH, text: Binding { search.text } set: { search = search.typed(text: $0) })
+                TextField(search.prompt, text: Binding { search.text } set: { search = search.typed(text: $0) })
                     .focused($isTyping)
                     .submitLabel(.search)
                     .autocorrectionDisabled() // Names of runs aren't in dictionaries.

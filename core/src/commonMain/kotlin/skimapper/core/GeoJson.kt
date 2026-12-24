@@ -23,6 +23,13 @@ internal fun routeGeoJson(steps: List<RouteStep>): String = featureCollection(
     if (steps.isEmpty()) emptyList() else listOf(feature(lineString(routeLine(steps)), "route", name = null)),
 )
 
+/** The data for the map style's `route-ends` source: a labelled point at each end of the route, if there is one. */
+internal fun routeEndsGeoJson(steps: List<RouteStep>): String {
+    val line = routeLine(steps)
+    val ends = if (line.isEmpty()) emptyList() else listOf(line.first() to Wording.START, line.last() to Wording.END)
+    return featureCollection(ends.map { (point, name) -> feature(geometry("Point", point.toJson()), "route-end", name) })
+}
+
 /** The data for the map style's `highlight` source: a line for each piece of what is selected. */
 internal fun highlightGeoJson(lines: List<List<Point>>): String =
     featureCollection(lines.map { feature(lineString(it), "highlight", name = null) })
@@ -32,7 +39,7 @@ internal fun routeLine(steps: List<RouteStep>): List<Point> =
 
 /** The point halfway along a line. */
 internal fun middle(line: List<Point>): Point {
-    var remaining = line.zipWithNext(::metresBetween).sum() / 2
+    var remaining = lengthInMetres(line) / 2
     for ((from, to) in line.zipWithNext()) {
         val length = metresBetween(from, to)
         if (length > 0 && remaining <= length) {

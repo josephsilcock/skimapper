@@ -53,7 +53,8 @@ private struct ResortView: View {
     @State private var drawn: Set<String> = []
     @State private var camera: MapCamera?
     @State private var search: SearchState
-    @AccessibilityFocusState private var isSelectedRowFocused: Bool
+    /// The identifier of the element that VoiceOver is on, if it shows a choice.
+    @AccessibilityFocusState private var focused: String?
 
     init(resort: ResortScreenReady) {
         self.resort = resort
@@ -70,6 +71,11 @@ private struct ResortView: View {
             if search.isOpen {
                 SearchView(search: $search)
             }
+        }
+        .task(id: search.route.request.map { ObjectIdentifier($0) }) {
+            // The core ignores the answer if an end has changed meanwhile. Finding a route never fails.
+            guard let request = search.route.request, let answer = try? await request.find() else { return }
+            search = search.answered(answer: answer)
         }
     }
 
@@ -113,6 +119,7 @@ private struct ResortView: View {
             ResortMap(
                 resort: resort,
                 focus: search.focus,
+                overlay: search.overlay,
                 onState: { mapState = $0 },
                 onDrawn: { drawn = $0 },
                 onCamera: { camera = $0 }
@@ -125,14 +132,19 @@ private struct ResortView: View {
 
     private var list: some View {
         rows
-            .id(ObjectIdentifier(search.focus)) // A new list starts at the top, where the selected item is.
-            .onChange(of: search.focus) {
-                guard search.selected != nil else { return }
+            // A new list starts at the top, where the choice is shown.
+            .id(search.choice.map { ObjectIdentifier($0) })
+            .onChange(of: search.choice) { _, choice in
                 Task {
                     // VoiceOver chooses an item of its own when search closes, so wait until it has.
                     try? await Task.sleep(for: .milliseconds(500))
-                    isSelectedRowFocused = true
+                    focused = choice?.elementId
                 }
+            }
+            .onChange(of: search.route.status) { _, status in
+                // Until VoiceOver is on the status it will read the new words when it gets there.
+                guard let status, focused == ElementId.shared.ROUTE_STATUS else { return }
+                AccessibilityNotification.Announcement(status).post()
             }
     }
 
@@ -140,18 +152,16 @@ private struct ResortView: View {
         List {
             if let selected = search.selected {
                 Section(Wording.shared.SELECTED_HEADING) {
-                    ListRowView(row: selected).accessibilityFocused($isSelectedRowFocused)
+                    ListRowView(row: selected).accessibilityFocused($focused, equals: selected.id)
                     Button(Wording.shared.CLEAR) { search = search.cleared() }
                         .accessibilityIdentifier(ElementId.shared.CLEAR)
                 }
             }
-            Section(Wording.shared.KEY_HEADING) { Key(entries: resort.key) }
             Section(Wording.shared.ROUTE_HEADING) {
-                if resort.steps.isEmpty {
-                    Text(Wording.shared.NO_ROUTE).accessibilityIdentifier(ElementId.shared.NO_ROUTE)
-                }
-                rows(resort.steps)
+                routeChoices
+                rows(search.route.steps)
             }
+            Section(Wording.shared.KEY_HEADING) { Key(entries: search.key) }
             Section(Wording.shared.LIFTS_HEADING) { rows(resort.lifts) }
             Section(Wording.shared.RUNS_HEADING) { rows(resort.runs) }
             #if DEBUG
@@ -168,6 +178,44 @@ private struct ResortView: View {
         }
         .listStyle(.plain)
         .accessibilityIdentifier(ElementId.shared.LIST)
+    }
+
+    /// One row, because VoiceOver can only be moved to something in a row that is on the screen.
+    private var routeChoices: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            endButton(search.route.startButton) { search = search.openedForStart() }
+            endButton(search.route.endButton) { search = search.openedForEnd() }
+            if let status = search.route.status {
+                Text(status)
+                    .accessibilityIdentifier(ElementId.shared.ROUTE_STATUS)
+                    .accessibilityFocused($focused, equals: ElementId.shared.ROUTE_STATUS)
+            }
+            if search.route.canClear {
+                Button { search = search.routeCleared() } label: {
+                    Text(Wording.shared.CLEAR_ROUTE).frame(minHeight: 44).contentShape(.rect)
+                }
+                .buttonStyle(.borderless) // Otherwise a tap anywhere in the row would press every button in it.
+                .accessibilityIdentifier(ElementId.shared.CLEAR_ROUTE)
+            }
+        }
+    }
+
+    private func endButton(_ button: EndButton, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading) {
+                Text(button.heading).font(.footnote)
+                Text(button.title)
+                if let detail = button.detail {
+                    Text(detail).font(.footnote)
+                }
+            }
+            .padding(.vertical, 8)
+            .searchBox()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(button.label)
+        .accessibilityIdentifier(button.id)
+        .accessibilityFocused($focused, equals: button.id)
     }
 
     private func rows(_ rows: [ListRow]) -> some View {

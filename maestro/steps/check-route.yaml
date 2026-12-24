@@ -1,39 +1,35 @@
-# Expects the screen to have just opened. The steps match VerbierPackageTest in the core.
+# Expects choose-route.yaml to have just run. The steps match RoutePlanTest in the core.
 appId: io.github.josephsilcock.skimapper
 ---
 - extendedWaitUntil:
-    visible: { id: key-novice, text: "Green \\(novice\\)" }
-    timeout: 30000
-- assertVisible: { id: key-easy, text: "Blue \\(easy\\)" }
-- assertVisible: { id: key-intermediate, text: "Red \\(intermediate\\)" }
-- assertVisible: { id: key-advanced, text: "Black \\(advanced\\)" }
-- assertVisible: { id: key-lift, text: "Lift" }
-- assertVisible: { id: key-route, text: "Route" }
-- assertNotVisible: { id: key-expert }
-- assertVisible: { id: map, text: "Map of Verbier" }
-- assertVisible: { id: credit, text: ".*OpenSkiData.*OpenSkiMap.org.*OpenStreetMap contributors.*ODbL.*Protomaps.*" }
+    visible: { id: route-status, text: "8 steps" }
+    timeout: 5000
 - scrollUntilVisible:
-    element: { id: step-1, text: "Médran 2, Lift" }
+    element: { id: step-1, text: "1\\. Médran 2, Lift" }
     speed: 15
 - scrollUntilVisible:
-    element: { id: step-2, text: "Walk" }
+    element: { id: step-2, text: "2\\. Walk, About 40 metres" }
     speed: 15
 - scrollUntilVisible:
-    element: { id: step-3, text: "Mix, Run, Red \\(intermediate\\)" }
+    element: { id: step-3, text: "3\\. Mix, Run, Red \\(intermediate\\)" }
     speed: 15
 - scrollUntilVisible:
-    element: { id: step-4, text: "Route des Ruinettes, Run, Blue \\(easy\\)" }
+    element: { id: step-4, text: "4\\. Route des Ruinettes, Run, Blue \\(easy\\)" }
     speed: 15
 - scrollUntilVisible:
-    element: { id: step-5, text: "Les Profs, Run, Black \\(advanced\\)" }
+    element: { id: step-5, text: "5\\. Les Profs, Run, Black \\(advanced\\)" }
     speed: 15
 - scrollUntilVisible:
-    element: { id: step-6, text: "Combe, Run, Red \\(intermediate\\)" }
+    element: { id: step-6, text: "6\\. Combe, Run, Red \\(intermediate\\)" }
     speed: 15
 - scrollUntilVisible:
-    element: { id: step-7, text: "Unnamed run, Run, Red \\(intermediate\\)" }
+    element: { id: step-7, text: "7\\. Unnamed run, Run, Red \\(intermediate\\)" }
     speed: 15
 - scrollUntilVisible:
-    element: { id: step-8, text: "Walk" }
+    element: { id: step-8, text: "8\\. Walk, About 20 metres" }
     speed: 15
 - assertNotVisible: { id: step-9 }
+- scrollUntilVisible: { element: { id: key-route, text: "Route" }, speed: 15 }
+# The markers go out of view when the map is zoomed in, so check-diagnostics.yaml can't look for them.
+- scrollUntilVisible: { element: { id: drawn-route-ends, text: "Route ends: drawn" }, timeout: 60000, speed: 80 }
+- scrollUntilVisible: { element: { id: drawn-route, text: "Route: drawn" }, direction: UP, speed: 15 }

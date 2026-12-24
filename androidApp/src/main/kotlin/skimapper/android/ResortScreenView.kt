@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import skimapper.core.ElementId
+import skimapper.core.EndButton
 import skimapper.core.KeyEntry
 import skimapper.core.KeyLine
 import skimapper.core.ListRow
@@ -113,17 +114,17 @@ private fun CentredMessage(text: String, id: String, action: @Composable () -> U
 @Composable
 private fun ResortWithSearch(resort: ResortScreen.Ready, search: SearchState, onSearch: (SearchState) -> Unit) {
     val list = rememberLazyListState()
-    val selectedRow = remember { FocusRequester() }
+    val chosen = remember { FocusRequester() }
     var wasJustChosen by remember { mutableStateOf(false) }
-    LaunchedEffect(search.focus) {
+    LaunchedEffect(search.choice) {
         if (wasJustChosen) {
             wasJustChosen = false
             list.scrollToItem(0)
-            selectedRow.requestFocus() // Moves TalkBack there.
+            chosen.requestFocus() // Moves TalkBack there.
         }
     }
 
-    ResortView(resort, search, onSearch, list, selectedRow)
+    ResortView(resort, search, onSearch, list, chosen)
     if (search.isOpen) {
         SearchView(
             search,
@@ -142,7 +143,7 @@ private fun ResortView(
     search: SearchState,
     onSearch: (SearchState) -> Unit,
     list: LazyListState,
-    selectedRow: FocusRequester,
+    chosen: FocusRequester,
 ) {
     var mapState by remember(resort) { mutableStateOf(MapState.LOADING) }
     var drawn by remember(resort) { mutableStateOf(emptySet<String>()) }
@@ -163,6 +164,7 @@ private fun ResortView(
                 ResortMap(
                     resort,
                     search.focus,
+                    search.overlay,
                     onState = { mapState = it },
                     onDrawn = { drawn = it },
                     onCamera = { camera = it },
@@ -179,7 +181,7 @@ private fun ResortView(
         LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag(ElementId.LIST), list) {
             search.selected?.let { selected ->
                 heading(Wording.SELECTED_HEADING)
-                item { ListRowView(selected, Modifier.focusRequester(selectedRow).focusable()) }
+                item { ListRowView(selected, Modifier.takesFocus(chosen, search, selected.id)) }
                 item {
                     TextButton(
                         { onSearch(search.cleared()) },
@@ -187,13 +189,11 @@ private fun ResortView(
                     ) { Text(Wording.CLEAR) }
                 }
             }
+            // One item, because TalkBack can only be moved to something in an item that is on the screen.
+            item { RouteChoices(search, onSearch, chosen) }
+            rows(search.route.steps)
             heading(Wording.KEY_HEADING)
-            item { Key(resort.key) }
-            heading(Wording.ROUTE_HEADING)
-            if (resort.steps.isEmpty()) {
-                item { Text(Wording.NO_ROUTE, Modifier.testTag(ElementId.NO_ROUTE).padding(16.dp, 8.dp)) }
-            }
-            rows(resort.steps)
+            item { Key(search.key) }
             heading(Wording.LIFTS_HEADING)
             rows(resort.lifts)
             heading(Wording.RUNS_HEADING)
@@ -202,6 +202,55 @@ private fun ResortView(
                 heading(Wording.DIAGNOSTICS_HEADING)
                 rows(diagnosticRows(resort.loadedFrom, mapState, drawn, camera, MapNetwork.requests))
             }
+        }
+    }
+}
+
+/** Lets [chosen] move TalkBack to the element with this [id], if it is the one that shows the last choice. */
+private fun Modifier.takesFocus(chosen: FocusRequester, search: SearchState, id: String): Modifier =
+    if (search.choice?.elementId == id) focusRequester(chosen).focusable() else this
+
+@Composable
+private fun RouteChoices(search: SearchState, onSearch: (SearchState) -> Unit, chosen: FocusRequester) {
+    val route = search.route
+    Column {
+        Heading(Wording.ROUTE_HEADING)
+        EndButtonView(route.startButton, Modifier.takesFocus(chosen, search, route.startButton.id)) {
+            onSearch(search.openedForStart())
+        }
+        EndButtonView(route.endButton, Modifier.takesFocus(chosen, search, route.endButton.id)) {
+            onSearch(search.openedForEnd())
+        }
+        route.status?.let {
+            Text(
+                it,
+                Modifier
+                    .takesFocus(chosen, search, ElementId.ROUTE_STATUS)
+                    .testTag(ElementId.ROUTE_STATUS)
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .padding(16.dp, 8.dp),
+            )
+        }
+        if (route.canClear) {
+            TextButton(
+                { onSearch(search.routeCleared()) },
+                Modifier.padding(start = 4.dp).testTag(ElementId.CLEAR_ROUTE),
+            ) { Text(Wording.CLEAR_ROUTE) }
+        }
+    }
+}
+
+@Composable
+private fun EndButtonView(button: EndButton, modifier: Modifier, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick,
+        modifier.fillMaxWidth().padding(16.dp, 4.dp).heightIn(min = 48.dp).testTag(button.id),
+    ) {
+        // One label, so that TalkBack reads the whole button together.
+        Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = button.label }) {
+            Text(button.heading, style = MaterialTheme.typography.bodySmall)
+            Text(button.title)
+            button.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
@@ -246,7 +295,10 @@ private fun Sample(line: KeyLine) {
 
 private fun rgb(colour: Int) = Color(0xff000000.toInt() or colour)
 
-private fun LazyListScope.heading(text: String) = item {
+private fun LazyListScope.heading(text: String) = item { Heading(text) }
+
+@Composable
+private fun Heading(text: String) {
     Text(
         text,
         Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp).semantics { heading() },

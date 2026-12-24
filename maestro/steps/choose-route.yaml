@@ -1,0 +1,17 @@
+# Chooses the ends of the route that check-route.yaml expects.
+appId: io.github.josephsilcock.skimapper
+---
+- runFlow:
+    file: choose-end.yaml
+    env:
+      BUTTON: route-start
+      TYPED: medran 2
+      RESULT: result-lift-medran-2-bottom
+      LABEL: "From, Bottom of Médran 2, Lift"
+- runFlow:
+    file: choose-end.yaml
+    env:
+      BUTTON: route-end
+      TYPED: mayentzet
+      RESULT: result-lift-mayentzet-bottom
+      LABEL: "To, Bottom of Mayentzet, Lift"

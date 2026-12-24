@@ -125,4 +125,4 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: copy-view.yaml
 - assertTrue: ${output.zoom == output.openingZoom && output.centre == output.openingCentre}
 - scrollUntilVisible: { element: { id: drawn-highlight, text: "Highlight: not drawn" }, direction: UP, speed: 15 }
-- scrollUntilVisible: { element: { id: key-novice }, direction: UP, timeout: 60000, speed: 80 }
+- scrollUntilVisible: { element: { id: route-start }, direction: UP, timeout: 60000, speed: 80 }

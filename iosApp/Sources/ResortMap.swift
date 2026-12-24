@@ -2,11 +2,12 @@ import MapLibre
 import SkiMapperCore
 import SwiftUI
 
-/// Draws the resort, and moves to `focus` each time it changes. In debug builds only, `onDrawn` says which of the style's
-/// layers are drawn in the current view, and `onCamera` says where the map is each time it stops moving.
+/// Draws the resort and `overlay`, and moves to `focus` each time it changes. In debug builds only, `onDrawn` says which
+/// of the style's layers are drawn in the current view, and `onCamera` says where the map is each time it stops moving.
 struct ResortMap: UIViewRepresentable {
     let resort: ResortScreenReady
     let focus: MapFocus
+    let overlay: MapOverlay
     let onState: (MapState) -> Void
     let onDrawn: (Set<String>) -> Void
     let onCamera: (MapCamera) -> Void
@@ -38,12 +39,10 @@ struct ResortMap: UIViewRepresentable {
     }
 
     func updateUIView(_ view: FittedMapView, context: Context) {
-        let isMoving = context.coordinator.parent.focus !== focus
+        let old = context.coordinator.parent
         context.coordinator.parent = self
-        if isMoving {
-            view.area = focus.area
-            context.coordinator.fillHighlight(of: view.map)
-        }
+        if old.focus !== focus { view.area = focus.area }
+        if old.overlay !== overlay { context.coordinator.fillOverlay(of: view.map) }
     }
 
     #if DEBUG
@@ -62,14 +61,13 @@ struct ResortMap: UIViewRepresentable {
 
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             fill(MapSource.shared.RESORT, with: parent.resort.resortGeoJson, in: style)
-            fill(MapSource.shared.ROUTE, with: parent.resort.routeGeoJson, in: style)
-            fillHighlight(of: mapView)
+            fillOverlay(of: mapView)
         }
 
         /// Does nothing while the style is loading, because `didFinishLoading` will do it.
-        func fillHighlight(of map: MLNMapView) {
+        func fillOverlay(of map: MLNMapView) {
             guard let style = map.style else { return }
-            fill(MapSource.shared.HIGHLIGHT, with: parent.focus.highlightGeoJson, in: style)
+            for (source, geoJson) in parent.overlay.geoJson { fill(source, with: geoJson, in: style) }
         }
 
         func mapViewDidFailLoadingMap(_ mapView: MLNMapView, withError error: any Error) {

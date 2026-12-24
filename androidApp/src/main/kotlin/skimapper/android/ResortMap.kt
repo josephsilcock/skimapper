@@ -29,6 +29,7 @@ import skimapper.core.BaseMap
 import skimapper.core.MapArea
 import skimapper.core.MapCamera
 import skimapper.core.MapFocus
+import skimapper.core.MapOverlay
 import skimapper.core.MapPart
 import skimapper.core.MapSource
 import skimapper.core.MapState
@@ -37,13 +38,14 @@ import skimapper.core.Wording
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Draws the resort, and moves to [focus] each time it changes. In debug builds only, [onDrawn] says which of the style's layers are drawn in the current view, and
- * [onCamera] says where the map is each time it stops moving.
+ * Draws the resort and [overlay], and moves to [focus] each time it changes. In debug builds only, [onDrawn] says which
+ * of the style's layers are drawn in the current view, and [onCamera] says where the map is each time it stops moving.
  */
 @Composable
 fun ResortMap(
     resort: ResortScreen.Ready,
     focus: MapFocus,
+    overlay: MapOverlay,
     onState: (MapState) -> Unit,
     onDrawn: (Set<String>) -> Unit,
     onCamera: (MapCamera) -> Unit,
@@ -74,8 +76,14 @@ fun ResortMap(
             mapView.doOnLayout {
                 map.moveTo(focus.area, padding = (AREA_PADDING * it.resources.displayMetrics.density).toInt())
             }
+        }
+    }
+    LaunchedEffect(mapView, overlay) {
+        mapView.getMapAsync { map ->
             // Waits for the style if it is still loading.
-            map.getStyle { it.getSourceAs<GeoJsonSource>(MapSource.HIGHLIGHT)?.setGeoJson(focus.highlightGeoJson) }
+            map.getStyle { style ->
+                for ((source, geoJson) in overlay.geoJson) style.getSourceAs<GeoJsonSource>(source)?.setGeoJson(geoJson)
+            }
         }
     }
     MapLifecycle(mapView)
@@ -106,7 +114,6 @@ private fun MapLibreMap.show(resort: ResortScreen.Ready) {
 
     setStyle(Style.Builder().fromJson(resort.mapStyle)) { style ->
         style.getSourceAs<GeoJsonSource>(MapSource.RESORT)?.setGeoJson(resort.resortGeoJson)
-        style.getSourceAs<GeoJsonSource>(MapSource.ROUTE)?.setGeoJson(resort.routeGeoJson)
     }
 }
 

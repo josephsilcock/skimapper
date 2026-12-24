@@ -55,6 +55,7 @@ fun SearchView(search: SearchState, onSearch: (SearchState) -> Unit, onChoose: (
     val searchBar = @Composable {
         SearchBar(
             search.text,
+            search.prompt,
             onType = {
                 onSearch(search.typed(it))
                 list.requestScrollToItem(0)
@@ -90,7 +91,7 @@ fun SearchView(search: SearchState, onSearch: (SearchState) -> Unit, onChoose: (
 }
 
 @Composable
-private fun SearchBar(text: String, onType: (String) -> Unit, onCancel: () -> Unit) {
+private fun SearchBar(text: String, prompt: String, onType: (String) -> Unit, onCancel: () -> Unit) {
     // Starts with the cursor at the end, because the text is already there after the phone is rotated.
     var value by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     val textField = remember { FocusRequester() }
@@ -109,7 +110,7 @@ private fun SearchBar(text: String, onType: (String) -> Unit, onCancel: () -> Un
                 .weight(1f)
                 .focusRequester(textField)
                 .testTag(ElementId.SEARCH_TEXT),
-            placeholder = { Text(Wording.SEARCH) },
+            placeholder = { Text(prompt) },
             singleLine = true,
             // Names of runs aren't in dictionaries.
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),

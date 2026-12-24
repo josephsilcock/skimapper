@@ -125,9 +125,11 @@ internal class RouteFinder(resort: ResortFile) {
 
         /** Never zero, so that a route can't go round in circles for free. */
         fun milliseconds(line: List<Point>, metresPerSecond: Double): Long =
-            (line.zipWithNext(::metresBetween).sum() / metresPerSecond * 1000).roundToLong().coerceAtLeast(1)
+            (lengthInMetres(line) / metresPerSecond * 1000).roundToLong().coerceAtLeast(1)
     }
 }
+
+internal fun lengthInMetres(line: List<Point>): Double = line.zipWithNext(::metresBetween).sum()
 
 /** Accurate to well under a metre at the size of a ski resort. */
 internal fun metresBetween(a: Point, b: Point): Double {

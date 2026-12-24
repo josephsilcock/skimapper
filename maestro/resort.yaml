@@ -6,7 +6,7 @@ appId: io.github.josephsilcock.skimapper
     clearState: true
     arguments:
       blockNetwork: "true"
-- runFlow: steps/check-route.yaml
+- runFlow: steps/check-opening.yaml
 
 # The list goes on to every lift and run, including the ones without names. Scrolling is slow so as not to pass them.
 - scrollUntilVisible:
@@ -26,10 +26,8 @@ appId: io.github.josephsilcock.skimapper
     timeout: 60000
     speed: 15
 
-# Where the map opened, to compare with opening it without a route.
-- runFlow: steps/copy-view.yaml
-- evalScript: ${output.openingZoom = output.zoom; output.openingCentre = output.centre}
-
+- runFlow: steps/choose-route.yaml
+- runFlow: steps/check-route.yaml
 - runFlow: steps/zoom-in.yaml
 - runFlow:
     file: steps/check-diagnostics.yaml
@@ -58,8 +56,12 @@ appId: io.github.josephsilcock.skimapper
 - launchApp:
     arguments:
       blockNetwork: "true"
-- runFlow: steps/check-route.yaml
+- runFlow: steps/check-opening.yaml
 - runFlow: steps/check-search.yaml
+- runFlow: steps/choose-route.yaml
+- runFlow: steps/check-route.yaml
+- runFlow: steps/check-route-ends.yaml
+- runFlow: steps/choose-route.yaml
 - runFlow: steps/zoom-in.yaml
 - runFlow:
     file: steps/check-diagnostics.yaml
@@ -89,7 +91,7 @@ appId: io.github.josephsilcock.skimapper
     timeout: 30000
 - tapOn: { id: try-again }
 - extendedWaitUntil:
-    visible: { id: step-1 }
+    visible: { id: route-start }
     timeout: 30000
 
 - launchApp:
@@ -105,12 +107,13 @@ appId: io.github.josephsilcock.skimapper
     arguments:
       breakPackage: no-route
 - extendedWaitUntil:
-    visible: { id: no-route, text: "No route found." }
+    visible: { id: route-start }
     timeout: 30000
+- runFlow: steps/choose-route.yaml
+- extendedWaitUntil:
+    visible: { id: route-status, text: "No route found. Try another start or end." }
+    timeout: 5000
 - assertVisible: { id: map }
-- assertVisible: { id: key-lift, text: "Lift" }
-- assertNotVisible: { id: key-route }
-- assertNotVisible: { id: step-1 }
 - scrollUntilVisible:
     element: { id: lift-medran-2 }
     timeout: 60000
@@ -118,10 +121,8 @@ appId: io.github.josephsilcock.skimapper
 - scrollUntilVisible:
     element: { id: drawn-runs, text: "Runs: drawn" }
     timeout: 60000
-- scrollUntilVisible:
-    element: { id: drawn-route, text: "Route: not drawn" }
-- runFlow: steps/copy-view.yaml
-- assertTrue: ${output.zoom == output.openingZoom && output.centre == output.openingCentre}
+- scrollUntilVisible: { element: { id: route-start }, direction: UP, timeout: 60000, speed: 80 }
+- runFlow: steps/check-no-route-shown.yaml
 
 - launchApp:
     arguments:
@@ -130,8 +131,13 @@ appId: io.github.josephsilcock.skimapper
     visible: { id: map-failed, text: "Couldn't load the map." }
     timeout: 30000
 - assertNotVisible: { id: map }
-- assertVisible: { id: key-route, text: "Route" }
-- assertVisible: { id: step-1 }
+- runFlow: steps/choose-route.yaml
+- extendedWaitUntil:
+    visible: { id: route-status, text: "8 steps" }
+    timeout: 5000
+- assertVisible: { id: map-failed, text: "Couldn't load the map." }
+- scrollUntilVisible: { element: { id: step-1, text: "1\\. Médran 2, Lift" }, speed: 15 }
+- scrollUntilVisible: { element: { id: step-8, text: "8\\. Walk, About 20 metres" }, speed: 15 }
 - scrollUntilVisible:
     element: { id: lift-medran-2 }
     timeout: 60000
@@ -154,11 +160,12 @@ appId: io.github.josephsilcock.skimapper
 - assertVisible: { id: key-novice, text: "Green \\(novice\\)" }
 - assertVisible: { id: key-intermediate, text: "Blue \\(intermediate\\)" }
 - assertVisible: { id: key-advanced, text: "Black diamond \\(advanced\\)" }
+- runFlow: steps/choose-route.yaml
 - scrollUntilVisible:
-    element: { id: step-3, text: "Mix, Run, Blue \\(intermediate\\)" }
+    element: { id: step-3, text: "3\\. Mix, Run, Blue \\(intermediate\\)" }
     speed: 15
 - scrollUntilVisible:
-    element: { id: step-5, text: "Les Profs, Run, Black diamond \\(advanced\\)" }
+    element: { id: step-5, text: "5\\. Les Profs, Run, Black diamond \\(advanced\\)" }
     speed: 15
 - scrollUntilVisible:
     element: { id: run-attelas, text: "Attelas, Run, Blue \\(intermediate\\)" }
@@ -174,7 +181,7 @@ appId: io.github.josephsilcock.skimapper
       breakPackage: online-font
       blockNetwork: "true"
 - extendedWaitUntil:
-    visible: { id: step-1 }
+    visible: { id: route-start }
     timeout: 30000
 - scrollUntilVisible:
     element: { id: diagnostic-network, text: "Network requests: [1-9]\\d*" }
@@ -183,6 +190,8 @@ appId: io.github.josephsilcock.skimapper
 
 # A normal launch recovers from all of that.
 - launchApp
+- runFlow: steps/check-opening.yaml
+- runFlow: steps/choose-route.yaml
 - runFlow: steps/check-route.yaml
 - runFlow: steps/zoom-in.yaml
 - runFlow:

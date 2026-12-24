@@ -2,7 +2,6 @@ package skimapper.core
 
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -30,7 +29,7 @@ class ResortLoaderTest {
 
         val second = assertIs<ResortScreen.Ready>(load())
         assertEquals("Already stored", second.loadedFrom)
-        assertEquals(first.steps, second.steps)
+        assertEquals(first.runs, second.runs)
     }
 
     @Test
@@ -46,34 +45,22 @@ class ResortLoaderTest {
     }
 
     @Test
-    fun opensTheMapOnTheWholeResortWithOrWithoutARoute() = runTest {
+    fun opensTheMapOnTheWholeResort() = runTest {
         val points = (realResort.runs.map { it.line } + realResort.lifts.map { it.line }).flatten()
         val area = assertIs<ResortScreen.Ready>(load()).mapArea
         assertEquals(points.minOf { it.longitude }, area.west)
         assertEquals(points.minOf { it.latitude }, area.south)
         assertEquals(points.maxOf { it.longitude }, area.east)
         assertEquals(points.maxOf { it.latitude }, area.north)
-        assertEquals(area, assertIs<ResortScreen.Ready>(load(PackageFault.NO_ROUTE)).mapArea)
     }
 
     @Test
-    fun theKeyHasTheRouteOnlyIfThereIsOne() = runTest {
-        val key = assertIs<ResortScreen.Ready>(load()).key.map { it.words }
-        assertEquals(
-            listOf("Green (novice)", "Blue (easy)", "Red (intermediate)", "Black (advanced)", "Lift", "Route"),
-            key,
-        )
-        assertEquals(key - "Route", assertIs<ResortScreen.Ready>(load(PackageFault.NO_ROUTE)).key.map { it.words })
-    }
-
-    @Test
-    fun theCountryChangesTheMapKeyStepsAndListTogether() = runTest {
+    fun theCountryChangesTheMapKeyAndListTogether() = runTest {
         val screen = assertIs<ResortScreen.Ready>(load(country = "US"))
         val profs = ListRow("run-les-profs", "Les Profs", "Run, Black diamond (advanced)")
 
         assertTrue(profs in screen.runs)
-        assertTrue(profs.copy(id = "step-5") in screen.steps)
-        assertTrue("Black diamond (advanced)" in screen.key.map { it.words })
+        assertTrue("Black diamond (advanced)" in screen.search.key.map { it.words })
         assertEquals(realResort.runs.map { signFor(it.difficulty, "US").colour }, runColours(screen))
 
         val normal = assertIs<ResortScreen.Ready>(load())
@@ -85,8 +72,7 @@ class ResortLoaderTest {
     fun aCountryThatIsNotListedLooksLikeVerbier() = runTest {
         val normal = assertIs<ResortScreen.Ready>(load())
         val other = assertIs<ResortScreen.Ready>(load(country = "ZZ"))
-        assertEquals(normal.key, other.key)
-        assertEquals(normal.steps, other.steps)
+        assertEquals(normal.search.key, other.search.key)
         assertEquals(normal.runs, other.runs)
         assertEquals(normal.resortGeoJson, other.resortGeoJson)
     }
@@ -99,22 +85,6 @@ class ResortLoaderTest {
                 val rgb = run.getValue("colour").jsonPrimitive.content.removePrefix("#").toInt(16)
                 RunColour.entries.single { it.rgb == rgb }
             }
-
-    @Test
-    fun drawsTheWholeRouteAsOneLine() = runTest {
-        val screen = assertIs<ResortScreen.Ready>(load())
-        val feature = Json.parseToJsonElement(screen.routeGeoJson).jsonObject.getValue("features").jsonArray.single()
-        val geometry = feature.jsonObject.getValue("geometry").jsonObject
-        assertEquals("LineString", geometry.getValue("type").jsonPrimitive.content)
-
-        val line = geometry.getValue("coordinates").jsonArray.map { point ->
-            val (longitude, latitude) = point.jsonArray.map { it.jsonPrimitive.double }
-            Point(longitude, latitude)
-        }
-        assertEquals(routeLine(realResort.findRoute()!!), line)
-        assertEquals(realResort.route.start, line.first())
-        assertEquals(realResort.route.end, line.last())
-    }
 
     @Test
     fun offersToTryAgainWhenThePackageIsUnreadable() = runTest {
@@ -174,14 +144,6 @@ class ResortLoaderTest {
     }
 
     @Test
-    fun stillShowsTheResortWithoutARoute() = runTest {
-        val screen = assertIs<ResortScreen.Ready>(load(PackageFault.NO_ROUTE))
-        assertEquals(emptyList(), screen.steps)
-        assertEquals(realResort.runs.size, screen.runs.size)
-        assertEquals("""{"type":"FeatureCollection","features":[]}""", screen.routeGeoJson)
-    }
-
-    @Test
     fun asksForTheFontFromTheWebOnlyWithThatFault() = runTest {
         val normal = assertIs<ResortScreen.Ready>(load())
         assertTrue("https://" !in normal.mapStyle)
@@ -198,11 +160,14 @@ class ResortLoaderTest {
 
     @Test
     fun aNormalLaunchReplacesABrokenPackage() = runTest {
-        load(PackageFault.NO_ROUTE)
+        assertEquals("No route found. Try another start or end.", exampleRoute(load(PackageFault.NO_ROUTE)).status)
         val screen = assertIs<ResortScreen.Ready>(load())
         assertEquals("Copied this launch", screen.loadedFrom)
-        assertTrue(screen.steps.isNotEmpty())
+        assertEquals("8 steps", exampleRoute(screen).status)
     }
+
+    private suspend fun exampleRoute(screen: ResortScreen): RoutePlan = assertIs<ResortScreen.Ready>(screen).search
+        .chooseStart("Bottom of Médran 2").chooseEnd("Bottom of Mayentzet").withRouteFound().route
 
     @Test
     fun refusesAnUnknownFault() {
