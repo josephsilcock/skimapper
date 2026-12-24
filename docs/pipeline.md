@@ -27,6 +27,6 @@ When a run needs you, it stops and Claude Code tells you why. Answer in the chat
 
 GitHub enforces that changes to `main` go through a pull request, with no force pushes. It does **not** enforce the agents' review, so the workflow is the only thing holding back an unapproved merge.
 
-CI tests the core and the Android app when a pull request could affect them. The `Protect main` ruleset won't allow a merge until its "Core and Android app" check passes or is skipped because nothing relevant changed.
+CI tests the core and the Android app when a pull request could affect them, and the resort job every time. The `Protect main` ruleset won't allow a merge until its "Core and Android app" check passes or is skipped because nothing relevant changed.
 
 The iPhone job is [skipped for now](features/019-iphone-job-in-ci.md). Until it is back, a pull request that could affect the iPhone app needs to pass the [iPhone checks](development.md#tests) on a Mac before merging. GitHub can't enforce that, so the implementer records the result in the pull request and the lead reviewer checks it.

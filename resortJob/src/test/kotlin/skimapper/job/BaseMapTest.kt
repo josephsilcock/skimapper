@@ -1,0 +1,144 @@
+package skimapper.job
+
+import java.nio.file.Path
+import kotlin.io.path.createTempDirectory
+import kotlin.io.path.exists
+import kotlin.io.path.listDirectoryEntries
+import kotlin.io.path.name
+import kotlin.io.path.readBytes
+import kotlin.io.path.readLines
+import kotlin.io.path.writeBytes
+import kotlin.io.path.writeText
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+
+class BaseMapTest {
+    private val workspace = Workspace()
+    private val output get() = workspace.output.joinToString("\n")
+    private val folder = createTempDirectory("pretend-pmtiles")
+    private val requests = folder.resolve("requests")
+
+    /** What the pretend tool gives as the new base map. */
+    private val answer = folder.resolve("answer")
+
+    init {
+        workspace.resortInTrialArea()
+        answer.writeBytes(workspace.trialBaseMap)
+    }
+
+    /** Stands in for go-pmtiles. It writes down its arguments, then runs [action]. */
+    private fun tool(action: String = "cp '$answer' \"$3\""): Path = folder.resolve("pmtiles").also {
+        it.writeText("#!/bin/sh\necho \"$1 $2 $4 $#\" >> '$requests'\n$action\n")
+        it.toFile().setExecutable(true)
+    }
+
+    private fun cut(tool: Path = tool(), id: String = "test", date: String = "20261223") =
+        workspace.run("base-map", id, "--pmtiles", tool.toString(), "--date", date)
+
+    private fun saved(id: String = "test") = workspace.data.resolve(".base-maps/$id.pmtiles")
+
+    /** Checks that the command fails and leaves the old base map, and nothing else, in the folder. */
+    private fun assertKeepsTheOldOne(vararg messages: String, cut: () -> Int) {
+        val old = "old".encodeToByteArray()
+        workspace.baseMap(bytes = old)
+        assertEquals(1, cut(), output)
+        for (message in messages) assertContains(output, message)
+        assertContains(output, "The old base map is still there")
+        assertContentEquals(old, saved().readBytes())
+        assertEquals(listOf("test.pmtiles"), workspace.data.resolve(".base-maps").listDirectoryEntries().map { it.name })
+    }
+
+    @Test
+    fun asksForTheBuildAndTheAreaWithItsMargin() {
+        workspace.baseMap(bytes = "old".encodeToByteArray())
+        assertEquals(0, cut(), output)
+        assertEquals(
+            listOf("extract https://build.protomaps.com/20261223.pmtiles --bbox=7.19,46.064,7.282,46.122 4"),
+            requests.readLines(),
+        )
+        assertContentEquals(workspace.trialBaseMap, saved().readBytes())
+    }
+
+    @Test
+    fun cutsEveryResortAndCarriesOnAfterAFailure() {
+        workspace.resortInTrialArea("other", area = trialArea.copy(west = 7.2))
+        assertEquals(1, workspace.run("base-map", "--pmtiles", tool().toString(), "--date", "20261223"))
+        assertContains(output, "other failed. The new base map can't be used: it covers a different area")
+        assertContains(output, "Not cut: other")
+        assertEquals(2, requests.readLines().size)
+        assertContentEquals(workspace.trialBaseMap, saved().readBytes())
+        assertFalse(saved("other").exists())
+    }
+
+    @Test
+    fun aFailedDownloadKeepsTheOldBaseMap() =
+        assertKeepsTheOldOne("go-pmtiles said:\n  no such  [2Jhost\n", "keeps daily builds for about a week", "try a newer date") {
+            cut(tool("cp '$answer' \"$3\"; printf 'no such \\033[2Jhost\\n' >&2; exit 1"))
+        }
+
+    @Test
+    fun anUnusableFileKeepsTheOldBaseMap() {
+        answer.writeBytes(workspace.trialBaseMap.copyOf(1_000_000))
+        assertKeepsTheOldOne("The new base map can't be used: it is cut short") { cut() }
+        assertKeepsTheOldOne("couldn't be cut") { cut(tool("exit 0")) }
+    }
+
+    @Test
+    fun saysWhereToGetTheTool() {
+        assertEquals(1, cut(folder.resolve("missing")))
+        assertContains(output, "docs/development.md")
+        assertEquals(1, cut(folder))
+        assertContains(output, "docs/development.md")
+        val broken = folder.resolve("broken").also { it.writeText("#!/no/such/program\n") }
+        broken.toFile().setExecutable(true)
+        assertEquals(1, cut(broken))
+        assertContains(output, "can't be run")
+        assertContains(output, "docs/development.md")
+    }
+
+    @Test
+    fun needsAToolARealDateAndAKnownResort() {
+        assertEquals(1, workspace.run("base-map", "test", "--date", "20261223"))
+        assertContains(output, "Usage")
+        assertEquals(1, workspace.run("base-map", "test", "--pmtiles", tool().toString()))
+        assertContains(output, "Usage")
+        for (date in listOf("2026-12-23", "20261340", "../x")) {
+            assertEquals(1, cut(date = date))
+            assertContains(output, "The date must be like 20261223")
+        }
+        assertEquals(1, cut(id = "../test"))
+        assertContains(output, "The ones with settings are: test")
+        assertFalse(requests.exists())
+    }
+
+    @Test
+    fun checksTheHeader() {
+        val good = workspace.trialBaseMap
+        val file = folder.resolve("changed.pmtiles")
+        fun check(bytes: ByteArray) = checkBaseMap(file.also { it.writeBytes(bytes) }, trialArea)
+        assertEquals(46.122, check(good).north)
+
+        for ((bytes, message) in listOf(
+            ByteArray(0) to "isn't a PMTiles file",
+            good.copyOf(100) to "isn't a PMTiles file",
+            good.with(0, 'X'.code) to "isn't a PMTiles file",
+            good.with(7, 2) to "version 2",
+            good.with(99, 2) to "aren't vector tiles",
+            good.with(100, 1) to "zooms 1 to 15",
+            good.with(101, 14) to "zooms 0 to 14",
+            good.copyOf(good.size - 1) to "cut short",
+            good + 0 to "its header says ${good.size}",
+            good.withLong(56, Long.MAX_VALUE) to "cut short or damaged",
+            good.withLong(56, -1) to "cut short or damaged",
+            good.withLong(64, Long.MAX_VALUE) to "cut short or damaged",
+            good.withLong(24, 5) to "cut short or damaged",
+            good.with(110, 0) to "covers a different area",
+        )) {
+            assertContains(assertFailsWith<JobException>(message) { check(bytes) }.message.orEmpty(), message)
+        }
+    }
+}
