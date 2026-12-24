@@ -1,12 +1,12 @@
 # Development
 
-Both apps show one small resort, to [prove the stack](features/017-prove-the-stack.md). They can [search](features/003-search.md) for its runs and lifts, and [plot a route](features/004-plot-route.md) between them.
+Both apps show one small resort, to [prove the stack](features/017-prove-the-stack.md). They can [search](features/003-search.md) for its runs and lifts, and [plot a route](features/004-plot-route.md) between them, within a [limit on how hard the runs are](features/005-difficulty-limits.md).
 
 ## Layout
 
 | Folder | Contents |
 |---|---|
-| `core/` | The shared Kotlin core: storing and reading the resort, finding the route, searching, and the state and wording of the screen |
+| `core/` | The shared Kotlin core: storing and reading the resort and the difficulty limit, finding the route, searching, and the state and wording of the screen |
 | `androidApp/` | The Android app |
 | `iosApp/` | The iPhone app. `project.yml` describes the Xcode project, which isn't committed |
 | `resorts/verbier/` | The resort package. Both apps include this one copy |
@@ -106,7 +106,7 @@ adb shell am start -S -n io.github.josephsilcock.skimapper/skimapper.android.Mai
 xcrun simctl launch --terminate-running-process booted io.github.josephsilcock.skimapper -breakPackage no-route
 ```
 
-The next launch without an option puts the good package back.
+The next launch without an option puts the good package back. The difficulty limit isn't part of the package, so it stays as it was last chosen. To clear it, choose "No limit", or delete the app.
 
 ## Check it on real phones
 
@@ -114,9 +114,9 @@ Simulators can't prove that this works with no signal on a mountain. Repeat this
 
 1. Connect the phone and install the app as described above, without opening it. For the iPhone, use Product > Build in Xcode, then add the built app to the phone in Window > Devices and Simulators.
 2. Turn on airplane mode. Check that Wi-Fi and Bluetooth are off too.
-3. Open the app. The base map, runs, lifts and icons should all appear. Under Route, choose the bottom of Médran 2 as the start and the bottom of Mayentzet as the end. The route should appear on the map with its steps in the list, and run names once you zoom in. Diagnostics should say "Copied this launch". If the iPhone won't open the app because the developer isn't trusted or can't be verified, go online, trust it in Settings, open it once, and carry on from step 4.
+3. Open the app. The base map, runs, lifts and icons should all appear. Under Route, check that Hardest runs says "No limit", and choose it if it doesn't. Choose the bottom of Médran 2 as the start and the bottom of Mayentzet as the end. The route should appear on the map with its steps in the list, and run names once you zoom in. Diagnostics should say "Copied this launch". If the iPhone won't open the app because the developer isn't trusted or can't be verified, go online, trust it in Settings, open it once, and carry on from step 4.
 4. Restart the phone, leaving airplane mode on.
-5. Open the app again, choose the same start and end, and check the same things. Diagnostics should say "Already stored" and 0 network requests.
+5. Open the app again, check that Hardest runs still says "No limit", choose the same start and end, and check the same things. Diagnostics should say "Already stored" and 0 network requests.
 6. Pan and zoom around the resort. Nothing should be missing, and movement should be smooth.
 7. Record the phone model, system version and result in the table under [Prove this first](decisions/001-tech-stack.md#prove-this-first). If something failed, take a screenshot of the map and diagnostics.
 

@@ -1,0 +1,11 @@
+# Opens the choices of the hardest runs that routes may use.
+appId: io.github.josephsilcock.skimapper
+---
+# To the top of the list first, so that the button is always well below its upper edge.
+- scrollUntilVisible: { element: { id: route-start }, direction: UP, timeout: 60000, speed: 80 }
+- swipe: { from: { id: list }, direction: DOWN }
+- scrollUntilVisible: { element: { id: route-limit }, speed: 15 }
+# A button that is mostly hidden can count as visible and miss its tap, so bring all of it up into view.
+- swipe: { start: "50%,75%", end: "50%,67%", duration: 1000 }
+- tapOn: { id: route-limit }
+- assertVisible: { id: limit-none }

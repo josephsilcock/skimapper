@@ -1,0 +1,33 @@
+# Expects no limit to have been chosen, and leaves it that way.
+appId: io.github.josephsilcock.skimapper
+---
+- runFlow: open-limits.yaml
+- assertVisible: "No limit"
+- runFlow:
+    file: check-limit-choice.yaml
+    env: { CHOICE: limit-novice, WORDS: "Green \\(novice\\)", ABOVE: limit-none }
+- runFlow:
+    file: check-limit-choice.yaml
+    env: { CHOICE: limit-easy, WORDS: "Blue \\(easy\\)", ABOVE: limit-novice }
+- runFlow:
+    file: check-limit-choice.yaml
+    env: { CHOICE: limit-intermediate, WORDS: "Red \\(intermediate\\)", ABOVE: limit-easy }
+- runFlow:
+    file: check-limit-choice.yaml
+    env: { CHOICE: limit-advanced, WORDS: "Black \\(advanced\\)", ABOVE: limit-intermediate }
+
+# Only the current one is marked. Closing the choices any other way changes nothing.
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - assertVisible: { id: limit-none, checked: true }
+      - assertVisible: { id: limit-advanced, checked: false }
+      - back
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - assertVisible: { id: limit-none, selected: true }
+      - assertVisible: { id: limit-advanced, selected: false }
+      - tapOn: { point: "50%,20%" }
+- assertNotVisible: { id: limit-none }
+- assertVisible: { id: route-limit, text: "Hardest runs, No limit" }

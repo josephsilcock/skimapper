@@ -55,6 +55,8 @@ private struct ResortView: View {
     @State private var search: SearchState
     /// The identifier of the element that VoiceOver is on, if it shows a choice.
     @AccessibilityFocusState private var focused: String?
+    /// Whether the route is being found for a new limit. VoiceOver stays on the limit's button then.
+    @State private var isLimitNew = false
 
     init(resort: ResortScreenReady) {
         self.resort = resort
@@ -73,7 +75,7 @@ private struct ResortView: View {
             }
         }
         .task(id: search.route.request.map { ObjectIdentifier($0) }) {
-            // The core ignores the answer if an end has changed meanwhile. Finding a route never fails.
+            // The core ignores the answer if an end or the limit has changed meanwhile. Finding a route never fails.
             guard let request = search.route.request, let answer = try? await request.find() else { return }
             search = search.answered(answer: answer)
         }
@@ -135,6 +137,7 @@ private struct ResortView: View {
             // A new list starts at the top, where the choice is shown.
             .id(search.choice.map { ObjectIdentifier($0) })
             .onChange(of: search.choice) { _, choice in
+                isLimitNew = false
                 Task {
                     // VoiceOver chooses an item of its own when search closes, so wait until it has.
                     try? await Task.sleep(for: .milliseconds(500))
@@ -142,10 +145,29 @@ private struct ResortView: View {
                 }
             }
             .onChange(of: search.route.status) { _, status in
+                if isLimitNew {
+                    announceResult()
+                    return
+                }
                 // Until VoiceOver is on the status it will read the new words when it gets there.
                 guard let status, focused == ElementId.shared.ROUTE_STATUS else { return }
                 AccessibilityNotification.Announcement(status).post()
             }
+    }
+
+    /// Says what came of a new limit, but not that the route is being found.
+    private func announceResult() {
+        let route = search.route
+        guard let status = route.status, route.request == nil else { return }
+        isLimitNew = false
+        Task {
+            // VoiceOver reads the limit's button when the menu closes, which would cut this short.
+            try? await Task.sleep(for: .milliseconds(500))
+            guard search.route === route else { return }
+            var announcement = AttributedString(status)
+            announcement.accessibilitySpeechAnnouncementPriority = .high
+            AccessibilityNotification.Announcement(announcement).post()
+        }
     }
 
     private var rows: some View {
@@ -183,8 +205,9 @@ private struct ResortView: View {
     /// One row, because VoiceOver can only be moved to something in a row that is on the screen.
     private var routeChoices: some View {
         VStack(alignment: .leading, spacing: 8) {
-            endButton(search.route.startButton) { search = search.openedForStart() }
-            endButton(search.route.endButton) { search = search.openedForEnd() }
+            routeButton(search.route.startButton) { search = search.openedForStart() }
+            routeButton(search.route.endButton) { search = search.openedForEnd() }
+            limitMenu
             if let status = search.route.status {
                 Text(status)
                     .accessibilityIdentifier(ElementId.shared.ROUTE_STATUS)
@@ -200,22 +223,51 @@ private struct ResortView: View {
         }
     }
 
-    private func endButton(_ button: EndButton, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading) {
-                Text(button.heading).font(.footnote)
-                Text(button.title)
-                if let detail = button.detail {
-                    Text(detail).font(.footnote)
+    private var limitMenu: some View {
+        let choices = search.route.limitChoices
+        let current = Binding {
+            choices.first { $0.isCurrent }?.id
+        } set: { id in
+            guard let choice = choices.first(where: { $0.id == id }), !choice.isCurrent else { return }
+            search = search.limited(choice: choice)
+            isLimitNew = search.route.request != nil
+        }
+        return Menu {
+            Picker(search.route.limitButton.heading, selection: current) {
+                ForEach(choices, id: \.id) { choice in
+                    Text(choice.words)
+                        .accessibilityIdentifier(choice.id)
+                        .tag(Optional(choice.id))
                 }
             }
-            .padding(.vertical, 8)
-            .searchBox()
+        } label: {
+            routeButtonLabel(search.route.limitButton)
         }
+        .menuOrder(.fixed) // Otherwise the choices are upside down when the menu opens upwards.
+        .menuStyle(.button)
         .buttonStyle(.plain)
-        .accessibilityLabel(button.label)
-        .accessibilityIdentifier(button.id)
-        .accessibilityFocused($focused, equals: button.id)
+        .accessibilityLabel(search.route.limitButton.label)
+        .accessibilityIdentifier(search.route.limitButton.id)
+    }
+
+    private func routeButtonLabel(_ button: RouteButton) -> some View {
+        VStack(alignment: .leading) {
+            Text(button.heading).font(.footnote)
+            Text(button.title)
+            if let detail = button.detail {
+                Text(detail).font(.footnote)
+            }
+        }
+        .padding(.vertical, 8)
+        .searchBox()
+    }
+
+    private func routeButton(_ button: RouteButton, action: @escaping () -> Void) -> some View {
+        Button(action: action) { routeButtonLabel(button) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(button.label)
+            .accessibilityIdentifier(button.id)
+            .accessibilityFocused($focused, equals: button.id)
     }
 
     private func rows(_ rows: [ListRow]) -> some View {

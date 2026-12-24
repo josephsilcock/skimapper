@@ -19,6 +19,8 @@ object Wording {
     const val TO = "To"
     const val CHOOSE_START = "Choose a start"
     const val CHOOSE_END = "Choose an end"
+    internal const val HARDEST_RUNS = "Hardest runs"
+    internal const val NO_LIMIT = "No limit"
     const val CLEAR_ROUTE = "Clear route"
     internal const val FINDING_ROUTE = "Finding a route…"
     internal const val NO_ROUTE = "No route found. Try another start or end."
@@ -55,6 +57,9 @@ object Wording {
 
     internal fun bottomOf(name: String): String = "Bottom of $name"
 
+    internal fun noRouteWithin(limit: String, helpful: String): String =
+        "No route without runs harder than $limit. There is one if you choose $helpful."
+
     internal fun stepCount(count: Int): String = if (count == 1) "1 step" else "$count steps"
 
     internal fun numbered(number: Int, step: String): String = "$number. $step"
@@ -73,6 +78,7 @@ object ElementId {
     const val LIST = "list"
     const val ROUTE_START = "route-start"
     const val ROUTE_END = "route-end"
+    const val ROUTE_LIMIT = "route-limit"
     const val ROUTE_STATUS = "route-status"
     const val CLEAR_ROUTE = "clear-route"
     const val SEARCH = "search"

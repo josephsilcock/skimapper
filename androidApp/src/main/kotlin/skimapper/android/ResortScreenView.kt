@@ -30,9 +30,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,6 +52,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -56,22 +60,29 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import skimapper.core.ElementId
-import skimapper.core.EndButton
 import skimapper.core.KeyEntry
 import skimapper.core.KeyLine
+import skimapper.core.LimitChoice
 import skimapper.core.ListRow
 import skimapper.core.MapCamera
 import skimapper.core.MapState
 import skimapper.core.ResortScreen
+import skimapper.core.RouteButton
+import skimapper.core.RoutePlan
 import skimapper.core.SearchState
 import skimapper.core.Wording
 import skimapper.core.diagnosticRows
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun ResortScreenView(
@@ -217,21 +228,38 @@ private fun Modifier.takesFocus(chosen: FocusRequester, search: SearchState, id:
 @Composable
 private fun RouteChoices(search: SearchState, onSearch: (SearchState) -> Unit, chosen: FocusRequester) {
     val route = search.route
+    // TalkBack misses a result that arrives while the menu is closing, so it gets it once it is back on the button.
+    var isResultHeld by remember { mutableStateOf(false) }
+    val isMenuClosed = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(isResultHeld, isMenuClosed, route.request) {
+        if (isResultHeld && isMenuClosed && route.request == null) {
+            delay(500.milliseconds)
+            isResultHeld = false
+        }
+    }
+
     Column {
         Heading(Wording.ROUTE_HEADING)
-        EndButtonView(route.startButton, Modifier.takesFocus(chosen, search, route.startButton.id)) {
+        RouteButtonView(route.startButton, Modifier.takesFocus(chosen, search, route.startButton.id)) {
             onSearch(search.openedForStart())
         }
-        EndButtonView(route.endButton, Modifier.takesFocus(chosen, search, route.endButton.id)) {
+        RouteButtonView(route.endButton, Modifier.takesFocus(chosen, search, route.endButton.id)) {
             onSearch(search.openedForEnd())
+        }
+        LimitPicker(route) {
+            isResultHeld = true
+            onSearch(search.limited(it))
         }
         route.status?.let {
             Text(
                 it,
                 Modifier
                     .takesFocus(chosen, search, ElementId.ROUTE_STATUS)
-                    .testTag(ElementId.ROUTE_STATUS)
-                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .clearAndSetSemantics {
+                        testTag = ElementId.ROUTE_STATUS
+                        liveRegion = LiveRegionMode.Polite
+                        contentDescription = if (isResultHeld) "" else it
+                    }
                     .padding(16.dp, 8.dp),
             )
         }
@@ -245,7 +273,37 @@ private fun RouteChoices(search: SearchState, onSearch: (SearchState) -> Unit, c
 }
 
 @Composable
-private fun EndButtonView(button: EndButton, modifier: Modifier, onClick: () -> Unit) {
+private fun LimitPicker(route: RoutePlan, onChoose: (LimitChoice) -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    Box {
+        RouteButtonView(route.limitButton, Modifier) { isOpen = true }
+        DropdownMenu(
+            expanded = isOpen,
+            onDismissRequest = { isOpen = false },
+            // The menu is a window of its own, so it doesn't get this from the screen.
+            Modifier.semantics { testTagsAsResourceId = true },
+            offset = DpOffset(16.dp, 0.dp),
+        ) {
+            for (choice in route.limitChoices) {
+                DropdownMenuItem(
+                    text = { Text(choice.words) },
+                    onClick = {
+                        isOpen = false
+                        if (!choice.isCurrent) onChoose(choice)
+                    },
+                    Modifier.testTag(choice.id).semantics {
+                        role = Role.RadioButton
+                        selected = choice.isCurrent
+                    },
+                    leadingIcon = { RadioButton(choice.isCurrent, onClick = null) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RouteButtonView(button: RouteButton, modifier: Modifier, onClick: () -> Unit) {
     val shape = MaterialTheme.shapes.medium
     Column(
         modifier

@@ -7,6 +7,7 @@ appId: io.github.josephsilcock.skimapper
     arguments:
       blockNetwork: "true"
 - runFlow: steps/check-opening.yaml
+- runFlow: steps/check-limit-choices.yaml
 
 # The list goes on to every lift and run, including the ones without names. Scrolling is slow so as not to pass them.
 - scrollUntilVisible:
@@ -61,6 +62,7 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: steps/choose-route.yaml
 - runFlow: steps/check-route.yaml
 - runFlow: steps/check-route-ends.yaml
+- runFlow: steps/check-limit.yaml
 - runFlow: steps/choose-route.yaml
 - runFlow: steps/zoom-in.yaml
 - runFlow:
