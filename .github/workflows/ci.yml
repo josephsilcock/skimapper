@@ -94,7 +94,7 @@ jobs:
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "cmdline-tools;$ANDROID_TOOLS_VERSION" emulator platform-tools "$image" > /dev/null
           # The runner's own avdmanager is too old for versions like 37.2, and writes android-0 as the target.
-          echo no | "$ANDROID_HOME/cmdline-tools/$ANDROID_TOOLS_VERSION/bin/avdmanager" \
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" \
             create avd --name ci --package "$image" --device pixel_6
           actual=$(sed -n 's/^target=//p' "$ANDROID_AVD_HOME/ci.ini")
           echo "The emulated device has target=$actual"
