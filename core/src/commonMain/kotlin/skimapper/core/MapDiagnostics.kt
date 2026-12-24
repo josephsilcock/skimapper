@@ -6,6 +6,7 @@ import kotlin.math.roundToLong
 object MapSource {
     const val RESORT = "resort"
     const val ROUTE = "route"
+    const val ROUTE_ENDS = "route-ends"
     const val HIGHLIGHT = "highlight"
 }
 
@@ -26,6 +27,7 @@ enum class MapPart(
     LABELS("Labels", "drawn-labels", listOf("run-labels", "lift-labels"), needsEveryLayer = true),
     ICONS("Icons", "drawn-icons", listOf("lift-icons")),
     ROUTE("Route", "drawn-route", listOf("route")),
+    ROUTE_ENDS("Route ends", "drawn-route-ends", listOf("route-ends", "route-end-labels"), needsEveryLayer = true),
     HIGHLIGHT("Highlight", "drawn-highlight", listOf("highlight-edge", "highlight"), needsEveryLayer = true),
     ;
 

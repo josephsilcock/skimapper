@@ -150,6 +150,102 @@ class SearchTest {
     }
 
     @Test
+    fun givesTheEndToStartFromFirst() {
+        val resort = resortOf(
+            runs = listOf(run("run-a", at(0, 1), at(1, 1), at(1, 0), name = "Same")),
+            lifts = listOf(Lift("lift-a", "Same", listOf(at(0, 0), at(0, 1)))),
+        )
+        val ends = ResortSearch(resort).findEnds("same")
+        assertEquals(
+            listOf(
+                ListRow("result-lift-a-bottom", "Bottom of Same", "Lift"),
+                ListRow("result-lift-a-top", "Top of Same", "Lift"),
+                ListRow("result-run-a-top", "Top of Same", "Run, Blue (easy)"),
+                ListRow("result-run-a-bottom", "Bottom of Same", "Run, Blue (easy)"),
+            ),
+            ends.map { it.row },
+        )
+        assertEquals(listOf(at(0, 0), at(0, 1), at(0, 1), at(1, 0)), ends.map { it.point })
+    }
+
+    /** The top and bottom of a run made of these lines. */
+    private fun endsOf(vararg lines: List<Point>): List<Point?> {
+        val pieces = lines.mapIndexed { index, line -> run("piece-$index", *line.toTypedArray(), name = "Run") }
+        return ResortSearch(resortOf(pieces)).findEnds("run").map { it.point }
+    }
+
+    @Test
+    fun aRunInOnePieceGoesFromItsFirstPointToItsLast() {
+        assertEquals<List<Point?>>(listOf(at(0, 5), at(3, 0)), endsOf(listOf(at(0, 5), at(1, 2), at(3, 0))))
+    }
+
+    @Test
+    fun joinedPiecesGoFromTheFirstToTheLastWhateverTheirOrderInTheFile() {
+        val upper = listOf(at(0, 9), at(0, 6))
+        val middle = listOf(at(0, 6), at(0, 3))
+        val lower = listOf(at(0, 3), at(0, 0))
+        for (order in listOf(arrayOf(upper, middle, lower), arrayOf(lower, upper, middle))) {
+            assertEquals<List<Point?>>(listOf(at(0, 9), at(0, 0)), endsOf(*order))
+        }
+    }
+
+    @Test
+    fun separatePiecesUseTheLongestOne() {
+        // They cross, so they are one result, but they share no point where a skier could change.
+        val short = listOf(at(-1, 5), at(1, 5))
+        val long = listOf(at(0, 6), at(0, 0))
+        assertEquals<List<Point?>>(listOf(at(0, 6), at(0, 0)), endsOf(short, long))
+    }
+
+    @Test
+    fun aBranchingRunUsesTheLongestWayDown() {
+        val trunk = listOf(at(0, 9), at(0, 6), at(0, 3))
+        val fromPartWay = listOf(at(0, 6), at(5, 0))
+        val fromTheEnd = listOf(at(0, 3), at(0, 1))
+        assertEquals<List<Point?>>(listOf(at(0, 9), at(5, 0)), endsOf(trunk, fromPartWay, fromTheEnd))
+    }
+
+    @Test
+    fun piecesThatPartAndMeetAgainCountTheirShortestWay() {
+        // The long way round would make the first way down longer, but nobody has to take it.
+        val top = listOf(at(0, 9), at(0, 6))
+        val direct = listOf(at(0, 6), at(0, 3))
+        val longWayRound = listOf(at(0, 6), at(9, 6), at(9, 3), at(0, 3))
+        val otherBranch = listOf(at(0, 6), at(-5, 1))
+        assertEquals<List<Point?>>(listOf(at(0, 9), at(-5, 1)), endsOf(top, direct, longWayRound, otherBranch))
+    }
+
+    @Test
+    fun aLoopUsesItsLongestPieceOrStartsAndEndsAtOnePoint() {
+        val short = listOf(at(0, 0), at(0, 3))
+        val long = listOf(at(0, 3), at(4, 3), at(0, 0))
+        assertEquals<List<Point?>>(listOf(at(0, 3), at(0, 0)), endsOf(short, long))
+        assertEquals<List<Point?>>(listOf(at(0, 0), at(0, 0)), endsOf(listOf(at(0, 0), at(3, 0), at(3, 3), at(0, 0))))
+    }
+
+    @Test
+    fun aTieUsesTheFirstInFileOrder() {
+        val left = listOf(at(0, 5), at(-3, 0))
+        val right = listOf(at(0, 5), at(3, 0))
+        assertEquals<List<Point?>>(listOf(at(0, 5), at(-3, 0)), endsOf(left, right))
+        assertEquals<List<Point?>>(listOf(at(0, 5), at(3, 0)), endsOf(right, left))
+    }
+
+    @Test
+    fun findsTheEndsOfVerbiersRunsAndLifts() {
+        val search = ResortSearch(realResort)
+        fun titles(text: String) = search.findEnds(text).map { it.row.title }
+        assertEquals(
+            listOf(
+                "Top of Medran", "Bottom of Medran", "Bottom of Médran 2", "Top of Médran 2",
+                "Bottom of Médran 4", "Top of Médran 4",
+            ),
+            titles("medran"),
+        )
+        assertEquals("result-lift-medran-2-bottom", search.findEnds("medran 2").first().row.id)
+    }
+
+    @Test
     fun findsNothingInAResortWithoutNames() {
         assertEquals(emptyList(), runsNamed(null, null).found("unnamed"))
         assertEquals(emptyList(), runsNamed(null, null).found("run"))

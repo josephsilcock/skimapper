@@ -1,6 +1,6 @@
 # Development
 
-Both apps show one small resort and one fixed route, to [prove the stack](features/017-prove-the-stack.md), and [search](features/003-search.md) for its runs and lifts.
+Both apps show one small resort, to [prove the stack](features/017-prove-the-stack.md). They can [search](features/003-search.md) for its runs and lifts, and [plot a route](features/004-plot-route.md) between them.
 
 ## Layout
 
@@ -102,7 +102,7 @@ gh actions-lock --no-narrow
 
 ## Debug builds
 
-The list ends with a diagnostics section, which says where the resort was loaded from, which parts of the map are drawn in the current view, how many network requests the map has tried to make, and the map's zoom and centre. Labels count as drawn only if both run names and lift names are in view, so it can say "Labels: not drawn" until you zoom in. "Highlight: drawn" means that the run or lift chosen from search is highlighted in view. Release builds don't have it, and ignore these launch options:
+The list ends with a diagnostics section, which says where the resort was loaded from, which parts of the map are drawn in the current view, how many network requests the map has tried to make, and the map's zoom and centre. Labels count as drawn only if both run names and lift names are in view, so it can say "Labels: not drawn" until you zoom in. "Route ends: drawn" means that a marker at an end of the route is in view with its label. "Highlight: drawn" means that the run or lift chosen from search is highlighted in view. Release builds don't have it, and ignore these launch options:
 
 | Option | Value | Effect |
 |---|---|---|
@@ -110,7 +110,7 @@ The list ends with a diagnostics section, which says where the resort was loaded
 | `breakPackage` | `unreadable` | The package fails its checksum |
 | | `unreadable-once` | The same, but only for the first load, so **Try again** works |
 | | `empty` | The resort has no runs or lifts |
-| | `no-route` | The resort has no walking links, so there is no route |
+| | `no-route` | The resort has no walking links, so most routes can't be found |
 | | `broken-style` | The map style isn't valid |
 | | `online-font` | The map style asks for its font from `example.invalid`, a web address that can't exist, to check that requests are counted. Names aren't drawn |
 | `country` | Such as `US` | Uses that country's difficulty colours and words, whatever the resort's country is. The stored package doesn't change |
@@ -128,9 +128,9 @@ Simulators can't prove that this works with no signal on a mountain. Repeat this
 
 1. Connect the phone and install the app as described above, without opening it. For the iPhone, use Product > Build in Xcode, then add the built app to the phone in Window > Devices and Simulators.
 2. Turn on airplane mode. Check that Wi-Fi and Bluetooth are off too.
-3. Open the app. The base map, runs, lifts, icons and route should all appear, and run names once you zoom in. Diagnostics should say "Copied this launch". If the iPhone won't open the app because the developer isn't trusted or can't be verified, go online, trust it in Settings, open it once, and carry on from step 4.
+3. Open the app. The base map, runs, lifts and icons should all appear. Under Route, choose the bottom of Médran 2 as the start and the bottom of Mayentzet as the end. The route should appear on the map with its steps in the list, and run names once you zoom in. Diagnostics should say "Copied this launch". If the iPhone won't open the app because the developer isn't trusted or can't be verified, go online, trust it in Settings, open it once, and carry on from step 4.
 4. Restart the phone, leaving airplane mode on.
-5. Open the app again and check the same things. Diagnostics should say "Already stored" and 0 network requests.
+5. Open the app again, choose the same start and end, and check the same things. Diagnostics should say "Already stored" and 0 network requests.
 6. Pan and zoom around the resort. Nothing should be missing, and movement should be smooth.
 7. Record the phone model, system version and result in the table under [Prove this first](decisions/001-tech-stack.md#prove-this-first). If something failed, take a screenshot of the map and diagnostics.
 
@@ -406,7 +406,7 @@ The examples in `formats/examples/` keep the TypeScript and Kotlin sides the sam
 | File | Contents |
 |---|---|
 | `manifest.json` | The package's version, and a SHA-256 checksum for each file. In the job's packages, `baseMapArea` also gives the area that the base map covers, in degrees |
-| `resort.json` | The resort's country, runs, lifts, walking links, the route's ends and the credit. Published under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) |
+| `resort.json` | The resort's country, runs, lifts, walking links, the ends of an example route for the tests, and the credit. Published under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `basemap.pmtiles` | The base map |
 | `style.json` | The map style. The core replaces `{package}` with the folder the package is stored in |
 | `fonts/` | Noto Sans, characters 0 to 255, under the SIL Open Font License |
@@ -444,7 +444,7 @@ The package in `resorts/verbier/`, which both apps include, is a trial that was 
 
 ## Things to know about MapLibre
 
-- **The camera's limit** differs. iPhone keeps the whole view inside the base map, but Android keeps only the centre inside it. At the edge, Android can show a strip of plain background.
+- **The camera's limit:** both apps keep only the map's centre inside the base map, so plain background can show at its edge. Android has a setting for this. iPhone's nearest one, `maximumScreenBounds`, keeps the whole view inside, which zooms in too far to show a long route in landscape. So `ResortMap.swift` lets the map move past the edge, then slides it back when it stops.
 - **Android** uses the OpenGL build, `android-sdk-opengl`. The default build needs Vulkan, which some Android 8 phones don't have.
 - **Android's** library asks for location and network permissions. The app's manifest removes all but the one for checking whether there is a connection. Feature 007 will need to put `INTERNET` back.
 - **iPhone:** a style given when the map view is created loads before the view can have a delegate, so its events are lost. Setting `styleJSON` to something that isn't JSON crashes the app. `ResortMap.swift` deals with both.

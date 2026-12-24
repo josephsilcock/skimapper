@@ -19,7 +19,7 @@ class SearchStateTest {
     private fun SearchState.choose(text: String) = opened().typed(text).let { it.chosen(it.results.first()) }
 
     private fun SearchState.highlighted() =
-        Json.parseToJsonElement(focus.highlightGeoJson).jsonObject.getValue("features").jsonArray.size
+        Json.parseToJsonElement(overlay.geoJson.getValue(MapSource.HIGHLIGHT)).jsonObject.getValue("features").jsonArray.size
 
     @Test
     fun startsClosedWithTheWholeResortInView() {
@@ -62,7 +62,7 @@ class SearchStateTest {
 
         val cancelled = searching.cancelled()
         assertFalse(cancelled.isOpen)
-        assertSame(chosen.selected, cancelled.selected)
+        assertEquals(chosen.selected, cancelled.selected)
         assertSame(chosen.focus, cancelled.focus)
         assertEquals("", cancelled.opened().text)
         assertEquals(emptyList(), cancelled.opened().results)
