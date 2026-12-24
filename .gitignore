@@ -25,3 +25,10 @@ build/
 local.properties
 DerivedData/
 iosApp/SkiMapper.xcodeproj/
+
+# OpenSkiData's files, downloaded by the resort job
+resort-data/.source/
+
+# The base maps and packages that the resort job makes
+resort-data/.base-maps/
+resort-data/.packages/

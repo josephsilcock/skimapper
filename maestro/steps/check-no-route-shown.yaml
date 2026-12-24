@@ -2,7 +2,7 @@
 appId: io.github.josephsilcock.skimapper
 ---
 - assertNotVisible: { id: step-1 }
-- scrollUntilVisible: { element: { id: key-lift, text: "Lift" }, speed: 15 }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: key-lift, TEXT: "Lift" } }
 - assertNotVisible: { id: key-route }
 - runFlow: copy-view.yaml
 - assertTrue: ${output.zoom == output.openingZoom && output.centre == output.openingCentre}

@@ -2,19 +2,18 @@
 appId: io.github.josephsilcock.skimapper
 ---
 - runFlow: open-limits.yaml
-- assertVisible: "No limit"
 - runFlow:
     file: check-limit-choice.yaml
-    env: { CHOICE: limit-novice, WORDS: "Green \\(novice\\)", ABOVE: limit-none }
+    env: { CHOICE: limit-novice, WORDS: "Green \\(novice\\)", ABOVE: limit-none, ABOVE_WORDS: "No limit" }
 - runFlow:
     file: check-limit-choice.yaml
-    env: { CHOICE: limit-easy, WORDS: "Blue \\(easy\\)", ABOVE: limit-novice }
+    env: { CHOICE: limit-easy, WORDS: "Blue \\(easy\\)", ABOVE: limit-novice, ABOVE_WORDS: "Green \\(novice\\)" }
 - runFlow:
     file: check-limit-choice.yaml
-    env: { CHOICE: limit-intermediate, WORDS: "Red \\(intermediate\\)", ABOVE: limit-easy }
+    env: { CHOICE: limit-intermediate, WORDS: "Red \\(intermediate\\)", ABOVE: limit-easy, ABOVE_WORDS: "Blue \\(easy\\)" }
 - runFlow:
     file: check-limit-choice.yaml
-    env: { CHOICE: limit-advanced, WORDS: "Black \\(advanced\\)", ABOVE: limit-intermediate }
+    env: { CHOICE: limit-advanced, WORDS: "Black \\(advanced\\)", ABOVE: limit-intermediate, ABOVE_WORDS: "Red \\(intermediate\\)" }
 
 # Only the current one is marked. Closing the choices any other way changes nothing.
 - runFlow:
@@ -26,8 +25,8 @@ appId: io.github.josephsilcock.skimapper
 - runFlow:
     when: { platform: iOS }
     commands:
-      - assertVisible: { id: limit-none, selected: true }
-      - assertVisible: { id: limit-advanced, selected: false }
+      - assertVisible: { text: "No limit", selected: true }
+      - assertVisible: { text: "Black \\(advanced\\)", selected: false }
       - tapOn: { point: "50%,20%" }
 - assertNotVisible: { id: limit-none }
 - assertVisible: { id: route-limit, text: "Hardest runs, No limit" }

@@ -10,6 +10,10 @@ Both apps show one small resort, to [prove the stack](features/017-prove-the-sta
 | `androidApp/` | The Android app |
 | `iosApp/` | The iPhone app. `project.yml` describes the Xcode project, which isn't committed |
 | `resorts/verbier/` | The resort package. Both apps include this one copy |
+| `resortJob/` | The job that turns OpenSkiData into resort files, and makes a package for each resort. See [Resort data](#resort-data) |
+| `resort-data/` | Each resort's settings, and the resort file, ID list and report that the job makes. The apps don't use these yet |
+| `server/` | The Cloudflare Worker that serves the packages, and the command that prepares them for it. See [Resort server](#resort-server) |
+| `formats/` | JSON Schemas for the files that the server gives to apps, with examples. See [Change a format](#change-a-format) |
 | `maestro/` | The test that runs against both apps |
 | `tools/` | The script that updates a resort package's checksums, and the source of the lift icon |
 
@@ -19,6 +23,8 @@ Both apps show one small resort, to [prove the stack](features/017-prove-the-sta
 - For Android: the Android SDK, with `ANDROID_HOME` set to it. Gradle downloads the parts it needs, once you have accepted the SDK's licences
 - For iPhone, on a Mac with Apple silicon: Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49 or later
 - For the app test: [Maestro](https://docs.maestro.dev) 2.14 or later
+- For the server: [Node.js](https://nodejs.org) 26, which includes npm
+- To cut a resort's base map: go-pmtiles 1.31.2. See [Get go-pmtiles](#get-go-pmtiles)
 
 Use `./gradlew`, not a Gradle you installed yourself. Kotlin limits which Gradle, Android Gradle plugin and Xcode versions work together, so check its [compatibility guide](https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html) before upgrading any of them.
 
@@ -53,15 +59,23 @@ If macOS asks to let Xcode use a saved github.com password, you can refuse. The 
 ```sh
 ./gradlew :core:jvmTest                                  # The core
 ./gradlew :core:iosSimulatorArm64Test                    # The core on an iOS simulator
+./gradlew :resortJob:test                                # The resort job, and the resort files it made
 ./gradlew :core:lintAndroidMain :androidApp:lintDebug    # Android lint, for the core and the app
 maestro test maestro/resort.yaml                         # Either app. Install a debug build first
+```
+
+For the server, run these in `server/`, after [installing its packages](#install):
+
+```sh
+npm run check    # The types
+npm test         # The schemas, the command that prepares the site, and the Worker
 ```
 
 If both an emulator and a simulator are running, choose one with `maestro --device <id> test …`. Set `MAESTRO_CLI_NO_ANALYTICS=1` to stop Maestro sending usage data.
 
 Maestro allows every permission unless told otherwise, so launch the app with `permissions: { all: deny }` in a flow that isn't about location.
 
-When a pull request changes the Android app or something both apps use, CI tests the core on the JVM, then builds, lints and tests the Android app. The `changes` job in `.github/workflows/ci.yml` lists the paths, so update it when you add code somewhere new.
+When a pull request changes the Android app or something both apps use, CI tests the core on the JVM, then builds, lints and tests the Android app. The `changes` job in `.github/workflows/ci.yml` lists the paths, so update it when you add code somewhere new. Another job checks the server in the same way, when `server/`, `formats/`, `resorts/`, `resort-data/` or a workflow changes. A separate job tests the resort job on every pull request.
 
 The iPhone job is [skipped for now](features/019-iphone-job-in-ci.md). If a pull request changes the iPhone app or something both apps use, run the iPhone checks on a Mac before merging, on the commit to be merged. They stop at the first failure:
 
@@ -122,18 +136,285 @@ Simulators can't prove that this works with no signal on a mountain. Repeat this
 6. Pan and zoom around the resort. Nothing should be missing, and movement should be smooth.
 7. Record the phone model, system version and result in the table under [Prove this first](decisions/001-tech-stack.md#prove-this-first). If something failed, take a screenshot of the map and diagnostics.
 
+## Resort data
+
+The resort job makes a resort file for each folder in `resort-data/` from OpenSkiData's lifts and runs. It joins up lifts and runs that don't meet, then checks that routes can be found.
+
+| File | Contents |
+|---|---|
+| `settings.json` | What to include. Written by hand |
+| `resort.json` | The resort file, in the format that the core reads. Published under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) |
+| `ids.json` | Every run and lift ID the resort has ever had. See [Keep IDs the same](#keep-ids-the-same). Published under the ODbL too |
+| `report.txt` | What the job did, for you to read |
+
+### Download the source files
+
+```sh
+./gradlew :resortJob:run --args="download"
+```
+
+This gets OpenSkiData's `runs.geojson` and `lifts.geojson`, a 300 MB download that takes up 1 GB. OpenSkiData allows one automated download a day, so the job refuses to try again within 24 hours, even after a failure. CI never downloads them.
+
+The files go in `resort-data/.source/`, which Git ignores. To share one copy between worktrees, add `--source <folder>` to the `download` and `build` commands, with a full path:
+
+```sh
+./gradlew :resortJob:run --args="build --source /path/to/folder"
+```
+
+### Build
+
+```sh
+./gradlew :resortJob:run --args="build"            # Every resort
+./gradlew :resortJob:run --args="build verbier"    # One resort
+```
+
+This doesn't use the network. If a check fails, the job prints the problem and the report, and leaves that resort's files as they were. The same source files, settings and `ids.json` always give the same resort files.
+
+### Read the report
+
+Some runs and lifts are left out on purpose. The report counts them, and the table under [What goes in a file](features/020-prepare-resort-data.md#what-goes-in-a-file) says which and why. Look at these after each build:
+
+- **Names changed** shows each name in the source and what the resort file has instead. OpenSkiData adds the names of trails and ski touring routes to a run's own name, and the job removes them where the data proves which they are. Check these against a piste map. If one is wrong, correct it in OpenStreetMap from the sign beside the run or another source its rules allow, not by copying the piste map. `ids.json` keeps the source's names, because the job uses them to recognise runs.
+- **Joined names left as they are** still have several names, because nothing in the data says which is the run's own.
+- **Lifts outside the main part** can't be reached from the rest of the resort, or have no way back to it. The same goes for **runs that can't be reached**. At least 90% of each must join up.
+- **Runs that can only be joined part way along** have a start that no lift or run leads to.
+- **Runs with no way back to a lift** may be right, such as a run down to a village with a bus.
+- **New, back and gone** runs and lifts are compared with the last build from a different version of the source files. **Back** means that something returned after being gone, and got its old ID again. The first version has nothing to compare with.
+- **Uncertain** ones may be an old run or lift that was redrawn. [Settle them](#settle-an-uncertain-match) before publishing the resort.
+- **Lines that cross the area's edge** aren't in the file. If one belongs to the resort, make the area bigger.
+
+Each line gives a place as latitude and longitude, so that you can find it on a map such as [OpenSkiMap](https://openskimap.org).
+
+### Add a resort
+
+1. Make a folder in `resort-data/`, named with the resort's ID in lower case, such as `crans-montana`.
+2. Add a `settings.json`. Points are `[longitude, latitude]`:
+
+   ```json
+   {
+     "id": "crans-montana",
+     "name": "Crans-Montana",
+     "country": "CH",
+     "area": { "south": 46.2995, "west": 7.45, "north": 46.39, "east": 7.56 },
+     "route": { "start": [7.4673134, 46.3085835], "end": [7.498532, 46.32052] }
+   }
+   ```
+
+   `country` is a two-letter ISO 3166-1 code. `route` is an example that must work, using at least one lift and one run. Each end must be within 10 metres of either end of a lift, or of any point on a run.
+3. Build it, and read the report.
+4. [Make its package](#make-a-package).
+
+If the resort doesn't join up, look at the gap on OpenSkiMap. The missing connection may be a run that was left out on purpose, such as a freeride route or one with no difficulty. That needs `lowerLimits`, not a link. There are two optional corrections, and both need a reason:
+
+```json
+"links": [{ "from": [7.1, 46.1], "to": [7.101, 46.1], "reason": "The path past the restaurant" }],
+"lowerLimits": { "lifts": 80, "runs": 85, "reason": "Two lifts across the valley are linked only by bus" }
+```
+
+- `links` adds walking links of up to 300 metres. Each end must be within 10 metres of either end of a lift, or of any point on a run. The link can't climb more than 15 metres.
+- `lowerLimits` replaces the 90% for lifts and runs.
+
+### How lines are joined
+
+| Gap | What the job does |
+|---|---|
+| Up to 5 metres | Adds a shared point |
+| Over 5 and up to 60 metres | Adds a walking link, if it climbs no more than 15 metres |
+| Over 60 metres | Nothing, unless the settings have a link |
+
+Two lines can be joined in more than one place, such as a run that goes from the top of a lift to its bottom. In each place, only the shortest join is added.
+
+### Keep IDs the same
+
+Our run and lift IDs stay the same when the source changes, so other features can store them. Walking links' IDs can change, so don't store those. Store the resort's ID with them, because they are unique only within a resort, and allow for an ID that is no longer in use, because a run or lift can be removed, merged or given a new ID. OpenSkiData's own IDs change whenever a run or lift is edited, so each build compares the source with `ids.json` and looks for the same OpenSkiData ID, OpenStreetMap way, or name and line. The tables under [Recognising a run or lift](features/024-stable-resort-ids.md#recognising-a-run-or-lift) give the rules.
+
+Commit `ids.json` with the resort file, and don't edit it. IDs are never deleted from it, so that a run that comes back gets its old ID, and no ID is used for something else. If the job says the list is missing or damaged, restore it from Git. Without it, the job can't tell which IDs were used before.
+
+#### Settle an uncertain match
+
+If a run or lift might be an old one but the job can't be sure, it gets a new ID, and every report lists the pair until you settle it. Compare the two on a map, then add the pair to the resort's `settings.json` and build again:
+
+```json
+"sameAs": [
+  { "old": "run-aaaaaaaaaaaa", "new": "run-bbbbbbbbbbbb", "same": true, "reason": "Redrawn from newer photos" }
+]
+```
+
+- `"same": true` gives the run its `old` ID back, and the `new` ID is never used again. To undo this, remove the entry and restore the resort's files from Git.
+- `"same": false` keeps both IDs, and the report stops listing the pair.
+
+The pair doesn't have to be one that the report lists as uncertain. A run that moved a long way is listed only as new and gone. Both IDs must be in `ids.json`, so build once before adding the entry. Entries can stay in the file afterwards.
+
+### Make a package
+
+A package is everything the apps need for a resort: the resort file, a base map, and the style, fonts and icons, which are the same for every resort. The job reads those three from `resorts/verbier/` each time, so change them only there. The apps don't use these packages until [feature 027](features/027-show-packaged-resorts.md).
+
+Git ignores the base maps and packages, because they are large and anyone can make them again.
+
+#### Get go-pmtiles
+
+[go-pmtiles](https://github.com/protomaps/go-pmtiles) is Protomaps' tool for cutting an area out of its map of the world. Only the person cutting a base map needs it.
+
+1. Download version 1.31.2 for your computer from its [release page](https://github.com/protomaps/go-pmtiles/releases/tag/v1.31.2). For a Mac with Apple silicon, that is `go-pmtiles-1.31.2_Darwin_arm64.zip`, which is 16 MB.
+2. Check that the download's SHA-256 checksum is the one the release page shows beside the file. For that Mac file:
+
+   ```sh
+   echo "40528f7f616fcbf91207cd48c8fc023d213f6d86c0cbf1f748732803d1880f3d  go-pmtiles-1.31.2_Darwin_arm64.zip" | shasum -a 256 --check
+   ```
+
+3. Unzip it into a folder outside the repository. It holds one program, `pmtiles`.
+
+#### Cut the base map
+
+```sh
+./gradlew :resortJob:run --args="base-map --pmtiles /path/to/pmtiles --date 20261223"            # Every resort
+./gradlew :resortJob:run --args="base-map verbier --pmtiles /path/to/pmtiles --date 20261223"    # One resort
+```
+
+`--date` is the date of a Protomaps build, from its [list of builds](https://maps.protomaps.com/builds/). Daily builds are kept for about a week. The command downloads only the resort's area with a margin of about 1.5 kilometres, which is 2 to 12 MB for the first three resorts. Cut the map again when the resort's `area` changes.
+
+Base maps go in `resort-data/.base-maps/`. To share them between worktrees, add `--base-maps <folder>` to this command and the next one, with a full path.
+
+#### Package it
+
+```sh
+./gradlew :resortJob:run --args="package"            # Every resort
+./gradlew :resortJob:run --args="package verbier"    # One resort
+```
+
+This doesn't use the network, and doesn't need OpenSkiData's files. It puts each package in `resort-data/.packages/<resort>/`, and prints its version and the size of each file. The version comes from the contents, so the same files always give the same version.
+
+#### If it fails
+
+The last good base map or package is left as it was.
+
+| Message | What to do |
+|---|---|
+| There is no program that can be run, or it can't be run | Check the path, and that you have the download for your computer. If macOS blocks the program, allow it in System Settings > Privacy & Security |
+| The base map couldn't be cut | Read go-pmtiles' own message below it. For "HTTP error: 404", use a newer date. Otherwise check your connection |
+| There is no base map, or it can't be used | Cut it again with the command that the job prints |
+| There is no `resort.json`, or it can't be used | [Build it](#build), or restore it from Git |
+| A file is over the limit | Cloudflare can't publish a file over 25 MiB (26,214,400 bytes). For a base map, make the resort's area smaller |
+| A file is missing, or the style is wrong | Fix it in `resorts/verbier/`, where every package gets its style, fonts, icons and licences |
+
+A warning lists runs and lifts whose names have a character that the font doesn't have, so a phone can't draw it. The package is still made. [Feature 031](features/031-name-characters.md) will fix these.
+
+The job doesn't check the place names on the base map. Those in the first three resorts were checked by hand, but a resort elsewhere may need feature 031 first.
+
+## Resort server
+
+A Cloudflare Worker serves the [packages](#make-a-package), with a list of the resorts, so that apps can download them. So far it runs only on your computer, and the apps don't use it yet. [Feature 029](features/029-publish-resorts.md) puts it online.
+
+| Address | Contents |
+|---|---|
+| `/v1/resorts.json` | The resort list: each resort's name, area, latest version, size and package address |
+| `/v1/packages/<resort>/<version>/<path>` | One file of a package. It never changes, so it can be kept for good |
+
+Cloudflare serves these files itself. The code in `server/src/worker.ts` only answers requests that match no file.
+
+### Install
+
+With Node.js 26:
+
+```sh
+cd server
+npm ci
+```
+
+This installs exactly what is in `package-lock.json`, in `server/node_modules/`. Packages' own install scripts are turned off in `server/.npmrc`. Run every command below in `server/` too. Once this is done, they all work offline.
+
+### Prepare the site
+
+The site is the folder of files that the Worker serves. [Make the packages](#make-a-package) first, then:
+
+```sh
+npm run prepare-site
+```
+
+This checks every package, adds the new versions to `server/site/`, which Git ignores, and writes the list. It lists the resorts that have a `settings.json` in `resort-data/`.
+
+To stop offering a resort, remove its folder there. That also removes its `ids.json`, so to offer it again later, first restore the whole folder from Git. Otherwise the job starts a new ID list without a warning, and IDs that phones have stored could change. The server's and the resort job's tests expect the first three resorts, so change those tests if you remove one of them.
+
+- **Old versions stay in the site**, so that a phone can finish downloading one. **Don't delete the site once it has been published.** It has the only copy of the old versions, and base maps can't be cut again from old Protomaps builds.
+- If any check fails, it prints each problem and leaves the site as it was. If it stops halfway, run it again. You can delete any `site.partial-` folder left beside the site.
+- To use folders from another worktree, add `--data`, `--packages` or `--site` with a full path:
+
+  ```sh
+  npm run prepare-site -- --packages /path/to/resort-data/.packages
+  ```
+
+### Run the Worker
+
+```sh
+npm start
+```
+
+It runs on `http://127.0.0.1:8787`, which only your computer can reach. Press Ctrl+C to stop it. If the site is empty, every address gives "not found". To serve a site from another folder, add `-- --assets /path/to/site`.
+
+In another terminal, read the list, then fetch a file from one of the `package` addresses in it:
+
+```sh
+curl http://127.0.0.1:8787/v1/resorts.json
+curl http://127.0.0.1:8787/v1/packages/arolla/587df9558fe8f92b/manifest.json
+```
+
+`npm start` stops Wrangler, Cloudflare's tool, from reporting usage, fetching sample request details and looking for updates. If you run `npx wrangler` yourself, put `WRANGLER_SEND_METRICS=false` in front, because `wrangler dev` ignores `send_metrics` in `wrangler.jsonc` when it reports that it has started.
+
+### Deploy
+
+**Not tried yet.** [Feature 029](features/029-publish-resorts.md) will try these steps and correct them.
+
+1. Create a Cloudflare account on the free plan, with two-factor sign-in.
+2. Sign in, which opens a browser:
+
+   ```sh
+   WRANGLER_SEND_METRICS=false npx wrangler login
+   ```
+
+3. Prepare the site. Check that it still has every version that the published list names, because each deployment replaces everything online.
+4. Deploy, which prints the address:
+
+   ```sh
+   WRANGLER_SEND_METRICS=false npx wrangler deploy
+   ```
+
+5. Fetch `/v1/resorts.json` and a file from each package at that address.
+
+### Rules for the app
+
+Installed apps can't be changed when the server is, so features 001, 007 and 008 have to keep to these:
+
+1. **Ignore fields you don't know.** The core refuses them today, which is safe only while it reads the package built into the app. Change that before releasing an app that downloads resorts.
+2. **Resolve `package` against the list's address**, as a browser does with a link. Don't work out the address yourself, because packages may move, even to another host.
+3. **If a package file isn't found, read the list again** and start with the version it gives. For a short time after a publish, some of Cloudflare's servers can have the new list and others not yet have the new files.
+4. **Check every file against the manifest's checksums**, after any decompression.
+5. **Download whole files.** Cloudflare's static assets ignore requests for part of a file, so an interrupted file starts again. The largest is 12 MB today. Files already downloaded, and those whose checksum matches the stored package, needn't be downloaded again.
+
+Follow redirects too. The Worker redirects an address with `@` in it, such as `sprites/sprite@2x.png`, to the same address with `%40`.
+
+### Change a format
+
+The schemas in `formats/` describe the resort list, the manifest and the resort file. `v1` covers those, the addresses and the map style.
+
+| Change | What to do |
+|---|---|
+| A new optional field | Stay on `v1`. Add it to the schema, an example and, for the manifest or resort file, the core's class (`PackageManifest` or `ResortFile`). The resort job's tests fail until the core has it |
+| A field removed, renamed, now required or with a new meaning, or a style that needs a newer map library | Publish it under `/v2/` beside `/v1/`. Keep serving `/v1/` while installed apps use it |
+
+The examples in `formats/examples/` keep the TypeScript and Kotlin sides the same. The server's tests check them against the schemas. The resort job's tests check that the core reads and writes back the valid ones, and refuses the invalid ones. The core can't read the resort list yet, so only the server's tests cover that. Give each invalid example one mistake, which the core refuses too.
+
 ## The resort package
 
 | File | Contents |
 |---|---|
-| `manifest.json` | The package's version, and a SHA-256 checksum for each file |
+| `manifest.json` | The package's version, and a SHA-256 checksum for each file. In the job's packages, `baseMapArea` also gives the area that the base map covers, in degrees |
 | `resort.json` | The resort's country, runs, lifts, walking links, the ends of an example route for the tests, and the credit. Published under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `basemap.pmtiles` | The base map |
 | `style.json` | The map style. The core replaces `{package}` with the folder the package is stored in |
 | `fonts/` | Noto Sans, characters 0 to 255, under the SIL Open Font License |
 | `sprites/` | The lift icon, from Maki, under CC0 |
 
-After changing any file, give the package a new version and update the checksums. Phones copy it again when the version or a checksum changes.
+After changing any file in `resorts/verbier/`, give the package a new version and update the checksums. Phones copy it again when the version or a checksum changes.
 
 ```sh
 tools/update-manifest.sh verbier 2026-12-24.4
@@ -143,11 +424,11 @@ tools/update-manifest.sh verbier 2026-12-24.4
 
 The key takes its lift, route and land colours from `MapKey.kt` in the core, so change them there and in `style.json` together.
 
-This is a trial format, prepared by hand. The resort build job will replace it.
+The package in `resorts/verbier/`, which both apps include, is a trial that was prepared by hand. The [resort job](#make-a-package) makes packages with the same layout for whole resorts, and [feature 027](features/027-show-packaged-resorts.md) will use its Verbier in the apps.
 
 ### How Verbier was made
 
-- **Runs and lifts** come from one manual download of OpenSkiData's `runs.geojson` and `lifts.geojson` on 23 December 2026, built that morning. Downloads are limited to one a day, so don't script them.
+- **Runs and lifts** come from one manual download of OpenSkiData's `runs.geojson` and `lifts.geojson` on 23 December 2026, built that morning. To get newer files, use the resort job's [download command](#download-the-source-files), which keeps to OpenSkiData's limit of one a day.
   - It has the 50 downhill runs and 10 lifts wholly between latitudes 46.078 and 46.108 and longitudes 7.210 and 7.262. Ski touring routes, freeride routes and anything crossing the edge were left out.
   - IDs are our own. Some lines are also part of a longer named trail, and OpenSkiData lists every name. Only the run's own name was kept, and names of ski touring routes were dropped.
   - Directions were checked against the elevations in the data. Every lift goes up. Three short, almost flat runs rise by 0.3 to 1.1 metres, which is within the elevation data's error, so they keep the direction they are mapped in.
@@ -165,7 +446,7 @@ This is a trial format, prepared by hand. The resort build job will replace it.
 
 ## Things to know about MapLibre
 
-- **The camera's limit** differs. iPhone keeps the whole view inside the base map, but Android keeps only the centre inside it. At the edge, Android can show a strip of plain background.
+- **The camera's limit:** both apps keep only the map's centre inside the base map, so plain background can show at its edge. Android has a setting for this. iPhone's nearest one, `maximumScreenBounds`, keeps the whole view inside, which zooms in too far to show a long route in landscape. So `ResortMap.swift` lets the map move past the edge, then slides it back when it stops.
 - **Android** uses the OpenGL build, `android-sdk-opengl`. The default build needs Vulkan, which some Android 8 phones don't have.
 - **Android's** library asks for location and network permissions. The app's manifest keeps the one for checking whether there is a connection, and declares both location permissions itself for the user's position. It removes the rest. Feature 007 will need to put `INTERNET` back.
 - **iPhone:** a style given when the map view is created loads before the view can have a delegate, so its events are lost. Setting `styleJSON` to something that isn't JSON crashes the app. `ResortMap.swift` deals with both.

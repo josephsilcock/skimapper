@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "manifest.schema.json",
+  "title": "A package's manifest.json",
+  "type": "object",
+  "required": ["version", "files"],
+  "properties": {
+    "version": { "$ref": "#/$defs/version" },
+    "files": {
+      "description": "The SHA-256 checksum of every file except the manifest, by its path within the package.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/path" },
+      "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+    },
+    "baseMapArea": {
+      "description": "The area that the base map covers. Every published package has it. The one built into the apps doesn't.",
+      "$ref": "#/$defs/area"
+    }
+  },
+  "$defs": {
+    "version": {
+      "description": "Different contents have a different version. It is part of the package's address.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$"
+    },
+    "path": {
+      "description": "Relative, with no part that is empty or starts with a dot.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_@-][A-Za-z0-9._@-]*(/[A-Za-z0-9_@-][A-Za-z0-9._@-]*)*$"
+    },
+    "area": {
+      "description": "In degrees.",
+      "type": "object",
+      "required": ["west", "south", "east", "north"],
+      "properties": {
+        "west": { "type": "number", "minimum": -180, "maximum": 180 },
+        "south": { "type": "number", "minimum": -90, "maximum": 90 },
+        "east": { "type": "number", "minimum": -180, "maximum": 180 },
+        "north": { "type": "number", "minimum": -90, "maximum": 90 }
+      }
+    }
+  }
+}

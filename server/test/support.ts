@@ -1,0 +1,94 @@
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { after } from "node:test";
+import { type Folders, prepareSite } from "../src/prepare-site.ts";
+
+export const repository = join(import.meta.dirname, "../..");
+export const examples = join(repository, "formats/examples");
+
+export function sha256(bytes: Uint8Array | string): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+/** Temporary folders with made-up resorts, which are deleted when the test file ends. */
+export class Workspace {
+  readonly parent = mkdtempSync(join(tmpdir(), "skimapper-server-"));
+  readonly folders: Folders = {
+    data: join(this.parent, "resort-data"),
+    packages: join(this.parent, "resort-data/.packages"),
+    site: join(this.parent, "site"),
+  };
+  output: string[] = [];
+
+  constructor() {
+    after(() => rmSync(this.parent, { recursive: true, force: true }));
+  }
+
+  /** Makes a resort and its package, as the resort job would. */
+  resort(id: string, name = "Test Mountain"): void {
+    const example = JSON.parse(readFileSync(join(examples, "resort/valid/every-field.json"), "utf8"));
+    const resort = JSON.stringify({ ...example, name });
+    write(join(this.folders.data, id, "settings.json"), "{}");
+    write(join(this.folders.data, id, "resort.json"), resort);
+    write(this.packaged(id, "resort.json"), resort);
+    write(this.packaged(id, "basemap.pmtiles"), "A base map");
+    write(this.packaged(id, "style.json"), "{}");
+    write(this.packaged(id, "sprites/sprite@2x.png"), "An icon");
+    this.manifest(id);
+  }
+
+  packaged(id: string, path: string): string {
+    return join(this.folders.packages, id, path);
+  }
+
+  /** Writes a manifest that is right for the files in the package. [change] can then make it wrong. */
+  manifest(id: string, change: (manifest: any) => void = () => {}): void {
+    rmSync(this.packaged(id, "manifest.json"), { force: true });
+    const files = Object.fromEntries(
+      [...contents(join(this.folders.packages, id))].map(([path, bytes]) => [path, sha256(bytes)]),
+    );
+    const manifest = {
+      version: sha256(JSON.stringify(files)).slice(0, 16),
+      files,
+      baseMapArea: { west: 7.1, south: 46.0, east: 7.4, north: 46.2 },
+    };
+    change(manifest);
+    write(this.packaged(id, "manifest.json"), JSON.stringify(manifest));
+  }
+
+  async prepare(): Promise<void> {
+    this.output = [];
+    await prepareSite(this.folders, (line) => this.output.push(line));
+  }
+
+  list(): any {
+    return JSON.parse(readFileSync(join(this.folders.site, "v1/resorts.json"), "utf8"));
+  }
+}
+
+export function write(file: string, text: string): void {
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, text);
+}
+
+export function filesIn(folder: string): string[] {
+  return readdirSync(folder, { recursive: true, encoding: "utf8" })
+    .filter((path) => statSync(join(folder, path)).isFile())
+    .sort();
+}
+
+export function contents(folder: string): Map<string, Buffer> {
+  return new Map(filesIn(folder).map((path) => [path, readFileSync(join(folder, path))]));
+}
+
+/** What would show that a file had been written again, even with the same contents. */
+export function fileStates(folder: string): Map<string, string> {
+  return new Map(
+    filesIn(folder).map((path) => {
+      const { ino, mtimeMs, size } = statSync(join(folder, path));
+      return [path, `${ino} ${mtimeMs} ${size}`];
+    }),
+  );
+}

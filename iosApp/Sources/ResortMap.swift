@@ -60,6 +60,7 @@ struct ResortMap: UIViewRepresentable {
         private var isStyleLoaded = false
         private var locationGeoJson: String?
         private var lastMove: MapMove?
+        private var isBringingCentreBack = false
 
         init(_ parent: ResortMap) {
             self.parent = parent
@@ -109,6 +110,31 @@ struct ResortMap: UIViewRepresentable {
             parent.onState(.ready)
         }
 
+        func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
+            // MapLibre may still be ending the last movement, and would drop a new one started before this returns.
+            if !isBringingCentreBack { Task { bringCentreBack(mapView) } }
+            #if DEBUG
+            let centre = mapView.centerCoordinate
+            let camera = MapCamera(zoom: mapView.zoomLevel, latitude: centre.latitude, longitude: centre.longitude)
+            // Moving the map can happen while SwiftUI is updating its views, when their state can't be changed.
+            Task { parent.onCamera(camera) }
+            #endif
+        }
+
+        /// Slides the map back if its centre has left the base map. `maximumScreenBounds` would keep the whole view
+        /// inside, and so zoom in too far to show a long route on a wide, short map.
+        private func bringCentreBack(_ map: MLNMapView) {
+            let centre = map.centerCoordinate
+            let nearest = BaseMap.shared.AREA.nearest(to: centre)
+            // Ignores rounding, which would move the map for ever.
+            if abs(nearest.latitude - centre.latitude) + abs(nearest.longitude - centre.longitude) > 0.00001 {
+                // This ends any movement still under way, which calls `regionDidChangeAnimated` before the map is back.
+                isBringingCentreBack = true
+                map.setCenter(nearest, animated: true)
+                isBringingCentreBack = false
+            }
+        }
+
         private func fill(_ source: String, with geoJson: String, in style: MLNStyle) {
             (style.source(withIdentifier: source) as? MLNShapeSource)?.shape =
                 try? MLNShape(data: Data(geoJson.utf8), encoding: String.Encoding.utf8.rawValue)
@@ -132,13 +158,6 @@ struct ResortMap: UIViewRepresentable {
             Set(MapPart.companion.allLayers.filter { layer in
                 !map.visibleFeatures(in: map.bounds, styleLayerIdentifiers: [layer]).isEmpty
             })
-        }
-
-        func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
-            let centre = mapView.centerCoordinate
-            let camera = MapCamera(zoom: mapView.zoomLevel, latitude: centre.latitude, longitude: centre.longitude)
-            // Moving the map can happen while SwiftUI is updating its views, when their state can't be changed.
-            Task { parent.onCamera(camera) }
         }
         #endif
     }
@@ -169,7 +188,6 @@ final class FittedMapView: UIView {
         isFitted = true
         map.layoutIfNeeded() // Otherwise the map still works from its old size.
         map.minimumZoomLevel = BaseMap.shared.MIN_ZOOM
-        map.maximumScreenBounds = BaseMap.shared.AREA.bounds
         fit()
     }
 
@@ -189,6 +207,13 @@ private extension MLNCameraChangeReason {
 }
 
 private extension MapArea {
+    /// The point itself when it is inside the area.
+    func nearest(to point: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
+        CLLocationCoordinate2D(
+            latitude: min(max(point.latitude, south), north), longitude: min(max(point.longitude, west), east)
+        )
+    }
+
     var bounds: MLNCoordinateBounds {
         MLNCoordinateBounds(
             sw: CLLocationCoordinate2D(latitude: south, longitude: west),
