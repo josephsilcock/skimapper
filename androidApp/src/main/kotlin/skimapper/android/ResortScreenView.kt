@@ -2,6 +2,8 @@ package skimapper.android
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -48,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -242,16 +246,25 @@ private fun RouteChoices(search: SearchState, onSearch: (SearchState) -> Unit, c
 
 @Composable
 private fun EndButtonView(button: EndButton, modifier: Modifier, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick,
-        modifier.fillMaxWidth().padding(16.dp, 4.dp).heightIn(min = 48.dp).testTag(button.id),
+    val shape = MaterialTheme.shapes.medium
+    Column(
+        modifier
+            .fillMaxWidth()
+            .padding(16.dp, 4.dp)
+            .clip(shape)
+            .border(1.dp, MaterialTheme.colorScheme.outline, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            // One label, so that TalkBack reads the whole button together.
+            .clearAndSetSemantics {
+                testTag = button.id
+                contentDescription = button.label
+            }
+            .heightIn(min = 48.dp)
+            .padding(16.dp, 8.dp),
     ) {
-        // One label, so that TalkBack reads the whole button together.
-        Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = button.label }) {
-            Text(button.heading, style = MaterialTheme.typography.bodySmall)
-            Text(button.title)
-            button.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-        }
+        Text(button.heading, style = MaterialTheme.typography.bodySmall)
+        Text(button.title)
+        button.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     }
 }
 

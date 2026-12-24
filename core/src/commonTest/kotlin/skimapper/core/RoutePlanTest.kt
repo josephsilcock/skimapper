@@ -145,6 +145,17 @@ class RoutePlanTest {
     }
 
     @Test
+    fun putsTheWordsForTheTwoEndsOnOppositeSides() = runTest {
+        // The text's anchor is the side of it that touches the marker.
+        fun anchors(state: SearchState) = state.features(MapSource.ROUTE_ENDS).map {
+            it.jsonObject.getValue("properties").jsonObject.getValue("text-anchor").jsonPrimitive.content
+        }
+        assertEquals(listOf("top", "bottom"), anchors(exampleRoute()), "Mayentzet is further north")
+        val south = start.chooseStart(medran).chooseEnd("Top of Médran 2").withRouteFound()
+        assertEquals(listOf("bottom", "top"), anchors(south))
+    }
+
+    @Test
     fun aNewEndReplacesTheRoute() = runTest {
         val finding = exampleRoute().chooseEnd("Top of Médran 2")
         assertShowsNoRoute(finding)
