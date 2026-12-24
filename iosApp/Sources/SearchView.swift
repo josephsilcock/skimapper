@@ -4,6 +4,7 @@ import SwiftUI
 struct SearchView: View {
     @Binding var search: SearchState
     @FocusState private var isTyping: Bool
+    @State private var announced: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -29,10 +30,18 @@ struct SearchView: View {
             Divider()
             results
         }
-        .background(Color(.systemBackground))
-        .onAppear { isTyping = true }
-        .onChange(of: search.status) { _, status in
-            var announcement = AttributedString(status)
+        // Behind the keyboard too, which lets some of what it covers show through.
+        .background { Color(.systemBackground).ignoresSafeArea() }
+        .onAppear {
+            isTyping = true
+            announced = search.status
+        }
+        .task(id: search.text) {
+            // Each letter typed cuts off what VoiceOver is saying, so wait for a pause.
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled, search.status != announced else { return }
+            announced = search.status
+            var announcement = AttributedString(search.status)
             announcement.accessibilitySpeechAnnouncementPriority = .low // Waits until VoiceOver has read the letter typed.
             AccessibilityNotification.Announcement(announcement).post()
         }

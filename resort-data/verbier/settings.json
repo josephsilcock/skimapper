@@ -1,0 +1,19 @@
+{
+  "id": "verbier",
+  "name": "Verbier",
+  "country": "CH",
+  "area": { "south": 46.0425, "west": 7.17, "north": 46.2, "east": 7.4 },
+  "route": { "start": [7.2335907, 46.0936237], "end": [7.2412586, 46.0979224] },
+  "links": [
+    {
+      "from": [7.3044794, 46.1137656],
+      "to": [7.3034822, 46.1134895],
+      "reason": "The top of the Tortin chairlift and the bottom of the gondola to Chassoure are at the same flat station area"
+    }
+  ],
+  "lowerLimits": {
+    "lifts": 40,
+    "runs": 85,
+    "reason": "The only ways from Verbier down to Tortin and Nendaz are freeride routes, which are left out. Bruson and Verbier are joined only by riding the gondolas down to Le Châble. The runs near the top of Greppon Blanc 1 are too far below it for a walking link."
+  }
+}

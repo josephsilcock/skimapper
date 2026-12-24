@@ -1,5 +1,7 @@
 package skimapper.core
 
+import kotlinx.serialization.Serializable
+
 /** What the app's one screen shows. */
 sealed interface ResortScreen {
     data object Loading : ResortScreen
@@ -37,6 +39,7 @@ data class ListRow(val id: String, val title: String, val detail: String?) {
     val label: String get() = listOfNotNull(title, detail).joinToString(", ")
 }
 
+@Serializable
 data class MapArea(val west: Double, val south: Double, val east: Double, val north: Double) {
     internal companion object {
         fun around(points: List<Point>) = MapArea(

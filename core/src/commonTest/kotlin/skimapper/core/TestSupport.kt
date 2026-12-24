@@ -28,12 +28,13 @@ internal class FakePackage(
         "folder/b.txt" to "second".encodeToByteArray(),
     ),
     var failOn: String? = null,
+    var area: MapArea? = null,
 ) : PackageSource {
     val copied = mutableListOf<String>()
 
     override fun read(path: String): ByteArray {
         if (path == PackageManifest.PATH) {
-            return PackageManifest(version, files.mapValues { sha256(it.value) }).encode()
+            return PackageManifest(version, files.mapValues { sha256(it.value) }, area).encode()
         }
         check(path != failOn) { "Interrupted at $path" }
         copied += path

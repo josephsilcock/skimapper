@@ -1,0 +1,6 @@
+node_modules/
+.wrangler/
+
+# The site that the Worker serves, and what a stopped run left beside it
+site/
+site.partial-*/

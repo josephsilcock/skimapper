@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "resort.schema.json",
+  "title": "A package's resort.json",
+  "description": "Lines run in the direction of travel: runs downhill, lifts uphill. No two runs, lifts or walking links share an ID.",
+  "type": "object",
+  "required": ["formatVersion", "name", "licence", "credit", "route", "runs", "lifts", "walkingLinks"],
+  "properties": {
+    "formatVersion": { "const": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "country": { "$ref": "#/$defs/country" },
+    "licence": { "type": "string", "minLength": 1 },
+    "credit": { "type": "string", "minLength": 1 },
+    "route": {
+      "description": "The ends of an example route.",
+      "type": "object",
+      "required": ["start", "end"],
+      "properties": {
+        "start": { "$ref": "#/$defs/point" },
+        "end": { "$ref": "#/$defs/point" }
+      }
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "difficulty", "line"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "name": { "type": "string" },
+          "difficulty": { "enum": ["novice", "easy", "intermediate", "advanced", "expert"] },
+          "line": { "$ref": "#/$defs/line" }
+        }
+      }
+    },
+    "lifts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "line"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "name": { "type": "string" },
+          "line": { "$ref": "#/$defs/line" }
+        }
+      }
+    },
+    "walkingLinks": {
+      "description": "Short walks, usable both ways.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "line"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "line": { "$ref": "#/$defs/line" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "country": {
+      "description": "An ISO 3166-1 code, which decides how difficulties are shown.",
+      "type": "string",
+      "pattern": "^[A-Z]{2}$"
+    },
+    "id": { "type": "string", "minLength": 1 },
+    "line": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/point" } },
+    "point": {
+      "description": "Longitude, then latitude, in degrees.",
+      "type": "array",
+      "prefixItems": [
+        { "type": "number", "minimum": -180, "maximum": 180 },
+        { "type": "number", "minimum": -90, "maximum": 90 }
+      ],
+      "minItems": 2,
+      "items": false
+    }
+  }
+}
