@@ -48,6 +48,25 @@ internal fun resortIds(data: Path): List<String> =
     if (!data.isDirectory()) emptyList()
     else data.listDirectoryEntries().filter { it.resolve(SETTINGS_FILE).exists() }.map { it.name }.sorted()
 
+/** Returns [id] if there is such a resort, or every resort if it is null. */
+internal fun chosenResorts(data: Path, id: String?): List<String> {
+    val known = resortIds(data)
+    if (known.isEmpty()) throw JobException("There are no resorts in $data")
+    if (id != null && id !in known) {
+        throw JobException("There is no resort called $id. The ones with settings are: ${known.joinToString()}")
+    }
+    return if (id == null) known else listOf(id)
+}
+
+/** A problem with one resort doesn't stop the others. */
+internal fun <T> tryResort(id: String, failed: MutableList<String>, print: (String) -> Unit, action: () -> T): T? = try {
+    action()
+} catch (error: JobException) {
+    print("$id failed. ${error.message}")
+    failed += id
+    null
+}
+
 internal fun readSettings(data: Path, id: String): Settings {
     val file = data.resolve(id).resolve(SETTINGS_FILE)
     fun check(isRight: Boolean, problem: String) {

@@ -10,7 +10,7 @@ Both apps are at the proving stage: one screen, one small resort and one fixed r
 | `androidApp/` | The Android app |
 | `iosApp/` | The iPhone app. `project.yml` describes the Xcode project, which isn't committed |
 | `resorts/verbier/` | The resort package. Both apps include this one copy |
-| `resortJob/` | The job that turns OpenSkiData into resort files. See [Resort data](#resort-data) |
+| `resortJob/` | The job that turns OpenSkiData into resort files, and makes a package for each resort. See [Resort data](#resort-data) |
 | `resort-data/` | Each resort's settings, and the resort file, ID list and report that the job makes. The apps don't use these yet |
 | `maestro/` | The test that runs against both apps |
 | `tools/` | The script that updates a resort package's checksums, and the source of the lift icon |
@@ -21,6 +21,7 @@ Both apps are at the proving stage: one screen, one small resort and one fixed r
 - For Android: the Android SDK, with `ANDROID_HOME` set to it. Gradle downloads the parts it needs, once you have accepted the SDK's licences
 - For iPhone, on a Mac with Apple silicon: Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49 or later
 - For the app test: [Maestro](https://docs.maestro.dev) 2.14 or later
+- To cut a resort's base map: go-pmtiles 1.31.2. See [Get go-pmtiles](#get-go-pmtiles)
 
 Use `./gradlew`, not a Gradle you installed yourself. Kotlin limits which Gradle, Android Gradle plugin and Xcode versions work together, so check its [compatibility guide](https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html) before upgrading any of them.
 
@@ -142,7 +143,7 @@ The resort job makes a resort file for each folder in `resort-data/` from OpenSk
 
 This gets OpenSkiData's `runs.geojson` and `lifts.geojson`, a 300 MB download that takes up 1 GB. OpenSkiData allows one automated download a day, so the job refuses to try again within 24 hours, even after a failure. CI never downloads them.
 
-The files go in `resort-data/.source/`, which Git ignores. To share one copy between worktrees, add `--source <folder>` to both commands, with a full path:
+The files go in `resort-data/.source/`, which Git ignores. To share one copy between worktrees, add `--source <folder>` to the `download` and `build` commands, with a full path:
 
 ```sh
 ./gradlew :resortJob:run --args="build --source /path/to/folder"
@@ -187,6 +188,7 @@ Each line gives a place as latitude and longitude, so that you can find it on a 
 
    `country` is a two-letter ISO 3166-1 code. `route` is an example that must work, using at least one lift and one run. Each end must be within 10 metres of either end of a lift, or of any point on a run.
 3. Build it, and read the report.
+4. [Make its package](#make-a-package).
 
 If the resort doesn't join up, look at the gap on OpenSkiMap. The missing connection may be a run that was left out on purpose, such as a freeride route or one with no difficulty. That needs `lowerLimits`, not a link. There are two optional corrections, and both need a reason:
 
@@ -229,18 +231,72 @@ If a run or lift might be an old one but the job can't be sure, it gets a new ID
 
 The pair doesn't have to be one that the report lists as uncertain. A run that moved a long way is listed only as new and gone. Both IDs must be in `ids.json`, so build once before adding the entry. Entries can stay in the file afterwards.
 
+### Make a package
+
+A package is everything the apps need for a resort: the resort file, a base map, and the style, fonts and icons, which are the same for every resort. The job reads those three from `resorts/verbier/` each time, so change them only there. The apps don't use these packages until [feature 027](features/027-show-packaged-resorts.md).
+
+Git ignores the base maps and packages, because they are large and anyone can make them again.
+
+#### Get go-pmtiles
+
+[go-pmtiles](https://github.com/protomaps/go-pmtiles) is Protomaps' tool for cutting an area out of its map of the world. Only the person cutting a base map needs it.
+
+1. Download version 1.31.2 for your computer from its [release page](https://github.com/protomaps/go-pmtiles/releases/tag/v1.31.2). For a Mac with Apple silicon, that is `go-pmtiles-1.31.2_Darwin_arm64.zip`, which is 16 MB.
+2. Check that the download's SHA-256 checksum is the one the release page shows beside the file. For that Mac file:
+
+   ```sh
+   echo "40528f7f616fcbf91207cd48c8fc023d213f6d86c0cbf1f748732803d1880f3d  go-pmtiles-1.31.2_Darwin_arm64.zip" | shasum -a 256 --check
+   ```
+
+3. Unzip it into a folder outside the repository. It holds one program, `pmtiles`.
+
+#### Cut the base map
+
+```sh
+./gradlew :resortJob:run --args="base-map --pmtiles /path/to/pmtiles --date 20261223"            # Every resort
+./gradlew :resortJob:run --args="base-map verbier --pmtiles /path/to/pmtiles --date 20261223"    # One resort
+```
+
+`--date` is the date of a Protomaps build, from its [list of builds](https://maps.protomaps.com/builds/). Daily builds are kept for about a week. The command downloads only the resort's area with a margin of about 1.5 kilometres, which is 2 to 12 MB for the first three resorts. Cut the map again when the resort's `area` changes.
+
+Base maps go in `resort-data/.base-maps/`. To share them between worktrees, add `--base-maps <folder>` to this command and the next one, with a full path.
+
+#### Package it
+
+```sh
+./gradlew :resortJob:run --args="package"            # Every resort
+./gradlew :resortJob:run --args="package verbier"    # One resort
+```
+
+This doesn't use the network, and doesn't need OpenSkiData's files. It puts each package in `resort-data/.packages/<resort>/`, and prints its version and the size of each file. The version comes from the contents, so the same files always give the same version.
+
+#### If it fails
+
+The last good base map or package is left as it was.
+
+| Message | What to do |
+|---|---|
+| There is no program that can be run, or it can't be run | Check the path, and that you have the download for your computer. If macOS blocks the program, allow it in System Settings > Privacy & Security |
+| The base map couldn't be cut | Read go-pmtiles' own message below it. For "HTTP error: 404", use a newer date. Otherwise check your connection |
+| There is no base map, or it can't be used | Cut it again with the command that the job prints |
+| There is no `resort.json`, or it can't be used | [Build it](#build), or restore it from Git |
+| A file is over the limit | Cloudflare can't publish a file over 25 MiB (26,214,400 bytes). For a base map, make the resort's area smaller |
+| A file is missing, or the style is wrong | Fix it in `resorts/verbier/`, where every package gets its style, fonts, icons and licences |
+
+A warning lists runs and lifts whose names have a character that the font doesn't have, so a phone can't draw it. The package is still made. [Feature 028](features/028-resort-names.md) will fix these.
+
 ## The resort package
 
 | File | Contents |
 |---|---|
-| `manifest.json` | The package's version, and a SHA-256 checksum for each file |
+| `manifest.json` | The package's version, and a SHA-256 checksum for each file. In the job's packages, `baseMapArea` also gives the area that the base map covers, in degrees |
 | `resort.json` | The resort's country, runs, lifts, walking links, the route's ends and the credit. Published under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `basemap.pmtiles` | The base map |
 | `style.json` | The map style. The core replaces `{package}` with the folder the package is stored in |
 | `fonts/` | Noto Sans, characters 0 to 255, under the SIL Open Font License |
 | `sprites/` | The lift icon, from Maki, under CC0 |
 
-After changing any file, give the package a new version and update the checksums. Phones copy it again when the version or a checksum changes.
+After changing any file in `resorts/verbier/`, give the package a new version and update the checksums. Phones copy it again when the version or a checksum changes.
 
 ```sh
 tools/update-manifest.sh verbier 2026-12-23.3
@@ -250,7 +306,7 @@ tools/update-manifest.sh verbier 2026-12-23.3
 
 The key takes its lift, route and land colours from `MapKey.kt` in the core, so change them there and in `style.json` together.
 
-This is a trial package, prepared by hand. [Feature 023](features/023-package-resorts.md) will make it with the [resort job](#resort-data).
+The package in `resorts/verbier/`, which both apps include, is a trial that was prepared by hand. The [resort job](#make-a-package) makes packages with the same layout for whole resorts, and [feature 027](features/027-show-packaged-resorts.md) will use its Verbier in the apps.
 
 ### How Verbier was made
 

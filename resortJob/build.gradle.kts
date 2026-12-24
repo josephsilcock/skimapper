@@ -13,6 +13,7 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
+    implementation(libs.kotlinx.io.core)
     implementation(libs.kotlinx.serialization.json)
     testImplementation(kotlin("test"))
 }
@@ -34,10 +35,13 @@ tasks.run.configure {
     workingDir = rootDir
 }
 
-// The tests check the resort files in the repository.
+// The tests check the resort files in the repository, and make packages with the apps' style, fonts, icons and base map.
 val resortData = rootProject.layout.projectDirectory.dir("resort-data")
+val resortPackage = rootProject.layout.projectDirectory.dir("resorts/verbier")
 
 tasks.test {
-    inputs.files(fileTree(resortData) { exclude(".source") }).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree(resortData) { exclude(".source", ".base-maps", ".packages") }).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(resortPackage).withPathSensitivity(PathSensitivity.RELATIVE)
     environment("RESORT_DATA", resortData.asFile.path)
+    environment("RESORT_PACKAGE", resortPackage.asFile.path)
 }

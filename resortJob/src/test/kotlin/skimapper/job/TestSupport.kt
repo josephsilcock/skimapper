@@ -15,6 +15,7 @@ import java.nio.file.Path
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlin.io.path.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.readBytes
@@ -99,12 +100,14 @@ internal class Workspace {
     val source: Path = data.resolve(".source")
     val clock = FakeClock()
     val output = mutableListOf<String>()
+    /** The style, fonts, icons and base map that the apps include. */
+    var shared: Path = Path(checkNotNull(System.getenv("RESORT_PACKAGE")) { "RESORT_PACKAGE isn't set" })
     var server = URI("http://localhost:1/")
     var onPrint: (String) -> Unit = {}
 
     fun run(vararg arguments: String): Int {
         output.clear()
-        return runJob(arguments.toList(), data, server, clock) {
+        return runJob(arguments.toList(), data, shared, server, clock) {
             output += it
             onPrint(it)
         }
