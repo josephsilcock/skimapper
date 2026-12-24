@@ -11,11 +11,6 @@ appId: io.github.josephsilcock.skimapper
 - runFlow:
     when: { platform: iOS }
     commands:
-      # A new simulator explains sliding to type before it shows the keyboard.
-      - runFlow:
-          when: { visible: { id: UIContinuousPathIntroductionView } }
-          commands:
-            - tapOn: "Continue"
       # Maestro finds the map even though search covers it, so try to pan it. The view is compared after cancelling.
       - swipe:
           from: { id: map }

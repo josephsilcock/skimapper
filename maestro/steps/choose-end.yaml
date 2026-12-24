@@ -6,6 +6,11 @@ appId: io.github.josephsilcock.skimapper
 - swipe: { from: { id: list }, direction: DOWN }
 - tapOn: { id: "${BUTTON}" }
 - assertVisible: { id: search-status, text: "Type the name of a run or lift." }
+# A new iPhone simulator explains sliding to type before it shows the keyboard. This is the first step to open it.
+- runFlow:
+    when: { platform: iOS, visible: { id: UIContinuousPathIntroductionView } }
+    commands:
+      - tapOn: "Continue"
 - inputText: ${TYPED}
 - tapOn: { id: "${RESULT}" }
 - assertVisible: { id: "${BUTTON}", text: "${LABEL}" }
