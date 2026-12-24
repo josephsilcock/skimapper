@@ -1,5 +1,5 @@
 ---
-status: ready
+status: built
 release: later
 ---
 
