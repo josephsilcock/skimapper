@@ -1,0 +1,9 @@
+{
+  "version": "2026-12-23.2",
+  "files": {
+    "basemap.pmtiles": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "fonts/NotoSansRegular/0-255.pbf": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "resort.json": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sprites/sprite@2x.png": "9999999999999999999999999999999999999999999999999999999999999999"
+  }
+}

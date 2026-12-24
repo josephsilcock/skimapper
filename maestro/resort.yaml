@@ -10,22 +10,10 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: steps/check-limit-choices.yaml
 
 # The list goes on to every lift and run, including the ones without names. Scrolling is slow so as not to pass them.
-- scrollUntilVisible:
-    element: { id: lift-medran-2, text: "Médran 2, Lift" }
-    timeout: 60000
-    speed: 15
-- scrollUntilVisible:
-    element: { id: lift-unnamed-3, text: "Unnamed lift, Lift" }
-    timeout: 60000
-    speed: 15
-- scrollUntilVisible:
-    element: { id: run-attelas, text: "Attelas, Run, Red \\(intermediate\\)" }
-    timeout: 60000
-    speed: 15
-- scrollUntilVisible:
-    element: { id: run-unnamed-19, text: "Unnamed run, Run, Blue \\(easy\\)" }
-    timeout: 60000
-    speed: 15
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: lift-medran-2, TEXT: "Médran 2, Lift", TIMEOUT: 60000 } }
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: lift-unnamed-3, TEXT: "Unnamed lift, Lift", TIMEOUT: 60000 } }
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: run-attelas, TEXT: "Attelas, Run, Red \\(intermediate\\)", TIMEOUT: 60000 } }
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: run-unnamed-19, TEXT: "Unnamed run, Run, Blue \\(easy\\)", TIMEOUT: 60000 } }
 
 - runFlow: steps/choose-route.yaml
 - runFlow: steps/check-route.yaml
@@ -51,6 +39,17 @@ appId: io.github.josephsilcock.skimapper
     file: steps/check-diagnostics.yaml
     env:
       LOADED_FROM: Copied this launch
+
+# The map's centre stays inside the base map, whose area is in BaseMap in the core. iPhone lets it past the edge, then
+# slides it back.
+- repeat:
+    times: 12
+    commands:
+      - swipe: { from: { id: map }, direction: LEFT }
+- runFlow: steps/copy-view.yaml
+- extendedWaitUntil:
+    visible: { id: diagnostic-centre, text: "Centre: .*, 7\\.282" }
+    timeout: 10000
 
 # Closed and reopened, still with no network.
 - stopApp
@@ -116,13 +115,8 @@ appId: io.github.josephsilcock.skimapper
     visible: { id: route-status, text: "No route found. Try another start or end." }
     timeout: 5000
 - assertVisible: { id: map }
-- scrollUntilVisible:
-    element: { id: lift-medran-2 }
-    timeout: 60000
-    speed: 15
-- scrollUntilVisible:
-    element: { id: drawn-runs, text: "Runs: drawn" }
-    timeout: 60000
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: lift-medran-2, TEXT: "Médran 2, Lift", TIMEOUT: 60000 } }
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: drawn-runs, TEXT: "Runs: drawn", TIMEOUT: 60000 } }
 - scrollUntilVisible: { element: { id: route-start }, direction: UP, timeout: 60000, speed: 80 }
 - runFlow: steps/check-no-route-shown.yaml
 
@@ -138,12 +132,9 @@ appId: io.github.josephsilcock.skimapper
     visible: { id: route-status, text: "8 steps" }
     timeout: 5000
 - assertVisible: { id: map-failed, text: "Couldn't load the map." }
-- scrollUntilVisible: { element: { id: step-1, text: "1\\. Médran 2, Lift" }, speed: 15 }
-- scrollUntilVisible: { element: { id: step-8, text: "8\\. Walk, About 20 metres" }, speed: 15 }
-- scrollUntilVisible:
-    element: { id: lift-medran-2 }
-    timeout: 60000
-    speed: 15
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: step-1, TEXT: "1\\. Médran 2, Lift" } }
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: step-8, TEXT: "8\\. Walk, About 20 metres" } }
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: lift-medran-2, TEXT: "Médran 2, Lift", TIMEOUT: 60000 } }
 - tapOn: { id: search }
 - inputText: combe
 - tapOn: { id: result-run-combe-1 }
@@ -163,16 +154,9 @@ appId: io.github.josephsilcock.skimapper
 - assertVisible: { id: key-intermediate, text: "Blue \\(intermediate\\)" }
 - assertVisible: { id: key-advanced, text: "Black diamond \\(advanced\\)" }
 - runFlow: steps/choose-route.yaml
-- scrollUntilVisible:
-    element: { id: step-3, text: "3\\. Mix, Run, Blue \\(intermediate\\)" }
-    speed: 15
-- scrollUntilVisible:
-    element: { id: step-5, text: "5\\. Les Profs, Run, Black diamond \\(advanced\\)" }
-    speed: 15
-- scrollUntilVisible:
-    element: { id: run-attelas, text: "Attelas, Run, Blue \\(intermediate\\)" }
-    timeout: 60000
-    speed: 15
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: step-3, TEXT: "3\\. Mix, Run, Blue \\(intermediate\\)" } }
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: step-5, TEXT: "5\\. Les Profs, Run, Black diamond \\(advanced\\)" } }
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: run-attelas, TEXT: "Attelas, Run, Blue \\(intermediate\\)", TIMEOUT: 60000 } }
 - tapOn: { id: search }
 - inputText: hattey
 - assertVisible: { id: result-run-hattey-1, text: "Hattey, Run, Green \\(easy\\), Blue \\(intermediate\\)" }

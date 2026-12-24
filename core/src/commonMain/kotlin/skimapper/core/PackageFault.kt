@@ -37,7 +37,7 @@ internal class FaultyPackageSource(private val source: PackageSource, private va
     private fun manifest(): PackageManifest {
         loads++
         val manifest = PackageManifest.decode(source.read(PackageManifest.PATH))
-        return PackageManifest(
+        return manifest.copy(
             version = "${manifest.version}-${fault.option}",
             // Left wrong for the unreadable package, because failing the checksum is the fault.
             files = if (isUnreadable) {

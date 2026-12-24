@@ -13,6 +13,8 @@ internal data class PackageManifest(
     val version: String,
     /** The SHA-256 checksum of each file, by its path within the package. */
     val files: Map<String, String>,
+    /** The area that the base map covers. The package built into the apps doesn't say. */
+    val baseMapArea: MapArea? = null,
 ) {
     fun encode(): ByteArray = Json.encodeToString(this).encodeToByteArray()
 

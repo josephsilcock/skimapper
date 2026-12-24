@@ -1,0 +1,7 @@
+{
+  "id": "arolla",
+  "name": "Arolla",
+  "country": "CH",
+  "area": { "south": 45.99, "west": 7.44, "north": 46.04, "east": 7.51 },
+  "route": { "start": [7.4807716, 46.0216167], "end": [7.4652259, 46.0191446] }
+}

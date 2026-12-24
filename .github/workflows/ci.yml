@@ -11,11 +11,13 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  ANDROID_TOOLS_VERSION: "24.0"
   MAESTRO_VERSION: 2.14.0
   MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
   MAESTRO_CLI_NO_ANALYTICS: 1
   XCODEGEN_VERSION: 2.49.1
   XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+  NODE_VERSION: 26.13.1
   # The jar that Gradle publishes for the version in gradle-wrapper.properties.
   GRADLE_WRAPPER_SHA256: 3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98
 
@@ -26,6 +28,7 @@ jobs:
     outputs:
       android: ${{ steps.paths.outputs.android }}
       ios: ${{ steps.paths.outputs.ios }}
+      server: ${{ steps.paths.outputs.server }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,9 +40,12 @@ jobs:
         run: |
           files=$(git diff --name-only --no-renames HEAD^1 HEAD)
           shared='^(core|resorts|maestro|gradle|\.github/workflows)/|^(build|settings)\.gradle\.kts$|^gradle\.properties$|^gradlew'
-          for app in android ios; do
-            if grep -qE "$shared|^${app}App/" <<< "$files"; then echo "$app=true"; else echo "$app=false"; fi
-          done | tee -a "$GITHUB_OUTPUT"
+          find_changes() {
+            if grep -qE "$2" <<< "$files"; then echo "$1=true"; else echo "$1=false"; fi | tee -a "$GITHUB_OUTPUT"
+          }
+          find_changes android "$shared|^androidApp/"
+          find_changes ios "$shared|^iosApp/"
+          find_changes server '^(server|formats|resorts|resort-data|\.github/workflows)/'
 
   android:
     name: Core and Android app
@@ -82,17 +88,31 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-          image="system-images;android-36;google_apis;x86_64"
-          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          target=android-37.2
+          image="system-images;$target;google_apis;x86_64"
           # sdkmanager checks each download against the checksum in Google's package list.
-          (yes || true) | "$tools/sdkmanager" emulator platform-tools "$image" > /dev/null
-          echo no | "$tools/avdmanager" create avd --name ci --package "$image" --device pixel_6
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "cmdline-tools;$ANDROID_TOOLS_VERSION" emulator platform-tools "$image" > /dev/null
+          # The runner's own avdmanager is too old for versions like 37.2, and writes android-0 as the target.
+          echo no | "$ANDROID_HOME/cmdline-tools/$ANDROID_TOOLS_VERSION/bin/avdmanager" \
+            create avd --name ci --package "$image" --device pixel_6
+          actual=$(sed -n 's/^target=//p' "$ANDROID_AVD_HOME/ci.ini")
+          echo "The emulated device has target=$actual"
+          if [ "$actual" != "$target" ]; then
+            echo "::error::The emulated device has target=$actual, but it should be target=$target."
+            exit 1
+          fi
+          # The default storage is too small to install the app.
+          sed -i '/^disk\.dataPartition\.size *=/d' "$ANDROID_AVD_HOME/ci.avd/config.ini"
+          echo "disk.dataPartition.size=6G" >> "$ANDROID_AVD_HOME/ci.avd/config.ini"
+
           nohup "$ANDROID_HOME/emulator/emulator" -avd ci -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
           "$ANDROID_HOME/platform-tools/adb" start-server
           nohup "$ANDROID_HOME/platform-tools/adb" wait-for-device logcat -b all > "$RUNNER_TEMP/logcat.txt" 2>&1 &
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
             'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          echo "The emulator is running API $("$ANDROID_HOME/platform-tools/adb" shell getprop ro.build.version.sdk)"
           # A slow emulator can show "isn't responding" messages about Android itself, on top of the app.
           "$ANDROID_HOME/platform-tools/adb" shell settings put global hide_error_dialogs 1
           # Installing while Android is still busy starting up can overload the emulator and crash it.
@@ -102,6 +122,21 @@ jobs:
         run: |
           "$ANDROID_HOME/platform-tools/adb" install androidApp/build/outputs/apk/debug/androidApp-debug.apk
           maestro test maestro/resort.yaml --test-output-dir "$RUNNER_TEMP/maestro-output"
+
+      # Android can say it has started, and even pass the app test, while its display process keeps crashing.
+      - name: Check that Android's display didn't crash
+        run: |
+          count() { awk -v pattern="$1" '$0 ~ pattern { n++ } END { print n + 0 }' "$RUNNER_TEMP/logcat.txt"; }
+          errors=$(count 'hasReadColorBufferDma')
+          crashes=$(count 'Fatal signal .*[(]surfaceflinger[)]')
+          echo "hasReadColorBufferDma errors: $errors"
+          echo "surfaceflinger crashes: $crashes"
+          if [ "$errors" != 0 ] || [ "$crashes" != 0 ]; then
+            echo "::error::Android's display failed: $errors hasReadColorBufferDma errors, $crashes surfaceflinger crashes."
+            exit 1
+          fi
+          # Otherwise crashes after logcat stopped would be missed.
+          pgrep -f 'logcat -b all' > /dev/null || { echo "::error::The Android log stopped before the test ended."; exit 1; }
 
       - name: Keep the evidence of a failure
         if: failure()
@@ -172,3 +207,56 @@ jobs:
           path: |
             core/build/reports
             ${{ runner.temp }}/maestro-output
+
+  resort-job:
+    name: Resort job
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the Gradle wrapper and use Java 25
+        run: |
+          echo "$GRADLE_WRAPPER_SHA256  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
+          echo "JAVA_HOME=$JAVA_HOME_25_X64" >> "$GITHUB_ENV"
+
+      # The tests use made-up data and the committed resort files. CI never downloads from OpenSkiData.
+      - name: Test the resort job
+        run: ./gradlew :resortJob:test
+
+      - name: Keep the evidence of a failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: resort-job-failure
+          path: resortJob/build/reports
+
+  server:
+    name: Server
+    needs: changes
+    # Run it if finding the changes failed, as for the apps.
+    if: ${{ !cancelled() && needs.changes.outputs.server != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install the packages in the lockfile
+        run: npm ci
+
+      - name: Check the types
+        run: npm run check
+
+      - name: Test the server
+        run: npm test

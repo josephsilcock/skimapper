@@ -1,0 +1,50 @@
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
+
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
+    application
+}
+
+kotlin {
+    jvmToolchain(25)
+}
+
+dependencies {
+    implementation(project(":core"))
+    implementation(libs.kotlinx.io.core)
+    implementation(libs.kotlinx.serialization.json)
+    testImplementation(kotlin("test"))
+}
+
+// Lets the job use the core's internal types, so that they don't have to be public and visible to Swift.
+val core = configurations.compileClasspath.get().incoming.artifactView {
+    componentFilter { it is ProjectComponentIdentifier }
+}.files
+tasks.withType<KotlinJvmCompile>().configureEach {
+    friendPaths.from(core)
+}
+
+application {
+    mainClass = "skimapper.job.MainKt"
+    applicationDefaultJvmArgs = listOf("-Xmx2g")
+}
+
+tasks.run.configure {
+    workingDir = rootDir
+}
+
+// The tests check the resort files in the repository, and make packages with the apps' style, fonts, icons and base map.
+val resortData = rootProject.layout.projectDirectory.dir("resort-data")
+val resortPackage = rootProject.layout.projectDirectory.dir("resorts/verbier")
+val formatExamples = rootProject.layout.projectDirectory.dir("formats/examples")
+
+tasks.test {
+    inputs.files(fileTree(resortData) { exclude(".source", ".base-maps", ".packages") }).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(resortPackage).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(formatExamples).withPathSensitivity(PathSensitivity.RELATIVE)
+    environment("RESORT_DATA", resortData.asFile.path)
+    environment("RESORT_PACKAGE", resortPackage.asFile.path)
+    environment("FORMAT_EXAMPLES", formatExamples.asFile.path)
+}

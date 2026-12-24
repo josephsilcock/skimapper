@@ -5,10 +5,38 @@ appId: io.github.josephsilcock.skimapper
 - evalScript: ${output.routeZoom = output.zoom; output.routeCentre = output.centre}
 - assertTrue: ${output.routeCentre != output.openingCentre}
 
+# The map shows the whole route in landscape too, so it has the same centre. The view is read back in portrait, where
+# there is room to scroll the list. Android makes the map again when the phone turns, which shows the whole route again,
+# so only iPhone tests how the route fits in landscape.
+- scrollUntilVisible: { element: { id: route-start }, direction: UP, timeout: 60000, speed: 80 }
+- swipe: { from: { id: list }, direction: DOWN, duration: 100 }
+- setOrientation: LANDSCAPE_LEFT
+- tapOn: { id: route-start }
+- inputText: medran 2
+- pressKey: Enter
+- tapOn: { id: result-lift-medran-2-bottom }
+- assertVisible: { id: route-start, text: "From, Bottom of Médran 2, Lift" }
+- repeat:
+    times: 5
+    while:
+      notVisible: { id: route-status }
+    commands:
+      - swipe: { from: { id: list }, direction: UP, duration: 1000 }
+- extendedWaitUntil:
+    visible: { id: route-status, text: "8 steps" }
+    timeout: 5000
+- setOrientation: PORTRAIT
+- runFlow: copy-view.yaml
+- assertTrue: ${output.centre == output.routeCentre}
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - assertTrue: ${output.zoom != output.routeZoom}
+
 # Each run or lift gives its two ends, and cancelling changes nothing.
 - scrollUntilVisible: { element: { id: route-start }, direction: UP, timeout: 60000, speed: 80 }
 # As in choose-end.yaml, the whole button has to be in view.
-- swipe: { from: { id: list }, direction: DOWN }
+- swipe: { from: { id: list }, direction: DOWN, duration: 100 }
 - tapOn: { id: route-start }
 - assertVisible: "Choose a start"
 - inputText: medran
@@ -44,7 +72,7 @@ appId: io.github.josephsilcock.skimapper
 - inputText: combe
 - tapOn: { id: result-run-combe-1 }
 - assertVisible: { id: selected, text: "Combe, Run, Red \\(intermediate\\)" }
-- scrollUntilVisible: { element: { id: route-status, text: "8 steps" }, speed: 15 }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: route-status, TEXT: "8 steps" } }
 - runFlow: copy-view.yaml
 - assertTrue: ${output.centre != output.routeCentre}
 - scrollUntilVisible: { element: { id: drawn-highlight, text: "Highlight: drawn" }, direction: UP, speed: 15 }
@@ -71,7 +99,7 @@ appId: io.github.josephsilcock.skimapper
 - extendedWaitUntil:
     visible: { id: route-status, text: "1 step" }
     timeout: 5000
-- scrollUntilVisible: { element: { id: step-1, text: "1\\. Médran 2, Lift" }, speed: 15 }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: step-1, TEXT: "1\\. Médran 2, Lift" } }
 - assertNotVisible: { id: step-2 }
 
 # Ends that no route joins.

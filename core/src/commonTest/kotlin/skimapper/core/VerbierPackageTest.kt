@@ -127,6 +127,12 @@ class VerbierPackageTest {
         }
     }
 
+    /** The core has to read manifests from before the area was added. */
+    @Test
+    fun manifestHasNoBaseMapArea() {
+        assertNull(manifest.baseMapArea)
+    }
+
     @Test
     fun isUnder10Megabytes() {
         assertTrue(manifest.files.keys.sumOf { realPackage.read(it).size } < 10_000_000)

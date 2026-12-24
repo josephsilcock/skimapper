@@ -1,0 +1,40 @@
+{
+  "formatVersion": 1,
+  "name": "Test Mountain",
+  "country": "CH",
+  "licence": "Open Database License (ODbL) 1.0",
+  "credit": "Runs and lifts: a made-up example",
+  "route": {
+    "start": [7.0, 46.0],
+    "end": [7.2, 46.0]
+  },
+  "runs": [
+    {
+      "id": "run-1",
+      "name": "Mélèze",
+      "difficulty": "novice",
+      "line": [
+        [7.1, 46.1],
+        [7.2, 46.0]
+      ]
+    }
+  ],
+  "lifts": [
+    {
+      "id": "lift-1",
+      "name": "Express",
+      "line": [
+        [7.1, 46.1]
+      ]
+    }
+  ],
+  "walkingLinks": [
+    {
+      "id": "walk-1",
+      "line": [
+        [7.2, 46.0],
+        [7.201, 46.0]
+      ]
+    }
+  ]
+}

@@ -2,10 +2,15 @@
 appId: io.github.josephsilcock.skimapper
 ---
 - scrollUntilVisible: { element: { id: "${BUTTON}" }, direction: UP, timeout: 60000, speed: 80 }
-# A button that is mostly hidden can count as visible and miss its tap, so bring all of it into view.
-- swipe: { from: { id: list }, direction: DOWN }
+# A button behind the map or a heading can count as visible and miss its tap, so flick the list back to its top.
+- swipe: { from: { id: list }, direction: DOWN, duration: 100 }
 - tapOn: { id: "${BUTTON}" }
 - assertVisible: { id: search-status, text: "Type the name of a run or lift." }
+# A new iPhone simulator explains sliding to type before it shows the keyboard. This is the first step to open it.
+- runFlow:
+    when: { platform: iOS, visible: { id: UIContinuousPathIntroductionView } }
+    commands:
+      - tapOn: "Continue"
 - inputText: ${TYPED}
 - tapOn: { id: "${RESULT}" }
 - assertVisible: { id: "${BUTTON}", text: "${LABEL}" }
