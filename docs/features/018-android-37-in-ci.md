@@ -42,7 +42,7 @@ That test was on 37.0, not 37.2. Others have reported the same error without say
 
 ### Behaviour
 
-Change only the emulator step in `.github/workflows/ci.yml`, plus the workflow's `env` for the pinned version:
+Change only the "Core and Android app" job in `.github/workflows/ci.yml`, plus the workflow's `env` for the pinned version:
 
 1. Install a pinned version of the command-line tools with the runner's `sdkmanager`, and create the device with that version's `avdmanager`. Use `cmdline-tools;24.0`, the newest stable version in December 2026. It should install into its own folder, `cmdline-tools/24.0`, so nothing needs replacing.
 2. Use the image `system-images;android-37.2;google_apis;x86_64`.
