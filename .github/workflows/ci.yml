@@ -106,9 +106,10 @@ jobs:
           sed -i '/^disk\.dataPartition\.size *=/d' "$ANDROID_AVD_HOME/ci.avd/config.ini"
           echo "disk.dataPartition.size=6G" >> "$ANDROID_AVD_HOME/ci.avd/config.ini"
 
+          # adb writes its log in TMPDIR. The log shows why a connection to the emulator dropped.
+          TMPDIR="$RUNNER_TEMP" "$ANDROID_HOME/platform-tools/adb" start-server
           nohup "$ANDROID_HOME/emulator/emulator" -avd ci -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          "$ANDROID_HOME/platform-tools/adb" start-server
           nohup "$ANDROID_HOME/platform-tools/adb" wait-for-device logcat -b all > "$RUNNER_TEMP/logcat.txt" 2>&1 &
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
             'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
@@ -119,9 +120,24 @@ jobs:
           timeout 300 "$ANDROID_HOME/platform-tools/adb" shell am wait-for-broadcast-idle
 
       - name: Test the Android app
+        id: app
         run: |
           "$ANDROID_HOME/platform-tools/adb" install androidApp/build/outputs/apk/debug/androidApp-debug.apk
-          maestro test maestro/resort.yaml --test-output-dir "$RUNNER_TEMP/maestro-output"
+          test_app() { maestro test maestro/resort.yaml --test-output-dir "$RUNNER_TEMP/maestro-output/$1"; }
+          if ! test_app first; then
+            # Maestro doesn't print every error itself.
+            grep -rhE --include=maestro.log '\[ERROR\]|^Caused by' "$RUNNER_TEMP/maestro-output/first" || true
+            # The connection to the emulator sometimes drops for half a second. Any other failure is final.
+            grep -rqF --include=maestro.log 'Command failed (host:transport:emulator-5554): device' "$RUNNER_TEMP/maestro-output/first" || exit 1
+            echo "::warning::The connection to the emulator dropped, so the app test is running a second time."
+            echo "retried=true" >> "$GITHUB_OUTPUT"
+            timeout 60 "$ANDROID_HOME/platform-tools/adb" wait-for-device
+            # The Android log stops with the connection, and the next step needs it to be running.
+            if ! pgrep -f 'logcat -b all' > /dev/null; then
+              nohup "$ANDROID_HOME/platform-tools/adb" logcat -b all >> "$RUNNER_TEMP/logcat.txt" 2>&1 &
+            fi
+            test_app second
+          fi
 
       # Android can say it has started, and even pass the app test, while its display process keeps crashing.
       - name: Check that Android's display didn't crash
@@ -139,13 +155,14 @@ jobs:
           pgrep -f 'logcat -b all' > /dev/null || { echo "::error::The Android log stopped before the test ended."; exit 1; }
 
       - name: Keep the evidence of a failure
-        if: failure()
+        if: ${{ failure() || steps.app.outputs.retried == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-failure
           path: |
             core/build/reports
             ${{ runner.temp }}/maestro-output
+            ${{ runner.temp }}/adb.*.log
             ${{ runner.temp }}/emulator.log
             ${{ runner.temp }}/logcat.txt
 
