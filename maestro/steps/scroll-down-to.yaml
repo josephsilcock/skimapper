@@ -1,6 +1,7 @@
-# Scrolls down until the whole of an element is in view. Needs ID and TEXT.
+# Scrolls down until the whole of an element is in view. Needs ID and TEXT. TIMEOUT is how long to scroll
+# down for before going back up, in milliseconds. It is 15000 if not given, so a long way down needs more.
 appId: io.github.josephsilcock.skimapper
 ---
 # iPhone sometimes takes the end of a slow swipe as a flick, and the list runs on past the element. If so, go back up.
-- scrollUntilVisible: { element: { id: "${ID}", text: "${TEXT}" }, speed: 15, timeout: 15000, optional: true }
+- scrollUntilVisible: { element: { id: "${ID}", text: "${TEXT}" }, speed: 15, timeout: "${TIMEOUT || 15000}", optional: true }
 - scrollUntilVisible: { element: { id: "${ID}", text: "${TEXT}" }, direction: UP, speed: 15, timeout: 60000 }

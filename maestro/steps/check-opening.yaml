@@ -10,8 +10,10 @@ appId: io.github.josephsilcock.skimapper
 - assertNotVisible: { id: route-status }
 - assertNotVisible: { id: clear-route }
 - assertNotVisible: { id: step-1 }
-- scrollUntilVisible: { element: { id: key-novice, text: "Green \\(novice\\)" }, speed: 15 }
-- scrollUntilVisible: { element: { id: key-lift, text: "Lift" }, speed: 15 }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: key-novice, TEXT: "Green \\(novice\\)" } }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: key-lift, TEXT: "Lift" } }
+# If the list had to come back up, the rows above that one are still out of view.
+- scrollUntilVisible: { element: { id: key-easy }, direction: UP, speed: 15 }
 - assertVisible: { id: key-easy, text: "Blue \\(easy\\)" }
 - assertVisible: { id: key-intermediate, text: "Red \\(intermediate\\)" }
 - assertVisible: { id: key-advanced, text: "Black \\(advanced\\)" }

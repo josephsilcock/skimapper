@@ -72,7 +72,7 @@ appId: io.github.josephsilcock.skimapper
 - inputText: combe
 - tapOn: { id: result-run-combe-1 }
 - assertVisible: { id: selected, text: "Combe, Run, Red \\(intermediate\\)" }
-- scrollUntilVisible: { element: { id: route-status, text: "8 steps" }, speed: 15 }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: route-status, TEXT: "8 steps" } }
 - runFlow: copy-view.yaml
 - assertTrue: ${output.centre != output.routeCentre}
 - scrollUntilVisible: { element: { id: drawn-highlight, text: "Highlight: drawn" }, direction: UP, speed: 15 }
@@ -99,7 +99,7 @@ appId: io.github.josephsilcock.skimapper
 - extendedWaitUntil:
     visible: { id: route-status, text: "1 step" }
     timeout: 5000
-- scrollUntilVisible: { element: { id: step-1, text: "1\\. Médran 2, Lift" }, speed: 15 }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: step-1, TEXT: "1\\. Médran 2, Lift" } }
 - assertNotVisible: { id: step-2 }
 
 # Ends that no route joins.
