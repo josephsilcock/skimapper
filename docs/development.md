@@ -62,7 +62,9 @@ maestro test maestro/resort.yaml                         # Either app. Install a
 
 If both an emulator and a simulator are running, choose one with `maestro --device <id> test …`. Set `MAESTRO_CLI_NO_ANALYTICS=1` to stop Maestro sending usage data.
 
-On every pull request, CI tests the core on the JVM, then builds, lints and tests the Android app. A separate job tests the resort job. CI's iPhone job is [skipped for now](features/019-iphone-job-in-ci.md), so before merging, run the iPhone checks on a Mac, on the commit to be merged. They stop at the first failure:
+When a pull request changes the Android app or something both apps use, CI tests the core on the JVM, then builds, lints and tests the Android app. The `changes` job in `.github/workflows/ci.yml` lists the paths, so update it when you add code somewhere new. A separate job tests the resort job on every pull request.
+
+The iPhone job is [skipped for now](features/019-iphone-job-in-ci.md). If a pull request changes the iPhone app or something both apps use, run the iPhone checks on a Mac before merging, on the commit to be merged. They stop at the first failure:
 
 ```sh
 (
@@ -89,7 +91,7 @@ gh actions-lock --no-narrow
 
 ## Debug builds
 
-The list ends with a diagnostics section, which says where the resort was loaded from, which parts of the map are drawn in the current view, how many network requests the map has tried to make, and the map's zoom and centre. Labels count as drawn only if both run names and lift names are in view, so zooming a long way out can show "Labels: not drawn". Release builds don't have it, and ignore these launch options:
+The list ends with a diagnostics section, which says where the resort was loaded from, which parts of the map are drawn in the current view, how many network requests the map has tried to make, and the map's zoom and centre. Labels count as drawn only if both run names and lift names are in view, so it can say "Labels: not drawn" until you zoom in. Release builds don't have it, and ignore these launch options:
 
 | Option | Value | Effect |
 |---|---|---|
@@ -100,6 +102,7 @@ The list ends with a diagnostics section, which says where the resort was loaded
 | | `no-route` | The resort has no walking links, so there is no route |
 | | `broken-style` | The map style isn't valid |
 | | `online-font` | The map style asks for its font from `example.invalid`, a web address that can't exist, to check that requests are counted. Names aren't drawn |
+| `country` | Such as `US` | Uses that country's difficulty colours and words, whatever the resort's country is. The stored package doesn't change |
 
 ```sh
 adb shell am start -S -n io.github.josephsilcock.skimapper/skimapper.android.MainActivity --es breakPackage no-route
@@ -114,7 +117,7 @@ Simulators can't prove that this works with no signal on a mountain. Repeat this
 
 1. Connect the phone and install the app as described above, without opening it. For the iPhone, use Product > Build in Xcode, then add the built app to the phone in Window > Devices and Simulators.
 2. Turn on airplane mode. Check that Wi-Fi and Bluetooth are off too.
-3. Open the app. The base map, runs, lifts, names, icons and route should all appear. Diagnostics should say "Copied this launch". If the iPhone won't open the app because the developer isn't trusted or can't be verified, go online, trust it in Settings, open it once, and carry on from step 4.
+3. Open the app. The base map, runs, lifts, icons and route should all appear, and run names once you zoom in. Diagnostics should say "Copied this launch". If the iPhone won't open the app because the developer isn't trusted or can't be verified, go online, trust it in Settings, open it once, and carry on from step 4.
 4. Restart the phone, leaving airplane mode on.
 5. Open the app again and check the same things. Diagnostics should say "Already stored" and 0 network requests.
 6. Pan and zoom around the resort. Nothing should be missing, and movement should be smooth.
@@ -136,7 +139,7 @@ The resort job makes a resort file for each folder in `resort-data/` from OpenSk
 ./gradlew :resortJob:run --args="download"
 ```
 
-This gets OpenSkiData's `runs.geojson` and `lifts.geojson`, which take up SIZE. OpenSkiData allows one automated download a day, so the job refuses to try again within 24 hours, even after a failure. CI never downloads them.
+This gets OpenSkiData's `runs.geojson` and `lifts.geojson`, a 300 MB download that takes up 1 GB. OpenSkiData allows one automated download a day, so the job refuses to try again within 24 hours, even after a failure. CI never downloads them.
 
 The files go in `resort-data/.source/`, which Git ignores. To share one copy between worktrees, add `--source <folder>` to both commands, with a full path:
 
@@ -162,7 +165,7 @@ Look at these after each build:
 - **Runs with no way back to a lift** may be right, such as a run down to a village with a bus.
 - **Lines that cross the area's edge** aren't in the file. If one belongs to the resort, make the area bigger.
 
-Each line gives a place as latitude and longitude, which you can search for on [OpenSkiMap](https://openskimap.org).
+Each line gives a place as latitude and longitude, so that you can find it on a map such as [OpenSkiMap](https://openskimap.org).
 
 ### Add a resort
 
@@ -174,12 +177,12 @@ Each line gives a place as latitude and longitude, which you can search for on [
      "id": "crans-montana",
      "name": "Crans-Montana",
      "country": "CH",
-     "area": { "south": 46.28, "west": 7.43, "north": 46.39, "east": 7.56 },
-     "route": { "start": [7.4807, 46.3164], "end": [7.4807, 46.3164] }
+     "area": { "south": 46.2995, "west": 7.45, "north": 46.39, "east": 7.56 },
+     "route": { "start": [7.4673134, 46.3085835], "end": [7.498532, 46.32052] }
    }
    ```
 
-   `route` is an example that must work, using at least one lift and one run. Each end must be within 10 metres of the end of a lift or of a run.
+   `country` is a two-letter ISO 3166-1 code. `route` is an example that must work, using at least one lift and one run. Each end must be within 10 metres of the end of a lift or of a run.
 3. Build it, and read the report.
 
 If the resort doesn't join up, look at the gap on OpenSkiMap. There are two optional corrections, and both need a reason:
@@ -209,7 +212,7 @@ IDs are worked out from OpenSkiData's, which change whenever a lift or run is ed
 | File | Contents |
 |---|---|
 | `manifest.json` | The package's version, and a SHA-256 checksum for each file |
-| `resort.json` | Runs, lifts, walking links, the route's ends and the credit. Published under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) |
+| `resort.json` | The resort's country, runs, lifts, walking links, the route's ends and the credit. Published under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `basemap.pmtiles` | The base map |
 | `style.json` | The map style. The core replaces `{package}` with the folder the package is stored in |
 | `fonts/` | Noto Sans, characters 0 to 255, under the SIL Open Font License |
@@ -218,8 +221,12 @@ IDs are worked out from OpenSkiData's, which change whenever a lift or run is ed
 After changing any file, give the package a new version and update the checksums. Phones copy it again when the version or a checksum changes.
 
 ```sh
-tools/update-manifest.sh verbier 2026-12-23.2
+tools/update-manifest.sh verbier 2026-12-23.3
 ```
+
+`country` in `resort.json` is optional: a two-letter ISO 3166-1 code in capitals, such as `"CH"`. `Signs.kt` in the core turns it and a run's difficulty into a colour and words. A country that isn't listed there gets the European ones.
+
+The key takes its lift, route and land colours from `MapKey.kt` in the core, so change them there and in `style.json` together.
 
 This is a trial package, prepared by hand. [Feature 023](features/023-package-resorts.md) will make it with the [resort job](#resort-data).
 

@@ -1,14 +1,18 @@
 package skimapper.android
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -25,6 +29,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -37,6 +44,8 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import skimapper.core.ElementId
+import skimapper.core.KeyEntry
+import skimapper.core.KeyLine
 import skimapper.core.ListRow
 import skimapper.core.MapCamera
 import skimapper.core.MapState
@@ -108,6 +117,8 @@ private fun ResortView(resort: ResortScreen.Ready) {
         )
         HorizontalDivider()
         LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag(ElementId.LIST)) {
+            heading(Wording.KEY_HEADING)
+            item { Key(resort.key) }
             heading(Wording.ROUTE_HEADING)
             if (resort.steps.isEmpty()) {
                 item { Text(Wording.NO_ROUTE, Modifier.testTag(ElementId.NO_ROUTE).padding(16.dp, 8.dp)) }
@@ -124,6 +135,46 @@ private fun ResortView(resort: ResortScreen.Ready) {
         }
     }
 }
+
+@Composable
+private fun Key(entries: List<KeyEntry>) {
+    FlowRow(
+        Modifier.padding(16.dp, 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for (entry in entries) {
+            Row(
+                Modifier.clearAndSetSemantics {
+                    testTag = entry.id
+                    contentDescription = entry.words
+                },
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Sample(entry.line)
+                Text(entry.words, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Sample(line: KeyLine) {
+    Canvas(Modifier.size(32.dp, 16.dp).background(rgb(KeyLine.BACKGROUND))) {
+        val middle = size.height / 2
+        drawLine(
+            rgb(line.colour),
+            start = Offset(0f, middle),
+            end = Offset(size.width, middle),
+            strokeWidth = line.width.dp.toPx(),
+            pathEffect = line.dashes.takeIf { it.isNotEmpty() }
+                ?.let { dashes -> PathEffect.dashPathEffect(dashes.map { it.dp.toPx() }.toFloatArray()) },
+        )
+    }
+}
+
+private fun rgb(colour: Int) = Color(0xff000000.toInt() or colour)
 
 private fun LazyListScope.heading(text: String) = item {
     Text(

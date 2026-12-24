@@ -8,8 +8,13 @@ import kotlinx.io.files.Path
 internal const val RESORT_PATH = "resort.json"
 internal const val STYLE_PATH = "style.json"
 
-/** Stores the resort on the phone, reads it and finds its route. */
-class ResortLoader internal constructor(source: PackageSource, storageDirectory: String, fault: PackageFault?) {
+/** Stores the resort on the phone, reads it and finds its route. [countryOverride] replaces the one in the resort file. */
+class ResortLoader internal constructor(
+    source: PackageSource,
+    storageDirectory: String,
+    fault: PackageFault?,
+    private val countryOverride: String? = null,
+) {
     private val store = PackageStore(
         source = if (fault == null) source else FaultyPackageSource(source, fault),
         parent = Path(storageDirectory),
@@ -30,7 +35,7 @@ class ResortLoader internal constructor(source: PackageSource, storageDirectory:
 
     private fun readScreen(copied: Boolean): ResortScreen {
         val resort = try {
-            ResortFile.decode(store.read(RESORT_PATH))
+            ResortFile.decode(store.read(RESORT_PATH)).let { it.copy(country = countryOverride ?: it.country) }
         } catch (error: ResortFormatException) {
             // Its checksum was right, so only copying the package again could help.
             store.delete()

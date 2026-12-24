@@ -140,6 +140,7 @@ internal class Builder(private val data: Path, private val downloads: Downloads,
                 val line = listOf(link.from.point, link.to.point).sortedWith(compareBy({ it.longitude }, { it.latitude }))
                 WalkingLink(ourId("walk", line.joinToString { "${it.longitude} ${it.latitude}" }), line)
             }.sortedBy { it.id },
+            country = settings.country,
         )
     }
 }

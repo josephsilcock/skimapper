@@ -16,16 +16,16 @@
     { "id": "basemap-streams", "type": "line", "source": "basemap", "source-layer": "water", "filter": ["==", ["geometry-type"], "LineString"], "paint": { "line-color": "#a9cfe8", "line-width": 1 } },
     { "id": "basemap-buildings", "type": "fill", "source": "basemap", "source-layer": "buildings", "minzoom": 13, "filter": ["==", ["geometry-type"], "Polygon"], "paint": { "fill-color": "#d5d2cc" } },
     { "id": "basemap-roads", "type": "line", "source": "basemap", "source-layer": "roads", "filter": ["match", ["get", "kind"], ["highway", "major_road", "minor_road"], true, false], "paint": { "line-color": "#b9b4aa", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.5, 16, 5] } },
+    { "id": "route", "type": "line", "source": "route", "layout": { "line-cap": "round", "line-join": "round" }, "paint": { "line-color": "#df52df", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 7, 16, 13] } },
     {
       "id": "runs", "type": "line", "source": "resort", "filter": ["==", ["get", "kind"], "run"],
       "layout": { "line-cap": "round", "line-join": "round" },
       "paint": {
-        "line-color": ["match", ["get", "difficulty"], "novice", "#2e8b46", "easy", "#1f6fd1", "intermediate", "#d22f27", ["advanced", "expert"], "#1a1a1a", "#7a7a7a"],
+        "line-color": ["to-color", ["get", "colour"]],
         "line-width": ["interpolate", ["linear"], ["zoom"], 11, 1.5, 16, 5]
       }
     },
     { "id": "lifts", "type": "line", "source": "resort", "filter": ["==", ["get", "kind"], "lift"], "paint": { "line-color": "#374151", "line-width": 2, "line-dasharray": [3, 2] } },
-    { "id": "route", "type": "line", "source": "route", "layout": { "line-cap": "round", "line-join": "round" }, "paint": { "line-color": "#d81bd8", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 4, 16, 9], "line-opacity": 0.75 } },
     {
       "id": "basemap-places", "type": "symbol", "source": "basemap", "source-layer": "places", "filter": ["==", ["get", "kind"], "locality"],
       "layout": { "text-field": ["get", "name"], "text-font": ["NotoSansRegular"], "text-size": 11 },

@@ -350,12 +350,13 @@ class BuildTest {
     }
 
     @Test
-    fun creditsEverySource() {
-        val credit = built(listOf(run)).credit
+    fun writesTheCountryAndCreditsEverySource() {
+        val resort = built(listOf(run))
+        assertEquals("CH", resort.country)
         for (source in listOf(
             "OpenSkiData", "OpenSkiMap.org", "OpenStreetMap contributors", "ODbL", "Skimap.org", "Who's On First",
             "Mapterhorn", "Protomaps",
-        )) assertContains(credit, source)
+        )) assertContains(resort.credit, source)
     }
 
     @Test

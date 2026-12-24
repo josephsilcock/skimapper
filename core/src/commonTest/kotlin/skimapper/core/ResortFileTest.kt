@@ -44,6 +44,12 @@ class ResortFileTest {
     }
 
     @Test
+    fun theCountryIsOptional() {
+        assertNull(decode(example).country)
+        assertEquals("CH", decode(example.replace("\"name\": \"Test\",", "\"name\": \"Test\", \"country\": \"CH\",")).country)
+    }
+
+    @Test
     fun rejectsAnUnknownFormatVersion() {
         val error = assertFailsWith<ResortFormatException> {
             decode("""{"formatVersion": 2, "everything": "else is different"}""")

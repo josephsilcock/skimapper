@@ -19,4 +19,4 @@ Accept a finding against any work that goes beyond the spec, so that it is taken
 
 Look at every attempt of the checks on this commit, not just the latest. If one failed and then passed when rerun, approve only if it failed before any test ran and the pull request explains why.
 
-Approve only when nothing is accepted, earlier accepted findings are actually fixed, every acceptance criterion is met, and the pull request records that the iPhone checks passed on this commit. Don't edit files, push or merge.
+Approve only when nothing is accepted, earlier accepted findings are actually fixed, every acceptance criterion is met, and the pull request records that the iPhone checks passed on this commit. They aren't needed if nothing the iPhone app uses has changed, as defined by the `changes` job in `.github/workflows/ci.yml`. Don't edit files, push or merge.

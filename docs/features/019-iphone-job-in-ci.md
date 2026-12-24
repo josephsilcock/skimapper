@@ -17,6 +17,6 @@ What we know:
 - `macos-26` has Xcode 26.6 and iOS 26 simulators, but no iPhone 18 Pro. We tried it once and never got a runner, so we don't know whether the app builds or passes there.
 - In the `xcode-27` simulator, the push notification service (`apsd`) reconnects to Apple about 550 times a minute. This may cause the overload or be a result of it. The app test passes on a Mac with the service off.
 
-Start by checking whether GitHub has fixed both issues. Then remove `if: false` from the job on a test branch and run it at least five times on one commit. Turn it back on only if every job gets a runner and passes.
+Start by checking whether GitHub has fixed both issues. Then remove `false &&` from the job's `if` on a test branch and run it at least five times on one commit. Turn it back on only if every job gets a runner and passes.
 
 Then remove the local iPhone check from `docs/development.md`, `docs/pipeline.md` and the `implementer` and `lead-reviewer` agents.

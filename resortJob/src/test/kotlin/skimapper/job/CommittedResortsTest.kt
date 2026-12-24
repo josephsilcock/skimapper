@@ -44,6 +44,7 @@ class CommittedResortsTest {
         for ((id, resort) in resorts) {
             val settings = readSettings(data, id)
             assertEquals(settings.name, resort.name)
+            assertEquals(settings.country, resort.country)
             val lines = resort.runs.map { it.line } + resort.lifts.map { it.line } + resort.walkingLinks.map { it.line }
             assertTrue(lines.flatten().all { it in settings.area }, "$id has something outside its area")
             assertTrue(data.resolve(id).resolve(RESORT_FILE).fileSize() < 5_000_000, id)
