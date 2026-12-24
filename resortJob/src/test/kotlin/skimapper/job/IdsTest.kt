@@ -150,19 +150,25 @@ class IdsTest {
     @Test
     fun theLongerOfTwoMergedRunsKeepsItsId() {
         val split = At(-248, 300, 1090)
-        val upper = sourceRun("u", westTop, westMiddle, split, name = "Upper", sources = listOf("way/1"))
-        val lower = sourceRun("l", split, westBottom, name = "Lower", sources = listOf("way/2"))
-        build(23, listOf(run, upper, lower))
-        val (longer, shorter) = runId("Upper") to runId("Lower")
+        // Both ways round, so that the order of the IDs can't decide it.
+        for ((upperId, lowerId) in listOf("a" to "b", "b" to "a")) {
+            folder.toFile().deleteRecursively()
+            val upper = sourceRun(upperId, westTop, westMiddle, split, name = "Upper", sources = listOf("way/1"))
+            val lower = sourceRun(lowerId, split, westBottom, name = "Lower", sources = listOf("way/2"))
+            build(23, listOf(run, upper, lower))
+            val (longer, shorter) = runId("Upper") to runId("Lower")
 
-        val merged = sourceRun(
-            "m", westTop, westMiddle, split, westBottom, name = "Lower", sources = listOf("way/1", "way/2"),
-        )
-        build(24, listOf(run, merged))
-        assertEquals(longer, runId("Lower"))
-        assertEquals(IdState.GONE, state(shorter))
-        assertEquals(listOf("$shorter, Lower, starts at ${split.point.latitude}, ${split.point.longitude}"), section("Gone"))
-        assertEquals(emptyList(), section("New"))
+            val merged = sourceRun(
+                "m", westTop, westMiddle, split, westBottom, name = "Lower", sources = listOf("way/1", "way/2"),
+            )
+            build(24, listOf(run, merged))
+            assertEquals(longer, runId("Lower"))
+            assertEquals(IdState.GONE, state(shorter))
+            assertEquals(
+                listOf("$shorter, Lower, starts at ${split.point.latitude}, ${split.point.longitude}"), section("Gone"),
+            )
+            assertEquals(emptyList(), section("New"))
+        }
     }
 
     @Test
@@ -400,6 +406,17 @@ class IdsTest {
         assertEquals(emptyList(), section("Uncertain, so given a new ID"))
         build(25, listOf(run, moved), sameAs = listOf(SameAs(old, new, same = true, "It moved")))
         assertEquals(old, runId("Moved"))
+        for (title in listOf("New", "Gone", "Back, with the ID it had before")) assertEquals(emptyList(), section(title))
+    }
+
+    @Test
+    fun anIdGivenBackLaterIsReportedAsKept() {
+        val (old, new) = uncertainPair()
+        val runs = listOf(run, west("w2", null, way = 2))
+        build(25, runs)
+        build(25, runs, sameAs = listOf(SameAs(old, new, same = true, "Redrawn from newer photos")))
+        assertEquals(old, runId(null))
+        assertContains(workspace.report(), "Kept: 3")
         for (title in listOf("New", "Gone", "Back, with the ID it had before")) assertEquals(emptyList(), section(title))
     }
 
