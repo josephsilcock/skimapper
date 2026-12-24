@@ -210,6 +210,7 @@ private struct ResortView: View {
             limitMenu
             if let status = search.route.status {
                 Text(status)
+                    .fixedSize(horizontal: false, vertical: true) // Otherwise the largest text can be cut off.
                     .accessibilityIdentifier(ElementId.shared.ROUTE_STATUS)
                     .accessibilityFocused($focused, equals: ElementId.shared.ROUTE_STATUS)
             }
