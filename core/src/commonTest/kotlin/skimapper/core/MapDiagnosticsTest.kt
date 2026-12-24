@@ -15,8 +15,8 @@ class MapDiagnosticsTest {
         assertEquals(
             listOf(
                 "Resort: Already stored", "Map: ready", "Base map: drawn", "Runs: not drawn", "Lifts: drawn",
-                "Labels: drawn", "Icons: drawn", "Route: drawn", "Network requests: 3", "Zoom: 13.26",
-                "Centre: 46.0958, 7.2451",
+                "Labels: drawn", "Icons: drawn", "Route: drawn", "Highlight: drawn", "Network requests: 3",
+                "Zoom: 13.26", "Centre: 46.0958, 7.2451",
             ),
             rows(allLayers - "runs", MapCamera(zoom = 13.2571, latitude = 46.09584, longitude = 7.24508)),
         )

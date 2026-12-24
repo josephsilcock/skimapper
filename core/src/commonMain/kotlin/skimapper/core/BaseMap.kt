@@ -7,6 +7,9 @@ object BaseMap {
      */
     const val MIN_ZOOM = 11.0
 
+    /** A run or lift that has been chosen is shown no closer than this, so that a short one keeps some surroundings. */
+    const val CLOSEST_FOCUS_ZOOM = 16.0
+
     /** The area that was cut from Protomaps' map. */
     val AREA = MapArea(west = 7.190, south = 46.064, east = 7.282, north = 46.122)
 }

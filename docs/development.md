@@ -1,12 +1,12 @@
 # Development
 
-Both apps are at the proving stage: one screen, one small resort and one fixed route. See [feature 017](features/017-prove-the-stack.md).
+Both apps show one small resort and one fixed route, to [prove the stack](features/017-prove-the-stack.md), and [search](features/003-search.md) for its runs and lifts.
 
 ## Layout
 
 | Folder | Contents |
 |---|---|
-| `core/` | The shared Kotlin core: storing and reading the resort, finding the route, and the state and wording of the screen |
+| `core/` | The shared Kotlin core: storing and reading the resort, finding the route, searching, and the state and wording of the screen |
 | `androidApp/` | The Android app |
 | `iosApp/` | The iPhone app. `project.yml` describes the Xcode project, which isn't committed |
 | `resorts/verbier/` | The resort package. Both apps include this one copy |
@@ -102,7 +102,7 @@ gh actions-lock --no-narrow
 
 ## Debug builds
 
-The list ends with a diagnostics section, which says where the resort was loaded from, which parts of the map are drawn in the current view, how many network requests the map has tried to make, and the map's zoom and centre. Labels count as drawn only if both run names and lift names are in view, so it can say "Labels: not drawn" until you zoom in. Release builds don't have it, and ignore these launch options:
+The list ends with a diagnostics section, which says where the resort was loaded from, which parts of the map are drawn in the current view, how many network requests the map has tried to make, and the map's zoom and centre. Labels count as drawn only if both run names and lift names are in view, so it can say "Labels: not drawn" until you zoom in. "Highlight: drawn" means that the run or lift chosen from search is highlighted in view. Release builds don't have it, and ignore these launch options:
 
 | Option | Value | Effect |
 |---|---|---|

@@ -52,16 +52,32 @@ private struct ResortView: View {
     @State private var mapState: MapState
     @State private var drawn: Set<String> = []
     @State private var camera: MapCamera?
+    @State private var search: SearchState
+    @AccessibilityFocusState private var isSelectedRowFocused: Bool
 
     init(resort: ResortScreenReady) {
         self.resort = resort
         mapState = ResortMap.canRead(style: resort.mapStyle) ? .loading : .failed
+        search = resort.search
     }
 
+    /// Search covers the map and list instead of replacing them, so that they are as they were when it closes.
     var body: some View {
+        ZStack {
+            mapAndList
+                .ignoresSafeArea(.keyboard) // Otherwise the map gets shorter while search is open.
+                .accessibilityHidden(search.isOpen)
+            if search.isOpen {
+                SearchView(search: $search)
+            }
+        }
+    }
+
+    private var mapAndList: some View {
         GeometryReader { screen in
             VStack(spacing: 0) {
-                map.frame(height: screen.size.height * 0.4)
+                searchButton
+                map.frame(height: screen.size.height * 0.35)
                 Text(resort.credit)
                     .font(.caption2)
                     // It has to be visible in full, so it can't grow until it fills the screen.
@@ -77,11 +93,30 @@ private struct ResortView: View {
         }
     }
 
+    private var searchButton: some View {
+        Button { search = search.opened() } label: {
+            Text(Wording.shared.SEARCH)
+                // It is always on the screen, so it can't grow until it fills it.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .searchBox()
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 4)
+        .accessibilityIdentifier(ElementId.shared.SEARCH)
+    }
+
     @ViewBuilder private var map: some View {
         if mapState == .failed {
             CentredMessage(text: Wording.shared.MAP_FAILED, id: ElementId.shared.MAP_FAILED) {}
         } else {
-            ResortMap(resort: resort, onState: { mapState = $0 }, onDrawn: { drawn = $0 }, onCamera: { camera = $0 })
+            ResortMap(
+                resort: resort,
+                focus: search.focus,
+                onState: { mapState = $0 },
+                onDrawn: { drawn = $0 },
+                onCamera: { camera = $0 }
+            )
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Wording.shared.mapLabel(resortName: resort.resortName))
             .accessibilityIdentifier(ElementId.shared.MAP)
@@ -89,7 +124,27 @@ private struct ResortView: View {
     }
 
     private var list: some View {
+        rows
+            .id(ObjectIdentifier(search.focus)) // A new list starts at the top, where the selected item is.
+            .onChange(of: search.focus) {
+                guard search.selected != nil else { return }
+                Task {
+                    // VoiceOver chooses an item of its own when search closes, so wait until it has.
+                    try? await Task.sleep(for: .milliseconds(500))
+                    isSelectedRowFocused = true
+                }
+            }
+    }
+
+    private var rows: some View {
         List {
+            if let selected = search.selected {
+                Section(Wording.shared.SELECTED_HEADING) {
+                    ListRowView(row: selected).accessibilityFocused($isSelectedRowFocused)
+                    Button(Wording.shared.CLEAR) { search = search.cleared() }
+                        .accessibilityIdentifier(ElementId.shared.CLEAR)
+                }
+            }
             Section(Wording.shared.KEY_HEADING) { Key(entries: resort.key) }
             Section(Wording.shared.ROUTE_HEADING) {
                 if resort.steps.isEmpty {
@@ -116,18 +171,24 @@ private struct ResortView: View {
     }
 
     private func rows(_ rows: [ListRow]) -> some View {
-        ForEach(rows, id: \.id) { row in
-            VStack(alignment: .leading) {
-                Text(row.title)
-                if let detail = row.detail {
-                    Text(detail).font(.footnote)
-                }
+        ForEach(rows, id: \.id) { ListRowView(row: $0) }
+    }
+}
+
+struct ListRowView: View {
+    let row: ListRow
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(row.title)
+            if let detail = row.detail {
+                Text(detail).font(.footnote)
             }
-            // One label, so that VoiceOver reads the name, kind and difficulty together.
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(row.label)
-            .accessibilityIdentifier(row.id)
         }
+        // One label, so that VoiceOver reads the name, kind and difficulty together.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(row.label)
+        .accessibilityIdentifier(row.id)
     }
 }
 

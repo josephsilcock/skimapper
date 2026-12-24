@@ -6,7 +6,8 @@
   "sources": {
     "basemap": { "type": "vector", "url": "pmtiles://file://{package}/basemap.pmtiles" },
     "resort": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } },
-    "route": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } }
+    "route": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } },
+    "highlight": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } }
   },
   "layers": [
     { "id": "background", "type": "background", "paint": { "background-color": "#eef2f5" } },
@@ -16,6 +17,8 @@
     { "id": "basemap-streams", "type": "line", "source": "basemap", "source-layer": "water", "filter": ["==", ["geometry-type"], "LineString"], "paint": { "line-color": "#a9cfe8", "line-width": 1 } },
     { "id": "basemap-buildings", "type": "fill", "source": "basemap", "source-layer": "buildings", "minzoom": 13, "filter": ["==", ["geometry-type"], "Polygon"], "paint": { "fill-color": "#d5d2cc" } },
     { "id": "basemap-roads", "type": "line", "source": "basemap", "source-layer": "roads", "filter": ["match", ["get", "kind"], ["highway", "major_road", "minor_road"], true, false], "paint": { "line-color": "#b9b4aa", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.5, 16, 5] } },
+    { "id": "highlight-edge", "type": "line", "source": "highlight", "layout": { "line-cap": "round", "line-join": "round" }, "paint": { "line-color": "#1f2937", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 18, 16, 28] } },
+    { "id": "highlight", "type": "line", "source": "highlight", "layout": { "line-cap": "round", "line-join": "round" }, "paint": { "line-color": "#ffd60a", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 14, 16, 24] } },
     { "id": "route", "type": "line", "source": "route", "layout": { "line-cap": "round", "line-join": "round" }, "paint": { "line-color": "#df52df", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 7, 16, 13] } },
     {
       "id": "runs", "type": "line", "source": "resort", "filter": ["==", ["get", "kind"], "run"],
