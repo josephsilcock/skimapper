@@ -29,6 +29,11 @@ Main part
   Lifts: 6 of 6
   Runs that can be reached from it: 20 of 20
 
+IDs
+  This is the first version of the source with a list of IDs, so there is nothing to compare with
+
+Uncertain, so given a new ID: 0
+
 Lifts outside the main part: 0
 
 Runs that can't be reached from the main part: 0

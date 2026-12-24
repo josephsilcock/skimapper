@@ -22,6 +22,7 @@ internal data class Settings(
     val route: RouteEnds,
     val links: List<HandWrittenLink> = emptyList(),
     val lowerLimits: LowerLimits? = null,
+    val sameAs: List<SameAs> = emptyList(),
 )
 
 @Serializable
@@ -36,6 +37,10 @@ internal data class HandWrittenLink(val from: Point, val to: Point, val reason: 
 /** Replaces the usual percentage of lifts and runs that must join up. */
 @Serializable
 internal data class LowerLimits(val lifts: Int, val runs: Int, val reason: String)
+
+/** Says whether the run or lift now called [new] is the one that was called [old]. */
+@Serializable
+internal data class SameAs(val old: String, val new: String, val same: Boolean, val reason: String)
 
 private const val SETTINGS_FILE = "settings.json"
 
@@ -59,6 +64,8 @@ internal fun readSettings(data: Path, id: String): Settings {
     val area = settings.area
     check(area.south < area.north && area.west < area.east, "the area is empty")
     check(settings.links.all { it.reason.isNotBlank() }, "every link needs a reason")
+    check(settings.sameAs.all { it.reason.isNotBlank() }, "every sameAs needs a reason")
+    check(settings.sameAs.none { it.old == it.new }, "the two IDs of a sameAs must be different")
     settings.lowerLimits?.let {
         check(it.reason.isNotBlank(), "the lower limits need a reason")
         check(it.lifts in 0..USUAL_LIMIT && it.runs in 0..USUAL_LIMIT, "the lower limits must be from 0 to $USUAL_LIMIT")

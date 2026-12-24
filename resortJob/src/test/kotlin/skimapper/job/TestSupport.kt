@@ -51,8 +51,9 @@ internal fun sourceRun(
     difficulty: String? = "easy",
     uses: List<String> = listOf("downhill"),
     geometry: JsonObject = line(*places),
+    sources: List<String> = listOf(wayFor(id)),
 ) = feature(geometry, "id" to JsonPrimitive(id), "name" to JsonPrimitive(name), "difficulty" to JsonPrimitive(difficulty),
-    "uses" to JsonArray(uses.map(::JsonPrimitive)))
+    "uses" to JsonArray(uses.map(::JsonPrimitive)), "sources" to sourcesOf(sources))
 
 internal fun sourceLift(
     id: String,
@@ -62,8 +63,20 @@ internal fun sourceLift(
     status: String = "operating",
     access: String? = null,
     geometry: JsonObject = line(*places),
+    sources: List<String> = listOf(wayFor(id)),
 ) = feature(geometry, "id" to JsonPrimitive(id), "name" to JsonPrimitive(name), "liftType" to JsonPrimitive(type),
-    "status" to JsonPrimitive(status), "access" to JsonPrimitive(access))
+    "status" to JsonPrimitive(status), "access" to JsonPrimitive(access),
+    "sources" to sourcesOf(sources))
+
+/** A way ID that differs for each of OpenSkiData's IDs. */
+private fun wayFor(id: String) = "way/${id.hashCode().toUInt()}"
+
+private fun sourcesOf(ids: List<String>) = JsonArray(ids.map { id ->
+    buildJsonObject {
+        put("id", id)
+        put("type", "openstreetmap")
+    }
+})
 
 private fun feature(geometry: JsonObject, vararg properties: Pair<String, JsonElement>) = buildJsonObject {
     put("type", "Feature")
@@ -93,25 +106,33 @@ internal class Workspace {
         return runJob(arguments.toList(), data, server, clock) { output += it }
     }
 
-    fun sources(runs: List<JsonObject>, lifts: List<JsonObject>) {
+    fun sources(runs: List<JsonObject>, lifts: List<JsonObject>, day: Int = 24) {
         source.createDirectories()
         source.resolve(RUNS_FILE).writeText(collection(runs))
         source.resolve(LIFTS_FILE).writeText(collection(lifts))
-        val file = DownloadedFile("2026-12-24T07:00:00Z", "Thu, 24 Dec 2026 06:15:08 GMT")
+        val file = DownloadedFile("2026-12-24T07:00:00Z", "$day Dec 2026 06:15:08 GMT")
         val record = DownloadRecord("2026-12-24T07:00:00Z", mapOf(RUNS_FILE to file, LIFTS_FILE to file))
         source.resolve("downloads.json").writeText(Json.encodeToString(record))
     }
 
     /** The area is 2,000 metres square. */
-    fun settings(id: String, start: At, end: At, links: List<HandWrittenLink> = emptyList(), limits: LowerLimits? = null) {
+    fun settings(
+        id: String,
+        start: At,
+        end: At,
+        links: List<HandWrittenLink> = emptyList(),
+        limits: LowerLimits? = null,
+        sameAs: List<SameAs> = emptyList(),
+    ) {
         val corners = At(-500, -500).point to At(1500, 1500).point
         val area = Area(corners.first.latitude, corners.first.longitude, corners.second.latitude, corners.second.longitude)
         val settings =
-            Settings(id, "Test resort", "CH", area, skimapper.core.RouteEnds(start.point, end.point), links, limits)
+            Settings(id, "Test resort", "CH", area, skimapper.core.RouteEnds(start.point, end.point), links, limits, sameAs)
         data.resolve(id).createDirectories().resolve("settings.json").writeText(Json.encodeToString(settings))
     }
 
     fun resort(id: String = "test") = ResortFile.decode(data.resolve(id).resolve(RESORT_FILE).readBytes())
+    fun ids(id: String = "test") = checkNotNull(IdList.read(data.resolve(id).resolve(IDS_FILE)))
     fun report(id: String = "test") = data.resolve(id).resolve(REPORT_FILE).readText()
 
     companion object {

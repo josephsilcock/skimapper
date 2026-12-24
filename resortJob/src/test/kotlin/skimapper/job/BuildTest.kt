@@ -387,7 +387,7 @@ class BuildTest {
     fun theSameSourceAlwaysGivesTheSameFiles() {
         val runs = listOf(runStarting(30), sourceRun("Other", At(-20, 990, 1299), At(-200, 500, 1100), At(-10, 5, 1000)))
         val lifts = listOf(lift, sourceLift("Second", At(-15, 0, 1000), At(-10, 1000, 1300)))
-        fun files() = listOf(RESORT_FILE, REPORT_FILE).map { workspace.data.resolve("test/$it").readText() }
+        fun files() = listOf(IDS_FILE, RESORT_FILE, REPORT_FILE).map { workspace.data.resolve("test/$it").readText() }
 
         built(runs, lifts)
         val first = files()
@@ -411,15 +411,16 @@ class BuildTest {
     fun aFailedCheckLeavesTheLastGoodFileAlone() {
         built(listOf(run))
         val folder = workspace.data.resolve("test")
-        val before = listOf(RESORT_FILE, REPORT_FILE).map { folder.resolve(it).readBytes() }
+        val files = listOf(IDS_FILE, RESORT_FILE, REPORT_FILE)
+        val before = files.map { folder.resolve(it).readBytes() }
 
         // The second lift is on its own, so only half of the lifts join up.
         val alone = sourceLift("Alone", At(1000, 0, 1000), At(1000, 1000, 1300))
         assertFails(build(listOf(run), listOf(lift, alone)), "only 1 of 2 lifts are in its main part, under 90%")
 
-        before.zip(listOf(RESORT_FILE, REPORT_FILE)) { bytes, name -> assertContentEquals(bytes, folder.resolve(name).readBytes()) }
+        before.zip(files) { bytes, name -> assertContentEquals(bytes, folder.resolve(name).readBytes()) }
         assertEquals(
-            setOf("settings.json", RESORT_FILE, REPORT_FILE),
+            files.toSet() + "settings.json",
             folder.listDirectoryEntries().map { it.name }.toSet(),
         )
     }
@@ -533,11 +534,15 @@ class BuildTest {
         for ((bad, message) in listOf(
             run.without("difficulty") to "it has no difficulty",
             run.without("uses") to "it has no uses",
+            run.without("sources") to "it has no sources",
+            sourceRun("Run", top, bottom, sources = listOf("path/1")) to "a source's ID is path/1",
+            sourceRun("Run", top, bottom, sources = listOf("way/one")) to "a source's ID is way/one",
             sourceRun("Run", top, bottom, difficulty = "purple") to "difficulty is purple",
         )) assertFails(build(listOf(bad)), "$RUNS_FILE isn't as expected, at feature 1: $message")
         for ((bad, message) in listOf(
             lift.without("access") to "it has no access",
             lift.without("status") to "it has no status",
+            lift.without("sources") to "it has no sources",
             sourceLift("Lift", bottom, top, type = "catapult") to "liftType is catapult",
         )) assertFails(build(listOf(run), listOf(bad)), "$LIFTS_FILE isn't as expected, at feature 1: $message")
         assertFails(build(listOf(run, run)), "another feature has the same ID")

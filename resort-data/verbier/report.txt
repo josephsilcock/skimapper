@@ -30,6 +30,11 @@ Main part
   Runs that can be reached from it: 307 of 350
   Lower limits: 40% of lifts and 85% of runs. The only ways from Verbier down to Tortin and Nendaz are freeride routes, which are left out. Bruson and Verbier are joined only by riding the gondolas down to Le Châble. The runs near the top of Greppon Blanc 1 are too far below it for a walking link.
 
+IDs
+  This is the first version of the source with a list of IDs, so there is nothing to compare with
+
+Uncertain, so given a new ID: 0
+
 Lifts outside the main part: 46
   lift-03735c10f1f2, no name, starts at 46.1048598, 7.2325946
   lift-182bc4d09ee6, Tournelle, starts at 46.1214292, 7.2142797
