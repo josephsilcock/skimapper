@@ -54,7 +54,7 @@ appId: io.github.josephsilcock.skimapper
 # The map's centre stays inside the base map, whose area is in BaseMap in the core. iPhone lets it past the edge, then
 # slides it back.
 - repeat:
-    times: 8
+    times: 12
     commands:
       - swipe: { from: { id: map }, direction: LEFT }
 - runFlow: steps/copy-view.yaml
