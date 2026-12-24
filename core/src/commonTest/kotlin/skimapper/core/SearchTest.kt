@@ -107,6 +107,19 @@ class SearchTest {
     }
 
     @Test
+    fun joinsPiecesUpTo100MetresApart() {
+        // At this latitude, 0.00129 degrees is just under 100 metres and 0.0013 just over.
+        fun piecesWithGap(degrees: Double) = resortOf(
+            listOf(
+                run("a", Point(6.99, 46.0), Point(7.0, 46.0), name = "Same"),
+                run("b", Point(7.0 + degrees, 46.0), Point(7.01, 46.0), name = "Same"),
+            ),
+        ).pieces("same")
+        assertEquals(listOf(listOf("a", "b")), piecesWithGap(0.00129))
+        assertEquals(listOf(listOf("a"), listOf("b")), piecesWithGap(0.0013))
+    }
+
+    @Test
     fun measuresTheGapToTheNearestPartOfALine() {
         val long = listOf(at(0, 0), at(0, 20))
         fun east(degrees: Double) = Point(at(0, 0).longitude + degrees, at(0, 10).latitude)

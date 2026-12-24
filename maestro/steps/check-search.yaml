@@ -88,6 +88,18 @@ appId: io.github.josephsilcock.skimapper
 - scrollUntilVisible: { element: { id: selected }, direction: UP, timeout: 60000, speed: 80 }
 - assertVisible: { id: selected, text: "Combe, Run, Red \\(intermediate\\)" }
 
+# So does Back on Android. The keyboard is hidden first, because Back would only hide it.
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - tapOn: { id: search }
+      - inputText: medran
+      - pressKey: Enter
+      - assertVisible: { id: search-status, text: "3 results" }
+      - back
+      - assertNotVisible: { id: search-text }
+      - assertVisible: { id: selected, text: "Combe, Run, Red \\(intermediate\\)" }
+
 # Another choice replaces it, and the list goes back to the top to show it.
 - tapOn: { id: search }
 - assertVisible: { id: search-status, text: "Type the name of a run or lift." }

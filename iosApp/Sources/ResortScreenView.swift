@@ -96,7 +96,6 @@ private struct ResortView: View {
     private var searchButton: some View {
         Button { search = search.opened() } label: {
             Text(Wording.shared.SEARCH)
-                .foregroundStyle(.secondary)
                 // It is always on the screen, so it can't grow until it fills it.
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .searchBox()
