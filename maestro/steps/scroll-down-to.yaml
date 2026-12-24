@@ -1,0 +1,6 @@
+# Scrolls down until the whole of an element is in view. Needs ID and TEXT.
+appId: io.github.josephsilcock.skimapper
+---
+# iPhone sometimes takes the end of a slow swipe as a flick, and the list runs on past the element. If so, go back up.
+- scrollUntilVisible: { element: { id: "${ID}", text: "${TEXT}" }, speed: 15, timeout: 15000, optional: true }
+- scrollUntilVisible: { element: { id: "${ID}", text: "${TEXT}" }, direction: UP, speed: 15, timeout: 60000 }
