@@ -30,6 +30,11 @@ Main part
   Runs that can be reached from it: 87 of 109
   Lower limits: 50% of lifts and 75% of runs. The only way down from the top of Toula is a freeride route, which is left out, so the Toula and Tsa side isn't joined to the rest. The funicular from Sierre is mapped in many parts and no run leads to it.
 
+IDs
+  This is the first version of the source with a list of IDs, so there is nothing to compare with
+
+Uncertain, so given a new ID: 0
+
 Lifts outside the main part: 18
   lift-0a0495a25c43, no name, starts at 46.3023489, 7.5153434
   lift-0b66ad650230, no name, starts at 46.3117816, 7.4974405
@@ -89,7 +94,7 @@ Runs with no way back to a lift: 6
 Runs that cross the area's edge: 0
 
 Lifts that cross the area's edge: 1
-  lift-25e7e6596f4d, no name, starts at 46.2999882, 7.5217611
+  no name, starts at 46.2999882, 7.5217611
 
 Reversed, because they were mapped the wrong way round: 12
   lift-0a0495a25c43, no name, starts at 46.303018, 7.512737

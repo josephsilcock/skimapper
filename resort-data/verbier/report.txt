@@ -30,6 +30,11 @@ Main part
   Runs that can be reached from it: 307 of 350
   Lower limits: 40% of lifts and 85% of runs. The only ways from Verbier down to Tortin and Nendaz are freeride routes, which are left out. Bruson and Verbier are joined only by riding the gondolas down to Le Châble. The runs near the top of Greppon Blanc 1 are too far below it for a walking link.
 
+IDs
+  This is the first version of the source with a list of IDs, so there is nothing to compare with
+
+Uncertain, so given a new ID: 0
+
 Lifts outside the main part: 46
   lift-03735c10f1f2, no name, starts at 46.1048598, 7.2325946
   lift-182bc4d09ee6, Tournelle, starts at 46.1214292, 7.2142797
@@ -142,7 +147,7 @@ Runs with no way back to a lift: 6
 Runs that cross the area's edge: 0
 
 Lifts that cross the area's edge: 1
-  lift-d8d341f8adae, Dixence-Lac des Dix, starts at 46.0810414, 7.397421
+  Dixence-Lac des Dix, starts at 46.0810414, 7.397421
 
 Reversed, because they were mapped the wrong way round: 11
   lift-4f426bd16748, The Siviez Magic Carpet, starts at 46.1333187, 7.3164808

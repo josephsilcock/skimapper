@@ -11,7 +11,7 @@ Both apps are at the proving stage: one screen, one small resort and one fixed r
 | `iosApp/` | The iPhone app. `project.yml` describes the Xcode project, which isn't committed |
 | `resorts/verbier/` | The resort package. Both apps include this one copy |
 | `resortJob/` | The job that turns OpenSkiData into resort files. See [Resort data](#resort-data) |
-| `resort-data/` | Each resort's settings, and the resort file and report that the job makes. The apps don't use these yet |
+| `resort-data/` | Each resort's settings, and the resort file, ID list and report that the job makes. The apps don't use these yet |
 | `maestro/` | The test that runs against both apps |
 | `tools/` | The script that updates a resort package's checksums, and the source of the lift icon |
 
@@ -131,6 +131,7 @@ The resort job makes a resort file for each folder in `resort-data/` from OpenSk
 |---|---|
 | `settings.json` | What to include. Written by hand |
 | `resort.json` | The resort file, in the format that the core reads. Published under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) |
+| `ids.json` | Every run and lift ID the resort has ever had. See [Keep IDs the same](#keep-ids-the-same). Published under the ODbL too |
 | `report.txt` | What the job did, for you to read |
 
 ### Download the source files
@@ -154,7 +155,7 @@ The files go in `resort-data/.source/`, which Git ignores. To share one copy bet
 ./gradlew :resortJob:run --args="build verbier"    # One resort
 ```
 
-This doesn't use the network. If a check fails, the job prints the problem and the report, and leaves that resort's files as they were. The same source files always give the same resort files.
+This doesn't use the network. If a check fails, the job prints the problem and the report, and leaves that resort's files as they were. The same source files, settings and `ids.json` always give the same resort files.
 
 ### Read the report
 
@@ -163,6 +164,8 @@ Some runs and lifts are left out on purpose. The report counts them, and the tab
 - **Lifts outside the main part** can't be reached from the rest of the resort, or have no way back to it. The same goes for **runs that can't be reached**. At least 90% of each must join up.
 - **Runs that can only be joined part way along** have a start that no lift or run leads to.
 - **Runs with no way back to a lift** may be right, such as a run down to a village with a bus.
+- **New, back and gone** runs and lifts are compared with the last build from a different version of the source files. **Back** means that something returned after being gone, and got its old ID again. The first version has nothing to compare with.
+- **Uncertain** ones may be an old run or lift that was redrawn. [Settle them](#settle-an-uncertain-match) before publishing the resort.
 - **Lines that cross the area's edge** aren't in the file. If one belongs to the resort, make the area bigger.
 
 Each line gives a place as latitude and longitude, so that you can find it on a map such as [OpenSkiMap](https://openskimap.org).
@@ -205,7 +208,26 @@ If the resort doesn't join up, look at the gap on OpenSkiMap. The missing connec
 
 Two lines can be joined in more than one place, such as a run that goes from the top of a lift to its bottom. In each place, only the shortest join is added.
 
-IDs are worked out from OpenSkiData's, which change whenever a lift or run is edited. Don't store them until [feature 024](features/024-stable-resort-ids.md) keeps them the same.
+### Keep IDs the same
+
+Our run and lift IDs stay the same when the source changes, so other features can store them. Walking links' IDs can change, so don't store those. Store the resort's ID with them, because they are unique only within a resort, and allow for an ID that is no longer in use, because a run or lift can be removed, merged or given a new ID. OpenSkiData's own IDs change whenever a run or lift is edited, so each build compares the source with `ids.json` and looks for the same OpenSkiData ID, OpenStreetMap way, or name and line. The tables under [Recognising a run or lift](features/024-stable-resort-ids.md#recognising-a-run-or-lift) give the rules.
+
+Commit `ids.json` with the resort file, and don't edit it. IDs are never deleted from it, so that a run that comes back gets its old ID, and no ID is used for something else. If the job says the list is missing or damaged, restore it from Git. Without it, the job can't tell which IDs were used before.
+
+#### Settle an uncertain match
+
+If a run or lift might be an old one but the job can't be sure, it gets a new ID, and every report lists the pair until you settle it. Compare the two on a map, then add the pair to the resort's `settings.json` and build again:
+
+```json
+"sameAs": [
+  { "old": "run-aaaaaaaaaaaa", "new": "run-bbbbbbbbbbbb", "same": true, "reason": "Redrawn from newer photos" }
+]
+```
+
+- `"same": true` gives the run its `old` ID back, and the `new` ID is never used again. To undo this, remove the entry and restore the resort's files from Git.
+- `"same": false` keeps both IDs, and the report stops listing the pair.
+
+The pair doesn't have to be one that the report lists as uncertain. A run that moved a long way is listed only as new and gone. Both IDs must be in `ids.json`, so build once before adding the entry. Entries can stay in the file afterwards.
 
 ## The resort package
 

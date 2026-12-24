@@ -19,6 +19,7 @@ internal fun report(
     joined: Joined,
     result: CheckResult,
     record: DownloadRecord,
+    ids: IdList,
 ): String = buildString {
     fun section(title: String, items: List<String>) {
         appendLine()
@@ -54,6 +55,24 @@ internal fun report(
         appendLine("  Lower limits: ${it.lifts}% of lifts and ${it.runs}% of runs. ${it.reason.printable()}")
     }
 
+    appendLine()
+    appendLine("IDs")
+    val previous = ids.previousSource
+    if (previous == null) {
+        appendLine("  This is the first version of the source with a list of IDs, so there is nothing to compare with")
+    } else {
+        appendLine("  Compared with $RUNS_FILE: ${previous.runs}")
+        appendLine("  Compared with $LIFTS_FILE: ${previous.lifts}")
+        appendLine("  Kept: ${ids.kept.size}")
+        section("New", ids.new.map(::describe))
+        section("Back, with the ID it had before", ids.back.map(::describe))
+        section("Gone", ids.gone.map(::describe))
+    }
+    section(
+        "Uncertain, so given a new ID",
+        ids.uncertain.map { (old, new) -> "${describe(new)}. It may be ${describe(old)}" },
+    )
+
     section("Lifts outside the main part", result.network.liftsOutside.map(::describe))
     section("Runs that can't be reached from the main part", result.network.runsOutside.map(::describe))
     section(
@@ -61,8 +80,8 @@ internal fun report(
         result.network.runsJoinedPartWay.map { (run, missed) -> "${describe(run)}, first $missed m missed" },
     )
     section("Runs with no way back to a lift", result.network.runsWithNoWayBack.map(::describe))
-    section("Runs that cross the area's edge", selection.crossingRuns.map { describe("run", it) }.sorted())
-    section("Lifts that cross the area's edge", selection.crossingLifts.map { describe("lift", it) }.sorted())
+    section("Runs that cross the area's edge", selection.crossingRuns.map(::describe).sorted())
+    section("Lifts that cross the area's edge", selection.crossingLifts.map(::describe).sorted())
     section("Reversed, because they were mapped the wrong way round", directions.reversed.sorted())
     section("Kept in the mapped direction, though it seems slightly wrong", directions.unclear.sorted())
     section("Kept in the mapped direction, because their heights aren't known", directions.unknown.sorted())
@@ -87,7 +106,12 @@ internal fun report(
 
 private fun describe(run: Run) = describe(run.id, run.name, run.line.first())
 private fun describe(lift: Lift) = describe(lift.id, lift.name, lift.line.first())
-private fun describe(kind: String, line: SourceLine) = describe(ourId(kind, line.id), line.name, line.line.first().point)
+private fun describe(entry: IdEntry) = describe(entry.id, entry.name, entry.line.first())
 
-internal fun describe(id: String, name: String?, start: Point) =
-    "$id, ${name?.printable() ?: "no name"}, starts at ${start.latitude}, ${start.longitude}"
+/** A line that isn't in the resort file, so it has no ID of ours. */
+private fun describe(line: SourceLine) = describe(line.name, line.line.first().point)
+
+internal fun describe(id: String, name: String?, start: Point) = "$id, ${describe(name, start)}"
+
+private fun describe(name: String?, start: Point) =
+    "${name?.printable() ?: "no name"}, starts at ${start.latitude}, ${start.longitude}"
