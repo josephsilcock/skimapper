@@ -92,9 +92,10 @@ jobs:
           # sdkmanager checks each download against the checksum in Google's package list.
           (yes || true) | "$tools/sdkmanager" emulator platform-tools "$image" > /dev/null
           echo no | "$tools/avdmanager" create avd --name ci --package "$image" --device pixel_6
+          # adb writes its log in TMPDIR. The log shows why a connection to the emulator dropped.
+          TMPDIR="$RUNNER_TEMP" "$ANDROID_HOME/platform-tools/adb" start-server
           nohup "$ANDROID_HOME/emulator/emulator" -avd ci -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          "$ANDROID_HOME/platform-tools/adb" start-server
           nohup "$ANDROID_HOME/platform-tools/adb" wait-for-device logcat -b all > "$RUNNER_TEMP/logcat.txt" 2>&1 &
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
             'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
@@ -104,18 +105,28 @@ jobs:
           timeout 300 "$ANDROID_HOME/platform-tools/adb" shell am wait-for-broadcast-idle
 
       - name: Test the Android app
+        id: app
         run: |
           "$ANDROID_HOME/platform-tools/adb" install androidApp/build/outputs/apk/debug/androidApp-debug.apk
-          maestro test maestro/resort.yaml --test-output-dir "$RUNNER_TEMP/maestro-output"
+          test_app() { maestro test maestro/resort.yaml --test-output-dir "$RUNNER_TEMP/maestro-output/$1"; }
+          if ! test_app first; then
+            # The connection to the emulator sometimes drops for half a second. Any other failure is final.
+            grep -rqE --include=maestro.log 'CommandFailed: .*device offline' "$RUNNER_TEMP/maestro-output/first" || exit 1
+            echo "::warning::The connection to the emulator dropped, so the app test is running a second time."
+            echo "retried=true" >> "$GITHUB_OUTPUT"
+            timeout 60 "$ANDROID_HOME/platform-tools/adb" wait-for-device
+            test_app second
+          fi
 
       - name: Keep the evidence of a failure
-        if: failure()
+        if: ${{ failure() || steps.app.outputs.retried == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-failure
           path: |
             core/build/reports
             ${{ runner.temp }}/maestro-output
+            ${{ runner.temp }}/adb.*.log
             ${{ runner.temp }}/emulator.log
             ${{ runner.temp }}/logcat.txt
 
