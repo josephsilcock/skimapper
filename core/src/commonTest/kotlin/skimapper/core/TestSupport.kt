@@ -67,3 +67,10 @@ internal fun resort(
 ) = ResortFile(ResortFile.FORMAT_VERSION, "Test", "ODbL", "Credit", RouteEnds(start, end), runs, lifts, links)
 
 internal fun ResortFile.findRoute(): List<RouteStep>? = RouteFinder(this).find(route)
+
+/** The point this many metres east and north of a place in the middle of Verbier's base map. */
+internal fun metres(east: Int, north: Int): Point {
+    val metresPerDegree = metresBetween(Point(0.0, 46.09), Point(0.0, 47.09))
+    val metresPerDegreeEast = metresBetween(Point(7.23, 46.09), Point(8.23, 46.09))
+    return Point(7.23 + east / metresPerDegreeEast, 46.09 + north / metresPerDegree)
+}

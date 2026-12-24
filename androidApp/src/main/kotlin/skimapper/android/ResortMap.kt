@@ -19,14 +19,18 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMap.OnCameraMoveStartedListener
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
 import skimapper.core.BaseMap
+import skimapper.core.LocationState
 import skimapper.core.MapArea
 import skimapper.core.MapCamera
+import skimapper.core.MapMove
 import skimapper.core.MapPart
 import skimapper.core.MapSource
 import skimapper.core.MapState
@@ -35,18 +39,21 @@ import skimapper.core.Wording
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Draws the resort. In debug builds only, [onDrawn] says which of the style's layers are drawn in the current view, and
- * [onCamera] says where the map is each time it stops moving.
+ * Draws the resort and the user's position. In debug builds only, [onDrawn] says which of the style's layers are drawn
+ * in the current view, and [onCamera] says where the map is each time it stops moving.
  */
 @Composable
 fun ResortMap(
     resort: ResortScreen.Ready,
+    location: LocationState,
+    onLocation: ((LocationState) -> LocationState) -> Unit,
     onState: (MapState) -> Unit,
     onDrawn: (Set<String>) -> Unit,
     onCamera: (MapCamera) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val currentOnLocation by rememberUpdatedState(onLocation)
     val currentOnState by rememberUpdatedState(onState)
     val currentOnDrawn by rememberUpdatedState(onDrawn)
     val currentOnCamera by rememberUpdatedState(onCamera)
@@ -61,9 +68,27 @@ fun ResortMap(
                 if (BuildConfig.DEBUG) {
                     map.addOnCameraIdleListener { map.camera()?.let { currentOnCamera(it) } }
                 }
+                map.addOnCameraMoveStartedListener { reason ->
+                    if (reason == OnCameraMoveStartedListener.REASON_API_GESTURE) {
+                        currentOnLocation(LocationState::mapMovedByUser)
+                    }
+                }
                 // The map can only fit an area once it knows its own size.
                 doOnLayout { map.show(resort, padding = (AREA_PADDING * resources.displayMetrics.density).toInt()) }
             }
+        }
+    }
+    LaunchedEffect(mapView, location.geoJson) {
+        mapView.getMapAsync { map ->
+            // Waits for the style if it is still loading.
+            map.getStyle { it.getSourceAs<GeoJsonSource>(MapSource.LOCATION)?.setGeoJson(location.geoJson) }
+        }
+    }
+    LaunchedEffect(mapView, location.move) {
+        val move = location.move ?: return@LaunchedEffect
+        mapView.getMapAsync { map ->
+            map.moveTo(move)
+            currentOnLocation(LocationState::moved)
         }
     }
     MapLifecycle(mapView)
@@ -97,6 +122,11 @@ private fun MapLibreMap.show(resort: ResortScreen.Ready, padding: Int) {
         style.getSourceAs<GeoJsonSource>(MapSource.RESORT)?.setGeoJson(resort.resortGeoJson)
         style.getSourceAs<GeoJsonSource>(MapSource.ROUTE)?.setGeoJson(resort.routeGeoJson)
     }
+}
+
+private fun MapLibreMap.moveTo(move: MapMove) {
+    val zoom = maxOf(cameraPosition.zoom, move.minimumZoom ?: 0.0)
+    moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(move.latitude, move.longitude), zoom))
 }
 
 /** Asks MapLibre what it rendered, instead of assuming that a layer in the style has been drawn. */

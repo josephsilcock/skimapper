@@ -6,7 +6,8 @@
   "sources": {
     "basemap": { "type": "vector", "url": "pmtiles://file://{package}/basemap.pmtiles" },
     "resort": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } },
-    "route": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } }
+    "route": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } },
+    "location": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } }
   },
   "layers": [
     { "id": "background", "type": "background", "paint": { "background-color": "#eef2f5" } },
@@ -44,6 +45,16 @@
       "id": "lift-labels", "type": "symbol", "source": "resort", "filter": ["all", ["==", ["get", "kind"], "lift-icon"], ["has", "name"]],
       "layout": { "text-field": ["get", "name"], "text-font": ["NotoSansRegular"], "text-size": 13, "text-variable-anchor": ["left", "right", "top", "bottom"], "text-radial-offset": 1.1, "text-justify": "auto" },
       "paint": { "text-color": "#111827", "text-halo-color": "#ffffff", "text-halo-width": 2 }
+    },
+    { "id": "location-accuracy", "type": "fill", "source": "location", "filter": ["==", ["get", "kind"], "accuracy"], "paint": { "fill-color": "#3b82f6", "fill-opacity": 0.2 } },
+    {
+      "id": "location-dot", "type": "circle", "source": "location", "filter": ["match", ["get", "kind"], ["dot", "old-dot"], true, false],
+      "paint": {
+        "circle-radius": 8,
+        "circle-color": ["match", ["get", "kind"], "dot", "#1d4ed8", "#6b7280"],
+        "circle-stroke-color": "#ffffff",
+        "circle-stroke-width": 3
+      }
     }
   ]
 }

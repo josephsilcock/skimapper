@@ -1,0 +1,199 @@
+package skimapper.core
+
+/** What the phone lets the app know about where it is. */
+enum class LocationAccess {
+    /** Not asked yet, refused, or not allowed by the phone. */
+    NONE,
+
+    /** Turned off for the whole phone. */
+    OFF,
+    APPROXIMATE,
+    PRECISE,
+    ;
+
+    /** Whether to ask the phone for positions. */
+    val isAllowed: Boolean get() = this == APPROXIMATE || this == PRECISE
+}
+
+/** Where the phone says it is. */
+data class Position(
+    val latitude: Double,
+    val longitude: Double,
+    val accuracyMetres: Double,
+    /** When it was measured, in milliseconds on the same clock as the `now` given to [LocationState]. */
+    val time: Long,
+    /** From a source to use only when a better one has gone quiet. */
+    val isFallback: Boolean,
+)
+
+/** The page of the phone's settings that would put a problem right. */
+enum class SettingsPage { APP, LOCATION }
+
+/** Where to move the map. */
+class MapMove internal constructor(
+    val latitude: Double,
+    val longitude: Double,
+    /** Zoom in to this unless the map is already closer. Null means that the zoom shouldn't change. */
+    val minimumZoom: Double?,
+)
+
+/**
+ * Where the user is, and what the screen says about it. Each function returns the state after something has happened.
+ * Times are in milliseconds, on any clock that keeps going while the app is in the background.
+ *
+ * It holds the user's position, so it must never be saved, logged or sent anywhere.
+ */
+class LocationState private constructor(private val source: Source, private val facts: Facts) {
+    private class Source(val resort: ResortFile) {
+        val startingPlaces = StartingPlaces(resort)
+    }
+
+    private data class Facts(
+        val access: LocationAccess = LocationAccess.NONE,
+        val position: Position? = null,
+        val nearest: ListRow? = null,
+        val now: Long = 0,
+        val waitingSince: Long = 0,
+        val wasTapped: Boolean = false,
+        /** The user has tapped, and the map hasn't moved for it yet. */
+        val isMovePending: Boolean = false,
+        /** The user has tapped, and hasn't been told the result yet. */
+        val isResultPending: Boolean = false,
+        val move: MapMove? = null,
+        val announcement: String? = null,
+    )
+
+    internal constructor(resort: ResortFile) : this(Source(resort), Facts())
+
+    val access: LocationAccess get() = facts.access
+
+    /** For the app to carry out once, and then call [moved]. */
+    val move: MapMove? get() = facts.move
+
+    /** For a screen reader to say once. The app then calls [announced]. */
+    val announcement: String? get() = facts.announcement
+
+    private val isStale: Boolean = facts.position?.let { facts.now - it.time > STALE_MILLISECONDS } ?: false
+
+    /** The "Your location" section, or empty if there shouldn't be one. */
+    val rows: List<ListRow> = listOfNotNull(
+        facts.nearest,
+        message()?.let { ListRow(ElementId.LOCATION_MESSAGE, it, detail = null) },
+        facts.position?.takeIf { isStale }?.let {
+            ListRow(ElementId.LOCATION_UPDATED, Wording.lastUpdated((facts.now - it.time) / 60_000), detail = null)
+        },
+    )
+
+    /** Which settings to offer, or null if none would help. */
+    val settings: SettingsPage?
+        get() = when {
+            rows.isEmpty() -> null
+            access == LocationAccess.NONE -> SettingsPage.APP
+            access == LocationAccess.OFF -> SettingsPage.LOCATION
+            access == LocationAccess.APPROXIMATE && facts.position?.isOnMap == true -> SettingsPage.APP
+            else -> null
+        }
+
+    /** GeoJSON for the style's source called [MapSource.LOCATION]. */
+    val geoJson: String = locationGeoJson(facts.position?.takeIf { it.isOnMap }, hasDot = isAccurate, isStale = isStale)
+
+    private val isAccurate: Boolean
+        get() = access == LocationAccess.PRECISE && facts.position.let { it != null && it.isAccurate }
+
+    private fun message(): String? {
+        val position = facts.position
+        return when {
+            access == LocationAccess.NONE -> Wording.LOCATION_REFUSED.takeIf { facts.wasTapped }
+            access == LocationAccess.OFF -> Wording.LOCATION_OFF.takeIf { facts.wasTapped }
+            position == null -> if (isSlow) Wording.LOCATION_SLOW else Wording.LOCATION_WAITING
+            !position.isOnMap -> Wording.LOCATION_OUTSIDE
+            access == LocationAccess.APPROXIMATE -> Wording.LOCATION_APPROXIMATE
+            !position.isAccurate -> Wording.LOCATION_INACCURATE
+            facts.nearest == null -> Wording.NOTHING_NEAR
+            else -> null
+        }
+    }
+
+    private val isSlow: Boolean get() = facts.now - facts.waitingSince >= SLOW_MILLISECONDS
+
+    /** The app has come on screen and starts to look for a position. */
+    fun started(now: Long): LocationState = after(facts.copy(now = now, waitingSince = now))
+
+    /** To be called regularly while the app is on screen, because access and the time change what to show. */
+    fun checked(access: LocationAccess, now: Long): LocationState = after(facts.with(access, now))
+
+    /** The user has tapped the button, and has answered the system's question if there was one. */
+    fun tapped(access: LocationAccess, now: Long): LocationState =
+        after(facts.with(access, now).copy(wasTapped = true, isMovePending = true, isResultPending = true), isTap = true)
+
+    /** The phone has given a position. */
+    fun located(position: Position, now: Long): LocationState {
+        val previous = facts.position
+        val hasBetterSource = position.isFallback && previous != null && !previous.isFallback &&
+            position.time - previous.time < FALLBACK_MILLISECONDS
+        // Phones can start with a position from long ago.
+        val isOld = now - position.time > STALE_MILLISECONDS
+        if (!access.isAllowed || hasBetterSource || isOld) return this
+        return after(facts.copy(position = position, nearest = nearest(position), now = now))
+    }
+
+    /** The user has moved the map, or chosen something else to see on it. */
+    fun mapMovedByUser(): LocationState = LocationState(source, facts.copy(isMovePending = false))
+
+    fun moved(): LocationState = LocationState(source, facts.copy(move = null))
+
+    fun announced(): LocationState = LocationState(source, facts.copy(announcement = null))
+
+    private fun Facts.with(access: LocationAccess, now: Long): Facts =
+        if (access == this.access) {
+            copy(now = now)
+        } else {
+            // A position from before the change may be one that the app may no longer know.
+            copy(access = access, now = now, waitingSince = now, position = null, nearest = null, move = null)
+        }
+
+    private fun nearest(position: Position): ListRow? {
+        if (access != LocationAccess.PRECISE || !position.isAccurate || !position.isOnMap) return null
+        val place = source.startingPlaces.near(position.point).firstOrNull() ?: return null
+        val resort = source.resort
+        val row = resort.lifts.find { it.id == place.id }?.let { liftRow(it.id, it.name) }
+            ?: resort.runs.first { it.id == place.id }.let { runRow(it.id, it.name, it.difficulty, resort.country) }
+        return ListRow(ElementId.LOCATION_NEAREST, Wording.nearest(row.label), Wording.metresAway(place.centimetres))
+    }
+
+    /** Answers the user's tap if that is now possible. Returns this same object if nothing has changed on the screen. */
+    private fun after(facts: Facts, isTap: Boolean = false): LocationState {
+        val next = LocationState(source, facts)
+        var answered = facts
+        if (facts.isMovePending && facts.position != null) {
+            answered = answered.copy(isMovePending = false, move = next.moveToPosition())
+        }
+        val result = next.rows.firstOrNull()
+        if (facts.isResultPending && result != null) {
+            // Someone who can't see the screen hears that the app is looking, and then what it finds.
+            val isWaiting = facts.access.isAllowed && facts.position == null
+            if (isTap || !isWaiting) answered = answered.copy(announcement = result.label, isResultPending = isWaiting)
+        }
+        return when {
+            answered != facts -> LocationState(source, answered)
+            facts.copy(now = this.facts.now) == this.facts && next.rows == rows && next.geoJson == geoJson -> this
+            else -> next
+        }
+    }
+
+    private fun moveToPosition(): MapMove? = facts.position?.takeIf { it.isOnMap }?.let {
+        MapMove(it.latitude, it.longitude, BaseMap.LOCATION_ZOOM.takeIf { isAccurate })
+    }
+
+    private val Position.point get() = Point(longitude, latitude)
+    private val Position.isAccurate get() = accuracyMetres <= ACCURATE_METRES
+    private val Position.isOnMap
+        get() = BaseMap.AREA.run { longitude in west..east && latitude in south..north }
+
+    private companion object {
+        const val ACCURATE_METRES = 100.0
+        const val SLOW_MILLISECONDS = 30_000L
+        const val STALE_MILLISECONDS = 60_000L
+        const val FALLBACK_MILLISECONDS = 10_000L
+    }
+}

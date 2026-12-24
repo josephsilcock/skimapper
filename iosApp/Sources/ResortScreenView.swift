@@ -52,10 +52,15 @@ private struct ResortView: View {
     @State private var mapState: MapState
     @State private var drawn: Set<String> = []
     @State private var camera: MapCamera?
+    @State private var location: LocationModel
+    /// How many times the user has asked for their location.
+    @State private var taps = 0
+    @Environment(\.scenePhase) private var scenePhase
 
     init(resort: ResortScreenReady) {
         self.resort = resort
         mapState = ResortMap.canRead(style: resort.mapStyle) ? .loading : .failed
+        location = LocationModel(state: resort.location)
     }
 
     var body: some View {
@@ -72,8 +77,20 @@ private struct ResortView: View {
                     .padding(.vertical, 4)
                     .accessibilityIdentifier(ElementId.shared.CREDIT)
                 Divider()
-                list
+                list.id(taps) // A new list starts at the top, where "Your location" is.
             }
+        }
+        .onChange(of: scenePhase, initial: true) {
+            switch scenePhase {
+            case .active: location.start()
+            case .background: location.stop()
+            default: break // Something such as a system prompt is on top.
+            }
+        }
+        .onChange(of: location.state.announcement) { _, announcement in
+            guard let announcement else { return }
+            location.announced()
+            AccessibilityNotification.Announcement(announcement).post()
         }
     }
 
@@ -81,15 +98,29 @@ private struct ResortView: View {
         if mapState == .failed {
             CentredMessage(text: Wording.shared.MAP_FAILED, id: ElementId.shared.MAP_FAILED) {}
         } else {
-            ResortMap(resort: resort, onState: { mapState = $0 }, onDrawn: { drawn = $0 }, onCamera: { camera = $0 })
+            ResortMap(
+                resort: resort,
+                location: location,
+                onState: { mapState = $0 },
+                onDrawn: { drawn = $0 },
+                onCamera: { camera = $0 }
+            )
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Wording.shared.mapLabel(resortName: resort.resortName))
             .accessibilityIdentifier(ElementId.shared.MAP)
+            .overlay(alignment: .bottomTrailing) {
+                LocationButton {
+                    taps += 1
+                    location.show()
+                }
+                .padding(12)
+            }
         }
     }
 
     private var list: some View {
         List {
+            if !location.state.rows.isEmpty { LocationSection(location: location.state) }
             Section(Wording.shared.KEY_HEADING) { Key(entries: resort.key) }
             Section(Wording.shared.ROUTE_HEADING) {
                 if resort.steps.isEmpty {
@@ -116,18 +147,24 @@ private struct ResortView: View {
     }
 
     private func rows(_ rows: [ListRow]) -> some View {
-        ForEach(rows, id: \.id) { row in
-            VStack(alignment: .leading) {
-                Text(row.title)
-                if let detail = row.detail {
-                    Text(detail).font(.footnote)
-                }
+        ForEach(rows, id: \.id) { ListRowView(row: $0) }
+    }
+}
+
+struct ListRowView: View {
+    let row: ListRow
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(row.title)
+            if let detail = row.detail {
+                Text(detail).font(.footnote)
             }
-            // One label, so that VoiceOver reads the name, kind and difficulty together.
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(row.label)
-            .accessibilityIdentifier(row.id)
         }
+        // One label, so that VoiceOver reads the name, kind and difficulty together.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(row.label)
+        .accessibilityIdentifier(row.id)
     }
 }
 

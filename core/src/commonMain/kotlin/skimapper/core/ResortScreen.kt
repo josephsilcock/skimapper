@@ -39,6 +39,9 @@ sealed interface ResortScreen {
 
         /** The area to open the map on: every run and lift. */
         val mapArea: MapArea = MapArea.around(resort.runs.flatMap { it.line } + resort.lifts.flatMap { it.line })
+
+        /** The user's position as it is when the resort opens, which is unknown. */
+        val location: LocationState = LocationState(resort)
     }
 }
 
@@ -59,9 +62,9 @@ data class MapArea(val west: Double, val south: Double, val east: Double, val no
     }
 }
 
-private fun runRow(id: String, name: String?, difficulty: Difficulty?, country: String?): ListRow {
+internal fun runRow(id: String, name: String?, difficulty: Difficulty?, country: String?): ListRow {
     val words = difficulty?.let { signFor(it, country).words }
     return ListRow(id, name ?: Wording.UNNAMED_RUN, listOfNotNull(Wording.RUN, words).joinToString(", "))
 }
 
-private fun liftRow(id: String, name: String?) = ListRow(id, name ?: Wording.UNNAMED_LIFT, Wording.LIFT)
+internal fun liftRow(id: String, name: String?) = ListRow(id, name ?: Wording.UNNAMED_LIFT, Wording.LIFT)

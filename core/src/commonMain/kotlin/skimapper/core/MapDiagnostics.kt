@@ -6,6 +6,7 @@ import kotlin.math.roundToLong
 object MapSource {
     const val RESORT = "resort"
     const val ROUTE = "route"
+    const val LOCATION = "location"
 }
 
 /** The parts of the map to look for, and the style's layers that draw each of them. */
@@ -25,6 +26,7 @@ enum class MapPart(
     LABELS("Labels", "drawn-labels", listOf("run-labels", "lift-labels"), needsEveryLayer = true),
     ICONS("Icons", "drawn-icons", listOf("lift-icons")),
     ROUTE("Route", "drawn-route", listOf("route")),
+    LOCATION("Location", "drawn-location", listOf("location-accuracy", "location-dot")),
     ;
 
     internal fun isDrawn(drawnLayers: Set<String>): Boolean =

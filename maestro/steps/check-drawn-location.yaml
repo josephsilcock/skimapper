@@ -1,0 +1,7 @@
+# DRAWN is "drawn" or "not drawn". Expects the list to be near its end, where copy-view.yaml leaves it.
+appId: io.github.josephsilcock.skimapper
+---
+- scrollUntilVisible: { element: { id: drawn-location }, direction: UP, speed: 15 }
+- extendedWaitUntil:
+    visible: { id: drawn-location, text: "Location: ${DRAWN}" }
+    timeout: 10000

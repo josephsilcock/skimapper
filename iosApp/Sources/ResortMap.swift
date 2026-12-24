@@ -2,10 +2,11 @@ import MapLibre
 import SkiMapperCore
 import SwiftUI
 
-/// Draws the resort. In debug builds only, `onDrawn` says which of the style's layers are drawn in the current view, and
-/// `onCamera` says where the map is each time it stops moving.
+/// Draws the resort and the user's position. In debug builds only, `onDrawn` says which of the style's layers are drawn
+/// in the current view, and `onCamera` says where the map is each time it stops moving.
 struct ResortMap: UIViewRepresentable {
     let resort: ResortScreenReady
+    let location: LocationModel
     let onState: (MapState) -> Void
     let onDrawn: (Set<String>) -> Void
     let onCamera: (MapCamera) -> Void
@@ -38,6 +39,7 @@ struct ResortMap: UIViewRepresentable {
 
     func updateUIView(_ view: FittedMapView, context: Context) {
         context.coordinator.parent = self
+        context.coordinator.showLocation(on: view.map)
     }
 
     #if DEBUG
@@ -49,6 +51,9 @@ struct ResortMap: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, @preconcurrency MLNMapViewDelegate {
         var parent: ResortMap
+        private var isStyleLoaded = false
+        private var locationGeoJson: String?
+        private var lastMove: MapMove?
 
         init(_ parent: ResortMap) {
             self.parent = parent
@@ -57,6 +62,29 @@ struct ResortMap: UIViewRepresentable {
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             fill(MapSource.shared.RESORT, with: parent.resort.resortGeoJson, in: style)
             fill(MapSource.shared.ROUTE, with: parent.resort.routeGeoJson, in: style)
+            isStyleLoaded = true
+            showLocation(on: mapView)
+        }
+
+        func mapView(_ mapView: MLNMapView, regionWillChangeWith reason: MLNCameraChangeReason, animated: Bool) {
+            if !reason.isDisjoint(with: .gestures) { parent.location.mapMovedByUser() }
+        }
+
+        /// Draws the user's position if it has changed, and moves the map there if they have just asked for that.
+        func showLocation(on map: MLNMapView) {
+            let state = parent.location.state
+            if isStyleLoaded, let style = map.style, state.geoJson != locationGeoJson {
+                locationGeoJson = state.geoJson
+                fill(MapSource.shared.LOCATION, with: state.geoJson, in: style)
+            }
+            if let move = state.move, move !== lastMove {
+                lastMove = move
+                map.setCenter(
+                    CLLocationCoordinate2D(latitude: move.latitude, longitude: move.longitude),
+                    zoomLevel: max(map.zoomLevel, move.minimumZoom?.doubleValue ?? 0),
+                    animated: false
+                )
+            }
         }
 
         func mapViewDidFailLoadingMap(_ mapView: MLNMapView, withError error: any Error) {
@@ -94,9 +122,9 @@ struct ResortMap: UIViewRepresentable {
 
         func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
             let centre = mapView.centerCoordinate
-            parent.onCamera(
-                MapCamera(zoom: mapView.zoomLevel, latitude: centre.latitude, longitude: centre.longitude)
-            )
+            let camera = MapCamera(zoom: mapView.zoomLevel, latitude: centre.latitude, longitude: centre.longitude)
+            // Moving to the user's position happens while SwiftUI is updating its views, when their state can't be changed.
+            Task { parent.onCamera(camera) }
         }
         #endif
     }
@@ -104,7 +132,7 @@ struct ResortMap: UIViewRepresentable {
 
 /// Fits the map to an area once, when the map first has a size.
 final class FittedMapView: UIView {
-    private let map: MLNMapView
+    let map: MLNMapView
     private let area: MapArea
     private var isFitted = false
 
@@ -129,6 +157,12 @@ final class FittedMapView: UIView {
         let padding = UIEdgeInsets(top: 32, left: 32, bottom: 32, right: 32)
         map.setVisibleCoordinateBounds(area.bounds, edgePadding: padding, animated: false, completionHandler: nil)
     }
+}
+
+private extension MLNCameraChangeReason {
+    static let gestures: MLNCameraChangeReason = [
+        .gesturePan, .gesturePinch, .gestureRotate, .gestureZoomIn, .gestureZoomOut, .gestureOneFingerZoom, .gestureTilt,
+    ]
 }
 
 private extension MapArea {

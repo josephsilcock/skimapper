@@ -56,6 +56,26 @@ class VerbierPackageTest {
         assertTrue(time < 100.milliseconds, "It took $time")
     }
 
+    /** The places that maestro/steps/check-location.yaml uses. */
+    @Test
+    fun findsTheExpectedPlacesToStart() {
+        fun nearest(latitude: Double, longitude: Double): List<String> {
+            val time = 0L
+            return ResortScreen.Ready(resort, emptyList(), mapStyle = "", loadedFrom = "").location
+                .checked(LocationAccess.PRECISE, time)
+                .located(Position(latitude, longitude, accuracyMetres = 5.0, time, isFallback = false), time)
+                .rows.map { it.label }
+        }
+        assertEquals(
+            listOf("Nearest: Combe, Run, Red (intermediate), About 10 metres away"),
+            nearest(46.0931, 7.2508),
+        )
+        assertEquals(listOf("Nearest: Médran 2, Lift, About 10 metres away"), nearest(46.0936, 7.2336))
+        assertTrue(nearest(46.0923, 7.2432).single().startsWith("Nearest: Hattey, Run, Red (intermediate), "))
+        assertEquals(listOf("No runs or lifts within 500 metres."), nearest(46.0950, 7.2200))
+        assertEquals(listOf("You're outside the area of this map."), nearest(46.2044, 6.1432))
+    }
+
     @Test
     fun hasNoRouteWithoutWalkingLinks() {
         assertNull(resort.copy(walkingLinks = emptyList()).findRoute())
@@ -144,6 +164,12 @@ class VerbierPackageTest {
         for ((zoom, width) in runs) {
             assertTrue(route.getValue(zoom) >= width + 4, "The runs would hide the route at zoom $zoom")
         }
+    }
+
+    @Test
+    fun thePositionIsDrawnAboveEverythingElse() {
+        val layers = style.getValue("layers").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
+        assertEquals(listOf("location-accuracy", "location-dot"), layers.takeLast(2))
     }
 
     /** The line's width at each zoom that the style gives one for. */
