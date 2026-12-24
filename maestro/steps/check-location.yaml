@@ -32,7 +32,7 @@ appId: io.github.josephsilcock.skimapper
 - assertNotVisible: { id: location-nearest }
 - assertVisible: { id: map }
 - assertVisible: { id: route-start }
-- scrollUntilVisible: { element: { id: key-novice }, speed: 15 }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: key-novice, TEXT: ".*" } }
 
 # Allowing shows the position, moves the map to it, and brings the list back to the top.
 - launchApp:

@@ -19,6 +19,7 @@ appId: io.github.josephsilcock.skimapper
 - runFlow:
     when: { platform: Android }
     commands:
+      - assertVisible: { id: route-status }
       - swipe: { from: { id: list }, direction: DOWN, duration: 100 }
 - assertVisible: { id: route-start, text: "From, Bottom of Médran 2, Lift" }
 - repeat:
