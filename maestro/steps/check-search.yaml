@@ -8,7 +8,23 @@ appId: io.github.josephsilcock.skimapper
 # Opening and cancelling leaves the map alone. Typing without tapping the text field first shows that it has the focus.
 - tapOn: { id: search }
 - assertVisible: { id: search-status, text: "Type the name of a run or lift." }
-- assertNotVisible: { id: map }
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      # A new simulator explains sliding to type before it shows the keyboard.
+      - runFlow:
+          when: { visible: { id: UIContinuousPathIntroductionView } }
+          commands:
+            - tapOn: "Continue"
+      # Maestro finds the map even though search covers it, so try to pan it. The view is compared after cancelling.
+      - swipe:
+          from: { id: map }
+          direction: LEFT
+          duration: 1000
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - assertNotVisible: { id: map }
 - inputText: medran
 - assertVisible: { id: search-status, text: "3 results" }
 - assertVisible: { id: result-run-medran, text: "Medran, Run, Red \\(intermediate\\)" }
