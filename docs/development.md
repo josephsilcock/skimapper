@@ -285,6 +285,8 @@ The last good base map or package is left as it was.
 
 A warning lists runs and lifts whose names have a character that the font doesn't have, so a phone can't draw it. The package is still made. [Feature 028](features/028-resort-names.md) will fix these.
 
+The job doesn't check the place names on the base map. Those in the first three resorts were checked by hand, but a resort elsewhere may need feature 028 first.
+
 ## The resort package
 
 | File | Contents |

@@ -23,7 +23,12 @@ internal val trialArea = Area(south = 46.079, west = 7.21, north = 46.107, east 
 internal val Workspace.trialBaseMap: ByteArray get() = shared.resolve("basemap.pmtiles").readBytes()
 
 /** Adds a resort with one lift, and a run from its top to its bottom, to the workspace. */
-internal fun Workspace.resortInTrialArea(id: String = "test", runName: String? = "Run", area: Area = trialArea) {
+internal fun Workspace.resortInTrialArea(
+    id: String = "test",
+    runName: String? = "Run",
+    liftName: String? = "Lift",
+    area: Area = trialArea,
+) {
     val bottom = Point(7.23, 46.09)
     val top = Point(7.24, 46.1)
     val middle = Point(7.24, 46.09)
@@ -33,7 +38,7 @@ internal fun Workspace.resortInTrialArea(id: String = "test", runName: String? =
     val resort = ResortFile(
         ResortFile.FORMAT_VERSION, "Test resort", LICENCE, CREDIT, route,
         runs = listOf(Run("run-1", runName, Difficulty.EASY, listOf(top, middle, bottom))),
-        lifts = listOf(Lift("lift-1", "Lift", listOf(bottom, top))),
+        lifts = listOf(Lift("lift-1", liftName, listOf(bottom, top))),
         walkingLinks = emptyList(),
         country = "CH",
     )

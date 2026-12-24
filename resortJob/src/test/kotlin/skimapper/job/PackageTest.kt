@@ -216,9 +216,10 @@ class PackageTest {
 
     @Test
     fun warnsAboutCharactersTheFontDoesNotHave() {
-        workspace.resortInTrialArea(runName = "Cœur\u001b[2J 100%")
+        workspace.resortInTrialArea(runName = "Cœur\u001b[2J 100%", liftName = "Sœurs")
         make()
-        assertContains(output, "warning: the font doesn't have every character in these names: 1\n  run-1, Cœur [2J 100%, ")
+        assertContains(output, "warning: the font doesn't have every character in these names: 2\n  run-1, Cœur [2J 100%, ")
+        assertContains(output, "\n  lift-1, Sœurs, ")
         assertContains(output, "œ (U+0153)")
         assertFalse('\u001b' in output)
 

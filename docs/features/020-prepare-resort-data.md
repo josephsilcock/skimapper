@@ -9,7 +9,7 @@ Turn OpenSkiData into resort files with a job instead of by hand, so that we can
 
 Start with three resorts of different sizes, including Verbier. For each one, the job joins up lifts and runs that don't meet, adds short walking links, and checks that routes really can be found before the file is used.
 
-[Feature 023](023-package-resorts.md) adds the base map and the rest of the package, and replaces the hand-made Verbier files in the apps. [Feature 024](024-stable-resort-ids.md) keeps our IDs the same between builds. Getting the files to phones is [feature 021](021-deliver-resort-data.md).
+[Feature 023](023-package-resorts.md) adds the base map and the rest of the package. [Feature 027](027-show-packaged-resorts.md) replaces the hand-made Verbier files in the apps. [Feature 024](024-stable-resort-ids.md) keeps our IDs the same between builds. Getting the files to phones is [feature 021](021-deliver-resort-data.md).
 
 ## Spec
 
@@ -153,14 +153,15 @@ Check these by running the job. Nothing changes in the apps.
 
 ### Out of scope
 
-- The base map, style, fonts, icons and manifest, and any change to `resorts/verbier` or the apps: feature 023
+- The base map, style, fonts, icons and manifest: feature 023
+- Any change to `resorts/verbier` or the apps: feature 027
 - Keeping IDs the same when the source changes: feature 024
 - Putting files online, or running the job on a schedule: feature 021 or later
 - Showing runs whose difficulty is unknown, freeride routes, or pistes drawn as areas
 - Riding a lift down, or getting off part way
 - Bus links between areas
 - A JSON Schema. It comes with the Worker in feature 021, the first thing that isn't Kotlin to use these files
-- Making `RouteFinder` faster. Print its time here, and deal with it in feature 023 if it is slow
+- Making `RouteFinder` faster. Print its time here, and deal with it in feature 027 if it is slow
 
 ### Assumptions
 
@@ -168,7 +169,7 @@ Check these by running the job. Nothing changes in the apps.
 - "Verbier" means the whole linked ski area, because skiers cross it on one pass.
 - The limits of 5, 15, 60 and 300 metres, and the 90% figure, are starting points. 60 metres comes from feature 017, where 30 wasn't enough. The implementer can change the 5, 15 or 60 metre limit if the real data shows a clear reason, and must then update this spec.
 - Leaving out a run is safer than guessing its difficulty. The report shows how many are affected, so this can be looked at again.
-- OpenSkiData may join several names for one run. They are copied as they are for now, and feature 023 deals with them before the apps use the files.
+- OpenSkiData may join several names for one run. They are copied as they are for now, and feature 028 deals with them before the apps use the files.
 - The core's types are internal to it. The implementer can choose how the job gets at them, but the part that Swift sees should stay small.
 - Feature 002 is being built at the same time and may change the core. Keep changes there as small as possible.
 - OpenSkiData's files were last downloaded on 23 December 2026, by hand for feature 017, and that copy wasn't kept. The first download for this feature is on 24 December or later.
