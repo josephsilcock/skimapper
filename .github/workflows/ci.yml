@@ -16,6 +16,7 @@ env:
   MAESTRO_CLI_NO_ANALYTICS: 1
   XCODEGEN_VERSION: 2.49.1
   XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+  NODE_VERSION: 26.13.1
   # The jar that Gradle publishes for the version in gradle-wrapper.properties.
   GRADLE_WRAPPER_SHA256: 3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98
 
@@ -26,6 +27,7 @@ jobs:
     outputs:
       android: ${{ steps.paths.outputs.android }}
       ios: ${{ steps.paths.outputs.ios }}
+      server: ${{ steps.paths.outputs.server }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,9 +39,12 @@ jobs:
         run: |
           files=$(git diff --name-only --no-renames HEAD^1 HEAD)
           shared='^(core|resorts|maestro|gradle|\.github/workflows)/|^(build|settings)\.gradle\.kts$|^gradle\.properties$|^gradlew'
-          for app in android ios; do
-            if grep -qE "$shared|^${app}App/" <<< "$files"; then echo "$app=true"; else echo "$app=false"; fi
-          done | tee -a "$GITHUB_OUTPUT"
+          find_changes() {
+            if grep -qE "$2" <<< "$files"; then echo "$1=true"; else echo "$1=false"; fi | tee -a "$GITHUB_OUTPUT"
+          }
+          find_changes android "$shared|^androidApp/"
+          find_changes ios "$shared|^iosApp/"
+          find_changes server '^(server|formats|resorts|resort-data|\.github/workflows)/'
 
   android:
     name: Core and Android app
@@ -197,3 +202,31 @@ jobs:
         with:
           name: resort-job-failure
           path: resortJob/build/reports
+
+  server:
+    name: Server
+    needs: changes
+    # Run it if finding the changes failed, as for the apps.
+    if: ${{ !cancelled() && needs.changes.outputs.server != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install the packages in the lockfile
+        run: npm ci
+
+      - name: Check the types
+        run: npm run check
+
+      - name: Test the server
+        run: npm test

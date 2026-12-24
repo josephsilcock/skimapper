@@ -12,6 +12,8 @@ Both apps are at the proving stage: one screen, one small resort and one fixed r
 | `resorts/verbier/` | The resort package. Both apps include this one copy |
 | `resortJob/` | The job that turns OpenSkiData into resort files, and makes a package for each resort. See [Resort data](#resort-data) |
 | `resort-data/` | Each resort's settings, and the resort file, ID list and report that the job makes. The apps don't use these yet |
+| `server/` | The Cloudflare Worker that serves the packages, and the command that prepares them for it. See [Resort server](#resort-server) |
+| `formats/` | JSON Schemas for the files that the server gives to apps, with examples. See [Change a format](#change-a-format) |
 | `maestro/` | The test that runs against both apps |
 | `tools/` | The script that updates a resort package's checksums, and the source of the lift icon |
 
@@ -21,6 +23,7 @@ Both apps are at the proving stage: one screen, one small resort and one fixed r
 - For Android: the Android SDK, with `ANDROID_HOME` set to it. Gradle downloads the parts it needs, once you have accepted the SDK's licences
 - For iPhone, on a Mac with Apple silicon: Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49 or later
 - For the app test: [Maestro](https://docs.maestro.dev) 2.14 or later
+- For the server: [Node.js](https://nodejs.org) 26, which includes npm
 - To cut a resort's base map: go-pmtiles 1.31.2. See [Get go-pmtiles](#get-go-pmtiles)
 
 Use `./gradlew`, not a Gradle you installed yourself. Kotlin limits which Gradle, Android Gradle plugin and Xcode versions work together, so check its [compatibility guide](https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html) before upgrading any of them.
@@ -61,9 +64,16 @@ If macOS asks to let Xcode use a saved github.com password, you can refuse. The 
 maestro test maestro/resort.yaml                         # Either app. Install a debug build first
 ```
 
+For the server, run these in `server/`, after [installing its packages](#install):
+
+```sh
+npm run check    # The types
+npm test         # The schemas, the command that prepares the site, and the Worker
+```
+
 If both an emulator and a simulator are running, choose one with `maestro --device <id> test …`. Set `MAESTRO_CLI_NO_ANALYTICS=1` to stop Maestro sending usage data.
 
-When a pull request changes the Android app or something both apps use, CI tests the core on the JVM, then builds, lints and tests the Android app. The `changes` job in `.github/workflows/ci.yml` lists the paths, so update it when you add code somewhere new. A separate job tests the resort job on every pull request.
+When a pull request changes the Android app or something both apps use, CI tests the core on the JVM, then builds, lints and tests the Android app. The `changes` job in `.github/workflows/ci.yml` lists the paths, so update it when you add code somewhere new. Another job checks the server in the same way, when `server/`, `formats/`, `resorts/`, `resort-data/` or a workflow changes. A separate job tests the resort job on every pull request.
 
 The iPhone job is [skipped for now](features/019-iphone-job-in-ci.md). If a pull request changes the iPhone app or something both apps use, run the iPhone checks on a Mac before merging, on the commit to be merged. They stop at the first failure:
 
@@ -288,6 +298,108 @@ The last good base map or package is left as it was.
 A warning lists runs and lifts whose names have a character that the font doesn't have, so a phone can't draw it. The package is still made. [Feature 031](features/031-name-characters.md) will fix these.
 
 The job doesn't check the place names on the base map. Those in the first three resorts were checked by hand, but a resort elsewhere may need feature 031 first.
+
+## Resort server
+
+A Cloudflare Worker serves the [packages](#make-a-package), with a list of the resorts, so that apps can download them. So far it runs only on your computer, and the apps don't use it yet. [Feature 029](features/029-publish-resorts.md) puts it online.
+
+| Address | Contents |
+|---|---|
+| `/v1/resorts.json` | The resort list: each resort's name, area, latest version, size and package address |
+| `/v1/packages/<resort>/<version>/<path>` | One file of a package. It never changes, so it can be kept for good |
+
+Cloudflare serves these files itself. The code in `server/src/worker.ts` only answers requests that match no file.
+
+### Install
+
+With Node.js 26:
+
+```sh
+cd server
+npm ci
+```
+
+This installs exactly what is in `package-lock.json`, in `server/node_modules/`. Packages' own install scripts are turned off in `server/.npmrc`. Run every command below in `server/` too. Once this is done, they all work offline.
+
+### Prepare the site
+
+The site is the folder of files that the Worker serves. [Make the packages](#make-a-package) first, then:
+
+```sh
+npm run prepare-site
+```
+
+This checks every package, adds the new versions to `server/site/`, which Git ignores, and writes the list. It lists the resorts that have a `settings.json` in `resort-data/`.
+
+To stop offering a resort, remove its folder there. That also removes its `ids.json`, so to offer it again later, first restore the whole folder from Git. Otherwise the job starts a new ID list without a warning, and IDs that phones have stored could change. The server's and the resort job's tests expect the first three resorts, so change those tests if you remove one of them.
+
+- **Old versions stay in the site**, so that a phone can finish downloading one. **Don't delete the site once it has been published.** It has the only copy of the old versions, and base maps can't be cut again from old Protomaps builds.
+- If any check fails, it prints each problem and leaves the site as it was. If it stops halfway, run it again. You can delete any `site.partial-` folder left beside the site.
+- To use folders from another worktree, add `--data`, `--packages` or `--site` with a full path:
+
+  ```sh
+  npm run prepare-site -- --packages /path/to/resort-data/.packages
+  ```
+
+### Run the Worker
+
+```sh
+npm start
+```
+
+It runs on `http://127.0.0.1:8787`, which only your computer can reach. Press Ctrl+C to stop it. If the site is empty, every address gives "not found". To serve a site from another folder, add `-- --assets /path/to/site`.
+
+In another terminal, read the list, then fetch a file from one of the `package` addresses in it:
+
+```sh
+curl http://127.0.0.1:8787/v1/resorts.json
+curl http://127.0.0.1:8787/v1/packages/arolla/587df9558fe8f92b/manifest.json
+```
+
+`npm start` stops Wrangler, Cloudflare's tool, from reporting usage, fetching sample request details and looking for updates. If you run `npx wrangler` yourself, put `WRANGLER_SEND_METRICS=false` in front, because `wrangler dev` ignores `send_metrics` in `wrangler.jsonc` when it reports that it has started.
+
+### Deploy
+
+**Not tried yet.** [Feature 029](features/029-publish-resorts.md) will try these steps and correct them.
+
+1. Create a Cloudflare account on the free plan, with two-factor sign-in.
+2. Sign in, which opens a browser:
+
+   ```sh
+   WRANGLER_SEND_METRICS=false npx wrangler login
+   ```
+
+3. Prepare the site. Check that it still has every version that the published list names, because each deployment replaces everything online.
+4. Deploy, which prints the address:
+
+   ```sh
+   WRANGLER_SEND_METRICS=false npx wrangler deploy
+   ```
+
+5. Fetch `/v1/resorts.json` and a file from each package at that address.
+
+### Rules for the app
+
+Installed apps can't be changed when the server is, so features 001, 007 and 008 have to keep to these:
+
+1. **Ignore fields you don't know.** The core refuses them today, which is safe only while it reads the package built into the app. Change that before releasing an app that downloads resorts.
+2. **Resolve `package` against the list's address**, as a browser does with a link. Don't work out the address yourself, because packages may move, even to another host.
+3. **If a package file isn't found, read the list again** and start with the version it gives. For a short time after a publish, some of Cloudflare's servers can have the new list and others not yet have the new files.
+4. **Check every file against the manifest's checksums**, after any decompression.
+5. **Download whole files.** Cloudflare's static assets ignore requests for part of a file, so an interrupted file starts again. The largest is 12 MB today. Files already downloaded, and those whose checksum matches the stored package, needn't be downloaded again.
+
+Follow redirects too. The Worker redirects an address with `@` in it, such as `sprites/sprite@2x.png`, to the same address with `%40`.
+
+### Change a format
+
+The schemas in `formats/` describe the resort list, the manifest and the resort file. `v1` covers those, the addresses and the map style.
+
+| Change | What to do |
+|---|---|
+| A new optional field | Stay on `v1`. Add it to the schema, an example and, for the manifest or resort file, the core's class (`PackageManifest` or `ResortFile`). The resort job's tests fail until the core has it |
+| A field removed, renamed, now required or with a new meaning, or a style that needs a newer map library | Publish it under `/v2/` beside `/v1/`. Keep serving `/v1/` while installed apps use it |
+
+The examples in `formats/examples/` keep the TypeScript and Kotlin sides the same. The server's tests check them against the schemas. The resort job's tests check that the core reads and writes back the valid ones, and refuses the invalid ones. The core can't read the resort list yet, so only the server's tests cover that. Give each invalid example one mistake, which the core refuses too.
 
 ## The resort package
 

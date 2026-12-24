@@ -1,0 +1,18 @@
+{
+  "formatVersion": 1,
+  "resorts": [
+    {
+      "id": "crans-montana",
+      "name": "Crans-Montana",
+      "country": "CH",
+      "area": {
+        "west": 7.43,
+        "south": 46.2845,
+        "east": 7.58
+      },
+      "version": "207274ecc6fe4f68",
+      "size": 7000000,
+      "package": "packages/crans-montana/207274ecc6fe4f68/"
+    }
+  ]
+}
