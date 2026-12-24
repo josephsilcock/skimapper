@@ -1,0 +1,197 @@
+# Launches the app itself. The places match VerbierPackageTest in the core.
+appId: io.github.josephsilcock.skimapper
+---
+# Nothing is asked or said until the button is tapped.
+- setLocation: { latitude: 46.0931, longitude: 7.2508 }
+- launchApp:
+    permissions: { all: unset }
+    arguments:
+      blockNetwork: "true"
+- extendedWaitUntil:
+    visible: { id: route-start }
+    timeout: 30000
+- assertVisible: { id: my-location, text: "Show my location" }
+- assertNotVisible: "Your location"
+- assertNotVisible: "(?i)(allow )?while using (the )?app"
+- runFlow: copy-view.yaml
+- evalScript: ${output.openingZoom = output.zoom; output.openingCentre = output.centre}
+- runFlow: { file: check-drawn-location.yaml, env: { DRAWN: not drawn } }
+
+# Refusing.
+- tapOn: { id: my-location }
+- extendedWaitUntil:
+    visible: "(?i)(allow )?while using (the )?app"
+    timeout: 10000
+- assertNotVisible: "(?i).*(all the time|always).*"
+- tapOn: "(?i)don.t allow"
+- extendedWaitUntil:
+    visible: { id: location-message, text: "SkiMapper can't see your location. You can allow it in Settings." }
+    timeout: 10000
+- assertVisible: { id: open-settings }
+- assertVisible: "Open Settings"
+- assertNotVisible: { id: location-nearest }
+- assertVisible: { id: map }
+- assertVisible: { id: route-start }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: key-novice, TEXT: ".*" } }
+
+# Allowing shows the position, moves the map to it, and brings the list back to the top.
+- launchApp:
+    permissions: { all: unset }
+    arguments:
+      blockNetwork: "true"
+- extendedWaitUntil:
+    visible: { id: route-start }
+    timeout: 30000
+- runFlow: copy-view.yaml
+- tapOn: { id: my-location }
+- tapOn: "(?i)(allow )?while using (the )?app"
+- extendedWaitUntil:
+    visible: { id: location-nearest, text: "Nearest: Combe, Run, Red \\(intermediate\\), About 10 metres away" }
+    timeout: 30000
+- assertVisible: "Your location"
+- assertNotVisible: { id: open-settings }
+- runFlow: copy-view.yaml
+- assertTrue: '${output.zoom == "Zoom: 15.0" && output.centre == "Centre: 46.0931, 7.2508"}'
+- runFlow: { file: check-drawn-location.yaml, env: { DRAWN: drawn } }
+
+# Moving changes the section without a tap, and leaves the map alone.
+- scrollUntilVisible: { element: { id: location-nearest }, direction: UP, timeout: 60000, speed: 80 }
+- setLocation: { latitude: 46.0936, longitude: 7.2336 }
+- extendedWaitUntil:
+    visible: { id: location-nearest, text: "Nearest: Médran 2, Lift, About 10 metres away" }
+    timeout: 30000
+- setLocation: { latitude: 46.0923, longitude: 7.2432 }
+- extendedWaitUntil:
+    visible: { id: location-nearest, text: "Nearest: Hattey, Run, Red \\(intermediate\\), About \\d+ metres away" }
+    timeout: 30000
+- setLocation: { latitude: 46.0950, longitude: 7.2200 }
+- extendedWaitUntil:
+    visible: { id: location-message, text: "No runs or lifts within 500 metres." }
+    timeout: 30000
+- assertNotVisible: { id: location-nearest }
+- runFlow: copy-view.yaml
+- assertTrue: '${output.centre == "Centre: 46.0931, 7.2508"}'
+- tapOn: { id: my-location }
+- runFlow: copy-view.yaml
+- assertTrue: '${output.zoom == "Zoom: 15.0" && output.centre == "Centre: 46.095, 7.22"}'
+- runFlow: { file: check-drawn-location.yaml, env: { DRAWN: drawn } }
+
+# Outside the map, the button has nowhere to go.
+- setLocation: { latitude: 46.2044, longitude: 6.1432 }
+- runFlow: { file: check-drawn-location.yaml, env: { DRAWN: not drawn } }
+- tapOn: { id: my-location }
+- extendedWaitUntil:
+    visible: { id: location-message, text: "You're outside the area of this map." }
+    timeout: 30000
+- runFlow: copy-view.yaml
+- assertTrue: '${output.zoom == "Zoom: 15.0" && output.centre == "Centre: 46.095, 7.22"}'
+
+# The section works without the map.
+- setLocation: { latitude: 46.0931, longitude: 7.2508 }
+- launchApp:
+    permissions: { all: allow }
+    arguments:
+      blockNetwork: "true"
+      breakPackage: broken-style
+- extendedWaitUntil:
+    visible: { id: map-failed, text: "Couldn't load the map." }
+    timeout: 30000
+- extendedWaitUntil:
+    visible: { id: location-nearest, text: "Nearest: Combe, .*" }
+    timeout: 30000
+- assertNotVisible: { id: my-location }
+
+# Reopened with location allowed, the position is there without a tap, and the map opens on the whole resort.
+- launchApp:
+    permissions: { all: allow }
+    arguments:
+      blockNetwork: "true"
+- extendedWaitUntil:
+    visible: { id: location-nearest, text: "Nearest: Combe, .*" }
+    timeout: 30000
+- runFlow: copy-view.yaml
+- assertTrue: ${output.zoom == output.openingZoom && output.centre == output.openingCentre}
+- runFlow: { file: check-drawn-location.yaml, env: { DRAWN: drawn } }
+
+# The map stays where the user moves it as positions arrive, until the button is tapped.
+- swipe:
+    from: { id: map }
+    direction: LEFT
+    duration: 1000
+- extendedWaitUntil:
+    notVisible: { id: diagnostic-centre, text: "${output.openingCentre}" }
+    timeout: 10000
+- runFlow: copy-view.yaml
+- evalScript: ${output.pannedCentre = output.centre}
+- setLocation: { latitude: 46.0936, longitude: 7.2336 }
+- scrollUntilVisible: { element: { id: location-nearest }, direction: UP, timeout: 60000, speed: 80 }
+- extendedWaitUntil:
+    visible: { id: location-nearest, text: "Nearest: Médran 2, .*" }
+    timeout: 30000
+- runFlow: copy-view.yaml
+- assertTrue: ${output.centre == output.pannedCentre}
+- tapOn: { id: my-location }
+- assertVisible: { id: location-nearest, text: "Nearest: Médran 2, .*" }
+- runFlow: copy-view.yaml
+- assertTrue: '${output.zoom == "Zoom: 15.0" && output.centre == "Centre: 46.0936, 7.2336"}'
+
+# A map that is already closer keeps its zoom.
+- runFlow: zoom-in.yaml
+- runFlow: copy-view.yaml
+- evalScript: ${output.closerZoom = output.zoom}
+- tapOn: { id: my-location }
+- runFlow: copy-view.yaml
+- assertTrue: '${output.zoom == output.closerZoom && output.centre == "Centre: 46.0936, 7.2336"}'
+
+# Choosing a run moves the map away from the user, and new positions don't bring it back until the button is tapped.
+- tapOn: { id: search }
+- inputText: combe
+- tapOn: { id: result-run-combe-1 }
+- assertVisible: { id: selected, text: "Combe, Run, Red \\(intermediate\\)" }
+- assertVisible:
+    id: location-nearest
+    text: "Nearest: Médran 2, .*"
+    below: { id: selected }
+- runFlow: copy-view.yaml
+- assertTrue: '${output.centre != "Centre: 46.0936, 7.2336"}'
+- evalScript: ${output.combeZoom = output.zoom; output.combeCentre = output.centre}
+- setLocation: { latitude: 46.0931, longitude: 7.2508 }
+- scrollUntilVisible: { element: { id: selected }, direction: UP, timeout: 60000, speed: 80 }
+- extendedWaitUntil:
+    visible: { id: location-nearest, text: "Nearest: Combe, .*" }
+    timeout: 30000
+- runFlow: copy-view.yaml
+- assertTrue: ${output.zoom == output.combeZoom && output.centre == output.combeCentre}
+- tapOn: { id: my-location }
+- assertVisible: { id: selected, text: "Combe, Run, Red \\(intermediate\\)" }
+- runFlow: copy-view.yaml
+- assertTrue: '${output.centre == "Centre: 46.0931, 7.2508"}'
+
+# A route does the same, and tapping the button keeps it.
+- runFlow: choose-route.yaml
+- extendedWaitUntil:
+    visible: { id: route-status, text: "8 steps" }
+    timeout: 5000
+# On iPhone "Your location" leaves too little room for the choices, so the list has scrolled on to them.
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - swipe: { from: { id: list }, direction: DOWN, duration: 100 }
+- assertVisible: { id: route-start, below: { id: location-nearest } }
+- runFlow: copy-view.yaml
+- assertTrue: '${output.centre != "Centre: 46.0931, 7.2508"}'
+- evalScript: ${output.routeZoom = output.zoom; output.routeCentre = output.centre}
+- runFlow: { file: check-drawn-location.yaml, env: { DRAWN: drawn } }
+- scrollUntilVisible: { element: { id: drawn-route-ends, text: "Route ends: drawn" }, direction: UP, speed: 15 }
+- setLocation: { latitude: 46.0936, longitude: 7.2336 }
+- scrollUntilVisible: { element: { id: location-nearest }, direction: UP, timeout: 60000, speed: 80 }
+- extendedWaitUntil:
+    visible: { id: location-nearest, text: "Nearest: Médran 2, .*" }
+    timeout: 30000
+- runFlow: copy-view.yaml
+- assertTrue: ${output.zoom == output.routeZoom && output.centre == output.routeCentre}
+- tapOn: { id: my-location }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: route-status, TEXT: "8 steps" } }
+- runFlow: copy-view.yaml
+- assertTrue: '${output.centre == "Centre: 46.0936, 7.2336"}'
+- assertVisible: { id: diagnostic-network, text: "Network requests: 0" }

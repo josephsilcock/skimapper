@@ -31,6 +31,9 @@ sealed interface ResortScreen {
 
         /** Search and the route as they are when the resort opens, with the limit from last time. */
         val search: SearchState = SearchState(resort, mapArea, limits)
+
+        /** The user's position as it is when the resort opens, which is unknown. */
+        val location: LocationState = LocationState(resort)
     }
 }
 

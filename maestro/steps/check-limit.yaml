@@ -159,6 +159,7 @@ appId: io.github.josephsilcock.skimapper
 # So does closing the app. It is a difficulty, so another country has its own words for it.
 - stopApp
 - launchApp:
+    permissions: { all: deny }
     arguments:
       blockNetwork: "true"
       country: US
@@ -168,6 +169,7 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: { file: scroll-down-to.yaml, env: { ID: route-limit, TEXT: "Hardest runs, Blue \\(intermediate\\)" } }
 - stopApp
 - launchApp:
+    permissions: { all: deny }
     arguments:
       blockNetwork: "true"
 - extendedWaitUntil:

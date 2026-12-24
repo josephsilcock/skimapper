@@ -20,16 +20,20 @@ import kotlinx.coroutines.delay
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMap.OnCameraMoveStartedListener
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
 import skimapper.core.BaseMap
+import skimapper.core.LocationState
 import skimapper.core.MapArea
 import skimapper.core.MapCamera
 import skimapper.core.MapFocus
 import skimapper.core.MapOverlay
+import skimapper.core.MapMove
 import skimapper.core.MapPart
 import skimapper.core.MapSource
 import skimapper.core.MapState
@@ -38,20 +42,24 @@ import skimapper.core.Wording
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Draws the resort and [overlay], and moves to [focus] each time it changes. In debug builds only, [onDrawn] says which
- * of the style's layers are drawn in the current view, and [onCamera] says where the map is each time it stops moving.
+ * Draws the resort, [overlay] and the user's position, and moves to [focus] each time it changes. In debug builds only,
+ * [onDrawn] says which of the style's layers are drawn in the current view, and [onCamera] says where the map is each
+ * time it stops moving.
  */
 @Composable
 fun ResortMap(
     resort: ResortScreen.Ready,
     focus: MapFocus,
     overlay: MapOverlay,
+    location: LocationState,
+    onLocation: ((LocationState) -> LocationState) -> Unit,
     onState: (MapState) -> Unit,
     onDrawn: (Set<String>) -> Unit,
     onCamera: (MapCamera) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val currentOnLocation by rememberUpdatedState(onLocation)
     val currentOnState by rememberUpdatedState(onState)
     val currentOnDrawn by rememberUpdatedState(onDrawn)
     val currentOnCamera by rememberUpdatedState(onCamera)
@@ -65,6 +73,11 @@ fun ResortMap(
             getMapAsync { map ->
                 if (BuildConfig.DEBUG) {
                     map.addOnCameraIdleListener { map.camera()?.let { currentOnCamera(it) } }
+                }
+                map.addOnCameraMoveStartedListener { reason ->
+                    if (reason == OnCameraMoveStartedListener.REASON_API_GESTURE) {
+                        currentOnLocation(LocationState::mapMovedByUser)
+                    }
                 }
                 map.show(resort)
             }
@@ -83,6 +96,22 @@ fun ResortMap(
             // Waits for the style if it is still loading.
             map.getStyle { style ->
                 for ((source, geoJson) in overlay.geoJson) style.getSourceAs<GeoJsonSource>(source)?.setGeoJson(geoJson)
+            }
+        }
+    }
+    LaunchedEffect(mapView, location.geoJson) {
+        mapView.getMapAsync { map ->
+            // Waits for the style if it is still loading.
+            map.getStyle { it.getSourceAs<GeoJsonSource>(MapSource.LOCATION)?.setGeoJson(location.geoJson) }
+        }
+    }
+    LaunchedEffect(mapView, location.move) {
+        val move = location.move ?: return@LaunchedEffect
+        mapView.getMapAsync { map ->
+            // Waits its turn after the focus above, which is always the older of the two.
+            mapView.doOnLayout {
+                map.moveTo(move)
+                currentOnLocation(LocationState::moved)
             }
         }
     }
@@ -121,6 +150,11 @@ private fun MapLibreMap.moveTo(area: MapArea, padding: Int) {
     val fitted = getCameraForLatLngBounds(area.toBounds(), intArrayOf(padding, padding, padding, padding)) ?: return
     val zoom = minOf(fitted.zoom, BaseMap.CLOSEST_FOCUS_ZOOM)
     moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(fitted).zoom(zoom).build()))
+}
+
+private fun MapLibreMap.moveTo(move: MapMove) {
+    val zoom = maxOf(cameraPosition.zoom, move.minimumZoom ?: 0.0)
+    moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(move.latitude, move.longitude), zoom))
 }
 
 /** Asks MapLibre what it rendered, instead of assuming that a layer in the style has been drawn. */

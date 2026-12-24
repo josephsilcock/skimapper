@@ -2,12 +2,14 @@ import MapLibre
 import SkiMapperCore
 import SwiftUI
 
-/// Draws the resort and `overlay`, and moves to `focus` each time it changes. In debug builds only, `onDrawn` says which
-/// of the style's layers are drawn in the current view, and `onCamera` says where the map is each time it stops moving.
+/// Draws the resort, `overlay` and the user's position, and moves to `focus` each time it changes. In debug builds only,
+/// `onDrawn` says which of the style's layers are drawn in the current view, and `onCamera` says where the map is each
+/// time it stops moving.
 struct ResortMap: UIViewRepresentable {
     let resort: ResortScreenReady
     let focus: MapFocus
     let overlay: MapOverlay
+    let location: LocationModel
     let onState: (MapState) -> Void
     let onDrawn: (Set<String>) -> Void
     let onCamera: (MapCamera) -> Void
@@ -43,6 +45,7 @@ struct ResortMap: UIViewRepresentable {
         context.coordinator.parent = self
         if old.focus !== focus { view.area = focus.area }
         if old.overlay !== overlay { context.coordinator.fillOverlay(of: view.map) }
+        context.coordinator.showLocation(on: view.map)
     }
 
     #if DEBUG
@@ -54,6 +57,9 @@ struct ResortMap: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, @preconcurrency MLNMapViewDelegate {
         var parent: ResortMap
+        private var isStyleLoaded = false
+        private var locationGeoJson: String?
+        private var lastMove: MapMove?
         private var isBringingCentreBack = false
 
         init(_ parent: ResortMap) {
@@ -63,12 +69,37 @@ struct ResortMap: UIViewRepresentable {
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             fill(MapSource.shared.RESORT, with: parent.resort.resortGeoJson, in: style)
             fillOverlay(of: mapView)
+            isStyleLoaded = true
+            showLocation(on: mapView)
         }
 
         /// Does nothing while the style is loading, because `didFinishLoading` will do it.
         func fillOverlay(of map: MLNMapView) {
             guard let style = map.style else { return }
             for (source, geoJson) in parent.overlay.geoJson { fill(source, with: geoJson, in: style) }
+        }
+
+        func mapView(_ mapView: MLNMapView, regionWillChangeWith reason: MLNCameraChangeReason, animated: Bool) {
+            if !reason.isDisjoint(with: .gestures) { parent.location.mapMovedByUser() }
+        }
+
+        /// Draws the user's position if it has changed, and moves the map there if they have just asked for that.
+        func showLocation(on map: MLNMapView) {
+            let state = parent.location.state
+            if isStyleLoaded, let style = map.style, state.geoJson != locationGeoJson {
+                locationGeoJson = state.geoJson
+                fill(MapSource.shared.LOCATION, with: state.geoJson, in: style)
+            }
+            if let move = state.move, move !== lastMove {
+                lastMove = move
+                map.setCenter(
+                    CLLocationCoordinate2D(latitude: move.latitude, longitude: move.longitude),
+                    zoomLevel: max(map.zoomLevel, move.minimumZoom?.doubleValue ?? 0),
+                    animated: false
+                )
+                // This can run while SwiftUI is updating its views, when their state can't be changed.
+                Task { parent.location.moved() }
+            }
         }
 
         func mapViewDidFailLoadingMap(_ mapView: MLNMapView, withError error: any Error) {
@@ -85,7 +116,7 @@ struct ResortMap: UIViewRepresentable {
             #if DEBUG
             let centre = mapView.centerCoordinate
             let camera = MapCamera(zoom: mapView.zoomLevel, latitude: centre.latitude, longitude: centre.longitude)
-            // Moving to a new focus happens while SwiftUI is updating its views, when their state can't be changed.
+            // Moving the map can happen while SwiftUI is updating its views, when their state can't be changed.
             Task { parent.onCamera(camera) }
             #endif
         }
@@ -167,6 +198,12 @@ final class FittedMapView: UIView {
             map.setZoomLevel(BaseMap.shared.CLOSEST_FOCUS_ZOOM, animated: false)
         }
     }
+}
+
+private extension MLNCameraChangeReason {
+    static let gestures: MLNCameraChangeReason = [
+        .gesturePan, .gesturePinch, .gestureRotate, .gestureZoomIn, .gestureZoomOut, .gestureOneFingerZoom, .gestureTilt,
+    ]
 }
 
 private extension MapArea {

@@ -58,6 +58,26 @@ class VerbierPackageTest {
         assertTrue(time < 100.milliseconds, "It took $time")
     }
 
+    /** The places that maestro/steps/check-location.yaml uses. */
+    @Test
+    fun findsTheExpectedPlacesToStart() {
+        fun nearest(latitude: Double, longitude: Double): List<String> {
+            val time = 0L
+            return LocationState(resort)
+                .checked(LocationAccess.PRECISE, time)
+                .located(Position(latitude, longitude, accuracyMetres = 5.0, time, isFallback = false), time)
+                .rows.map { it.label }
+        }
+        assertEquals(
+            listOf("Nearest: Combe, Run, Red (intermediate), About 10 metres away"),
+            nearest(46.0931, 7.2508),
+        )
+        assertEquals(listOf("Nearest: Médran 2, Lift, About 10 metres away"), nearest(46.0936, 7.2336))
+        assertTrue(nearest(46.0923, 7.2432).single().startsWith("Nearest: Hattey, Run, Red (intermediate), "))
+        assertEquals(listOf("No runs or lifts within 500 metres."), nearest(46.0950, 7.2200))
+        assertEquals(listOf("You're outside the area of this map."), nearest(46.2044, 6.1432))
+    }
+
     @Test
     fun findsTheLimitThatWouldHelpInUnder200Milliseconds() = runTest {
         // No limit helps here, so it has to try them all.
@@ -194,6 +214,37 @@ class VerbierPackageTest {
     }
 
     @Test
+    fun thePositionIsDrawnAboveEverythingElse() {
+        val layers = style.getValue("layers").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
+        assertEquals(listOf("location-accuracy", "location-dot"), layers.takeLast(2))
+    }
+
+    /** The style must draw what the core sends: a circle, and a dot whose colour says whether it is old. */
+    @Test
+    fun styleDrawsThePositionAndItsAccuracy() {
+        fun kinds(isStale: Boolean): List<String> {
+            val position = Position(46.09, 7.23, accuracyMetres = 5.0, time = 0, isFallback = false)
+            val drawn = Json.parseToJsonElement(locationGeoJson(position, hasDot = true, isStale)).jsonObject
+            return drawn.getValue("features").jsonArray
+                .map { it.jsonObject.getValue("properties").jsonObject.getValue("kind").jsonPrimitive.content }
+        }
+        val (circle, dot) = kinds(isStale = false)
+        val (oldCircle, oldDot) = kinds(isStale = true)
+        assertEquals(circle, oldCircle)
+
+        assertEquals("""["==",["get","kind"],"$circle"]""", layer("location-accuracy").getValue("filter").toString())
+        assertEquals(
+            """["match",["get","kind"],["$dot","$oldDot"],true,false]""",
+            layer("location-dot").getValue("filter").toString(),
+        )
+        // The dot's colour, then the colour of anything else, which can only be the old dot.
+        val colour = paint("location-dot").getValue("circle-color").jsonArray
+        assertEquals("""["match",["get","kind"],"$dot"]""", JsonArray(colour.take(3)).toString())
+        assertEquals(5, colour.size)
+        assertEquals(listOf("#1d4ed8", "#6b7280"), colour.drop(3).map { it.jsonPrimitive.content })
+    }
+
+    @Test
     fun theHighlightShowsOnBothSidesOfTheRouteRunsAndLifts() {
         val layers = style.getValue("layers").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
         assertEquals(listOf("highlight-edge", "highlight", "route"), layers.subList(layers.indexOf("route") - 2, layers.indexOf("route") + 1))
@@ -207,9 +258,9 @@ class VerbierPackageTest {
     }
 
     @Test
-    fun theRoutesEndsAreDrawnOnTopOfEverythingAndNeverLoseTheirWords() {
+    fun theRoutesEndsAreDrawnOnTopOfEverythingButThePositionAndNeverLoseTheirWords() {
         val layers = style.getValue("layers").jsonArray.map { it.jsonObject }
-        val top = layers.takeLast(2)
+        val top = layers.takeLast(4).take(2)
         assertEquals(listOf("route-ends", "route-end-labels"), top.map { it.getValue("id").jsonPrimitive.content })
         assertEquals("true", top.last().getValue("layout").jsonObject.getValue("text-allow-overlap").jsonPrimitive.content)
     }
@@ -218,7 +269,7 @@ class VerbierPackageTest {
     fun styleHasTheSourcesThatTheAppsFill() {
         val overlay = searchState(resort).overlay
         val sources = style.getValue("sources").jsonObject.keys
-        assertEquals(emptySet(), overlay.geoJson.keys + MapSource.RESORT - sources)
+        assertEquals(emptySet(), overlay.geoJson.keys + MapSource.RESORT + MapSource.LOCATION - sources)
     }
 
     /** The line's width at each zoom that the style gives one for. */
@@ -228,8 +279,10 @@ class VerbierPackageTest {
         return width.drop(3).map { it.jsonPrimitive.double }.chunked(2).associate { (zoom, value) -> zoom to value }
     }
 
-    private fun paint(layer: String): JsonObject = style.getValue("layers").jsonArray.map { it.jsonObject }
-        .single { it.getValue("id").jsonPrimitive.content == layer }.getValue("paint").jsonObject
+    private fun paint(layer: String): JsonObject = layer(layer).getValue("paint").jsonObject
+
+    private fun layer(id: String): JsonObject = style.getValue("layers").jsonArray.map { it.jsonObject }
+        .single { it.getValue("id").jsonPrimitive.content == id }
 
     private fun hex(rgb: Int) = "#" + rgb.toString(16).padStart(6, '0')
 

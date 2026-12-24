@@ -31,5 +31,7 @@ appId: io.github.josephsilcock.skimapper
 - assertVisible: { id: drawn-route, text: "Route: drawn" }
 - runFlow: { file: scroll-down-to.yaml, env: { ID: drawn-highlight, TEXT: ".*" } }
 - assertVisible: { id: drawn-highlight, text: "Highlight: not drawn" }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: drawn-location, TEXT: ".*" } }
+- assertVisible: { id: drawn-location, text: "Location: not drawn" }
 - runFlow: { file: scroll-down-to.yaml, env: { ID: diagnostic-network, TEXT: ".*" } }
 - assertVisible: { id: diagnostic-network, text: "Network requests: 0" }

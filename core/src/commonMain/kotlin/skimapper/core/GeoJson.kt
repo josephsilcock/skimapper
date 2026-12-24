@@ -5,6 +5,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** The data for the map style's `resort` source. The style's layers use its properties. */
 internal fun resortGeoJson(resort: ResortFile): String = featureCollection(
@@ -42,6 +45,33 @@ internal fun routeEndsGeoJson(steps: List<RouteStep>): String {
 /** The data for the map style's `highlight` source: a line for each piece of what is selected. */
 internal fun highlightGeoJson(lines: List<List<Point>>): String =
     featureCollection(lines.map { feature(lineString(it), "highlight", name = null) })
+
+/**
+ * The data for the map style's `location` source: a circle as big as the position's accuracy, and a dot at the
+ * position if [hasDot]. Nothing if there is no position.
+ */
+internal fun locationGeoJson(position: Position?, hasDot: Boolean, isStale: Boolean): String = featureCollection(
+    if (position == null) emptyList() else buildList {
+        add(feature(polygon(circle(position)), "accuracy", name = null))
+        if (hasDot) add(feature(position.toPoint(), if (isStale) "old-dot" else "dot", name = null))
+    },
+)
+
+private fun Position.toPoint() = geometry("Point", Point(longitude, latitude).toJson())
+
+/** A closed line around the position. */
+private fun circle(position: Position): List<Point> {
+    val metresPerDegree = metresBetween(Point(0.0, 0.0), Point(0.0, 1.0))
+    val north = position.accuracyMetres / metresPerDegree
+    val east = north / cos(position.latitude * PI / 180)
+    val corners = (0 until CIRCLE_CORNERS).map {
+        val angle = 2 * PI * it / CIRCLE_CORNERS
+        Point(position.longitude + east * cos(angle), position.latitude + north * sin(angle))
+    }
+    return corners + corners.first()
+}
+
+private const val CIRCLE_CORNERS = 64
 
 internal fun routeLine(steps: List<RouteStep>): List<Point> =
     steps.flatMapIndexed { index, step -> if (index == 0) step.line else step.line.drop(1) }
@@ -87,6 +117,9 @@ private fun feature(
     }
 
 private fun lineString(line: List<Point>) = geometry("LineString", JsonArray(line.map(Point::toJson)))
+
+private fun polygon(outline: List<Point>) =
+    geometry("Polygon", JsonArray(listOf(JsonArray(outline.map(Point::toJson)))))
 
 private fun geometry(type: String, coordinates: JsonArray) = buildJsonObject {
     put("type", type)

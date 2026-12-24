@@ -161,18 +161,23 @@ private fun side(from: Point, to: Point, point: Point): Double =
         (to.latitude - from.latitude) * (point.longitude - from.longitude)
 
 private fun metresToSegment(point: Point, from: Point, to: Point): Double {
-    // One degree east is shorter than one degree north, so scale it before measuring angles.
-    val scale = cos(point.latitude * PI / 180)
-    val east = (to.longitude - from.longitude) * scale
-    val north = to.latitude - from.latitude
-    val length = east * east + north * north
-    val along = if (length == 0.0) 0.0 else {
-        ((point.longitude - from.longitude) * scale * east + (point.latitude - from.latitude) * north) / length
-    }
-    val part = along.coerceIn(0.0, 1.0)
+    val part = partAlong(from, to, point, scale = cos(point.latitude * PI / 180))
     val nearest = Point(
         from.longitude + (to.longitude - from.longitude) * part,
         from.latitude + (to.latitude - from.latitude) * part,
     )
     return metresBetween(point, nearest)
+}
+
+/**
+ * How far along the segment its closest place to [position] is, from 0 to 1. One degree east is shorter than one degree
+ * north, so [scale] is how much shorter.
+ */
+internal fun partAlong(from: Point, to: Point, position: Point, scale: Double): Double {
+    val east = (to.longitude - from.longitude) * scale
+    val north = to.latitude - from.latitude
+    val length = east * east + north * north
+    if (length == 0.0) return 0.0
+    val along = (position.longitude - from.longitude) * scale * east + (position.latitude - from.latitude) * north
+    return (along / length).coerceIn(0.0, 1.0)
 }

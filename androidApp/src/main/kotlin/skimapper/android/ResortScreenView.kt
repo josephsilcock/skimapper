@@ -43,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,11 +70,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import skimapper.core.ElementId
 import skimapper.core.KeyEntry
 import skimapper.core.KeyLine
 import skimapper.core.LimitChoice
 import skimapper.core.ListRow
+import skimapper.core.LocationState
 import skimapper.core.MapCamera
 import skimapper.core.MapState
 import skimapper.core.ResortScreen
@@ -89,6 +92,8 @@ fun ResortScreenView(
     screen: ResortScreen,
     search: SearchState?,
     onSearch: (SearchState) -> Unit,
+    location: LocationState?,
+    onLocation: ((LocationState) -> LocationState) -> Unit,
     onTryAgain: () -> Unit,
 ) {
     Box(
@@ -104,7 +109,8 @@ fun ResortScreenView(
                     Button(onTryAgain, Modifier.testTag(ElementId.TRY_AGAIN)) { Text(Wording.TRY_AGAIN) }
                 }
             }
-            is ResortScreen.Ready -> ResortWithSearch(screen, search ?: screen.search, onSearch)
+            is ResortScreen.Ready ->
+                ResortWithSearch(screen, search ?: screen.search, onSearch, location ?: screen.location, onLocation)
         }
     }
 }
@@ -127,7 +133,13 @@ private fun CentredMessage(text: String, id: String, action: @Composable () -> U
 
 /** Search covers the map and list instead of replacing them, so that they are as they were when it closes. */
 @Composable
-private fun ResortWithSearch(resort: ResortScreen.Ready, search: SearchState, onSearch: (SearchState) -> Unit) {
+private fun ResortWithSearch(
+    resort: ResortScreen.Ready,
+    search: SearchState,
+    onSearch: (SearchState) -> Unit,
+    location: LocationState,
+    onLocation: ((LocationState) -> LocationState) -> Unit,
+) {
     val list = rememberLazyListState()
     val chosen = remember { FocusRequester() }
     var wasJustChosen by remember { mutableStateOf(false) }
@@ -135,11 +147,14 @@ private fun ResortWithSearch(resort: ResortScreen.Ready, search: SearchState, on
         if (wasJustChosen) {
             wasJustChosen = false
             list.scrollToItem(0)
+            // "Your location" can fill a small screen, and TalkBack can only be moved to something that is on it.
+            val route = if (search.selected == null && location.rows.isNotEmpty()) 1 else 0
+            if (list.layoutInfo.visibleItemsInfo.none { it.index == route }) list.scrollToItem(route)
             chosen.requestFocus() // Moves TalkBack there.
         }
     }
 
-    ResortView(resort, search, onSearch, list, chosen)
+    ResortView(resort, search, onSearch, location, onLocation, list, chosen)
     if (search.isOpen) {
         SearchView(
             search,
@@ -157,12 +172,17 @@ private fun ResortView(
     resort: ResortScreen.Ready,
     search: SearchState,
     onSearch: (SearchState) -> Unit,
+    location: LocationState,
+    onLocation: ((LocationState) -> LocationState) -> Unit,
     list: LazyListState,
     chosen: FocusRequester,
 ) {
     var mapState by remember(resort) { mutableStateOf(MapState.LOADING) }
     var drawn by remember(resort) { mutableStateOf(emptySet<String>()) }
     var camera by remember(resort) { mutableStateOf<MapCamera?>(null) }
+    val scope = rememberCoroutineScope()
+    val onShowLocation = followLocation(location, onLocation)
+    LocationAnnouncement(location, onLocation)
 
     // Leaves out the keyboard, which would make the map shorter while search is open.
     Column(Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
@@ -180,10 +200,19 @@ private fun ResortView(
                     resort,
                     search.focus,
                     search.overlay,
+                    location,
+                    onLocation,
                     onState = { mapState = it },
                     onDrawn = { drawn = it },
                     onCamera = { camera = it },
                     Modifier.fillMaxSize(),
+                )
+                LocationButton(
+                    onClick = {
+                        scope.launch { list.scrollToItem(0) }
+                        onShowLocation()
+                    },
+                    Modifier.align(Alignment.BottomEnd).padding(12.dp),
                 )
             }
         }
@@ -204,6 +233,7 @@ private fun ResortView(
                     ) { Text(Wording.CLEAR) }
                 }
             }
+            if (location.rows.isNotEmpty()) item { LocationSection(location) }
             // One item, because TalkBack can only be moved to something in an item that is on the screen.
             item { RouteChoices(search, onSearch, chosen) }
             rows(search.route.steps)
@@ -369,7 +399,7 @@ private fun rgb(colour: Int) = Color(0xff000000.toInt() or colour)
 private fun LazyListScope.heading(text: String) = item { Heading(text) }
 
 @Composable
-private fun Heading(text: String) {
+internal fun Heading(text: String) {
     Text(
         text,
         Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp).semantics { heading() },

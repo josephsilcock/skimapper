@@ -7,11 +7,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import skimapper.core.LocationState
 import skimapper.core.ResortLoader
 import skimapper.core.ResortScreen
 import skimapper.core.SearchState
 
-/** Keeps the resort loaded, and what is searched for and chosen, when the phone is rotated. */
+/** Keeps the resort loaded, what is searched for and chosen, and the user's position, when the phone is rotated. */
 class ResortViewModel(private val loader: ResortLoader) : ViewModel() {
     var screen: ResortScreen by mutableStateOf(ResortScreen.Loading)
         private set
@@ -22,6 +23,10 @@ class ResortViewModel(private val loader: ResortLoader) : ViewModel() {
 
     private var finding: Job? = null
 
+    /** Null until the resort has loaded. Kept only in memory, because it is private to the user. */
+    var location: LocationState? by mutableStateOf(null)
+        private set
+
     init {
         load()
     }
@@ -29,23 +34,37 @@ class ResortViewModel(private val loader: ResortLoader) : ViewModel() {
     fun load() {
         screen = ResortScreen.Loading
         search = null
+        location = null
         finding?.cancel()
-        viewModelScope.launch { screen = loader.load() }
+        viewModelScope.launch {
+            val loaded = loader.load()
+            location = (loaded as? ResortScreen.Ready)?.location
+            screen = loaded
+        }
     }
 
     /** Also finds the route if [changed] needs a new one. */
     fun change(changed: SearchState) {
         val request = changed.route.request
         val isNew = request !== search?.route?.request
-        search = changed
+        show(changed)
         if (isNew) {
             finding?.cancel()
             finding = request?.let {
                 viewModelScope.launch {
                     val answer = it.find()
-                    search = search?.answered(answer)
+                    search?.let { show(it.answered(answer)) }
                 }
             }
         }
+    }
+    fun updateLocation(change: (LocationState) -> LocationState) {
+        location = location?.let(change)
+    }
+
+    private fun show(changed: SearchState) {
+        val shown = search ?: (screen as? ResortScreen.Ready)?.search
+        if (shown != null) updateLocation { it.searchChanged(shown, changed) }
+        search = changed
     }
 }

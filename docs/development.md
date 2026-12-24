@@ -1,12 +1,12 @@
 # Development
 
-Both apps show one small resort, to [prove the stack](features/017-prove-the-stack.md). They can [search](features/003-search.md) for its runs and lifts, and [plot a route](features/004-plot-route.md) between them, within a [limit on how hard the runs are](features/005-difficulty-limits.md).
+Both apps show one small resort, to [prove the stack](features/017-prove-the-stack.md). They can [search](features/003-search.md) for its runs and lifts, and [plot a route](features/004-plot-route.md) between them, within a [limit on how hard the runs are](features/005-difficulty-limits.md). They can also [show where the user is](features/006-my-location.md).
 
 ## Layout
 
 | Folder | Contents |
 |---|---|
-| `core/` | The shared Kotlin core: storing and reading the resort and the difficulty limit, finding the route, searching, and the state and wording of the screen |
+| `core/` | The shared Kotlin core: storing and reading the resort and the difficulty limit, finding the route, searching, the nearest run or lift to the user, and the state and wording of the screen |
 | `androidApp/` | The Android app |
 | `iosApp/` | The iPhone app. `project.yml` describes the Xcode project, which isn't committed |
 | `resorts/verbier/` | The resort package. Both apps include this one copy |
@@ -73,6 +73,8 @@ npm test         # The schemas, the command that prepares the site, and the Work
 
 If both an emulator and a simulator are running, choose one with `maestro --device <id> test …`. Set `MAESTRO_CLI_NO_ANALYTICS=1` to stop Maestro sending usage data.
 
+Maestro allows every permission unless told otherwise, so launch the app with `permissions: { all: deny }` in a flow that isn't about location.
+
 When a pull request changes the Android app or something both apps use, CI tests the core on the JVM, then builds, lints and tests the Android app. The `changes` job in `.github/workflows/ci.yml` lists the paths, so update it when you add code somewhere new. Another job checks the server in the same way, when `server/`, `formats/`, `resorts/`, `resort-data/` or a workflow changes. A separate job tests the resort job on every pull request.
 
 The iPhone job is [skipped for now](features/019-iphone-job-in-ci.md). If a pull request changes the iPhone app or something both apps use, run the iPhone checks on a Mac before merging, on the commit to be merged. They stop at the first failure:
@@ -102,7 +104,7 @@ gh actions-lock --no-narrow
 
 ## Debug builds
 
-The list ends with a diagnostics section, which says where the resort was loaded from, which parts of the map are drawn in the current view, how many network requests the map has tried to make, and the map's zoom and centre. Labels count as drawn only if both run names and lift names are in view, so it can say "Labels: not drawn" until you zoom in. "Route ends: drawn" means that a marker at an end of the route is in view with its label. "Highlight: drawn" means that the run or lift chosen from search is highlighted in view. Release builds don't have it, and ignore these launch options:
+The list ends with a diagnostics section, which says where the resort was loaded from, which parts of the map are drawn in the current view, how many network requests the map has tried to make, and the map's zoom and centre. Labels count as drawn only if both run names and lift names are in view, so it can say "Labels: not drawn" until you zoom in. "Route ends: drawn" means that a marker at an end of the route is in view with its label. "Highlight: drawn" means that the run or lift chosen from search is highlighted in view. "Location: drawn" means that the user's dot or the circle around it is in view. That row doesn't say where the user is, but after a tap on the location button the map's centre is their position, so check a screenshot before sharing it. Release builds don't have it, and ignore these launch options:
 
 | Option | Value | Effect |
 |---|---|---|
@@ -415,7 +417,7 @@ The examples in `formats/examples/` keep the TypeScript and Kotlin sides the sam
 After changing any file in `resorts/verbier/`, give the package a new version and update the checksums. Phones copy it again when the version or a checksum changes.
 
 ```sh
-tools/update-manifest.sh verbier 2026-12-23.3
+tools/update-manifest.sh verbier 2026-12-24.4
 ```
 
 `country` in `resort.json` is optional: a two-letter ISO 3166-1 code in capitals, such as `"CH"`. `Signs.kt` in the core turns it and a run's difficulty into a colour and words. A country that isn't listed there gets the European ones.
@@ -446,5 +448,5 @@ The package in `resorts/verbier/`, which both apps include, is a trial that was 
 
 - **The camera's limit:** both apps keep only the map's centre inside the base map, so plain background can show at its edge. Android has a setting for this. iPhone's nearest one, `maximumScreenBounds`, keeps the whole view inside, which zooms in too far to show a long route in landscape. So `ResortMap.swift` lets the map move past the edge, then slides it back when it stops.
 - **Android** uses the OpenGL build, `android-sdk-opengl`. The default build needs Vulkan, which some Android 8 phones don't have.
-- **Android's** library asks for location and network permissions. The app's manifest removes all but the one for checking whether there is a connection. Feature 007 will need to put `INTERNET` back.
+- **Android's** library asks for location and network permissions. The app's manifest keeps the one for checking whether there is a connection, and declares both location permissions itself for the user's position. It removes the rest. Feature 007 will need to put `INTERNET` back.
 - **iPhone:** a style given when the map view is created loads before the view can have a delegate, so its events are lost. Setting `styleJSON` to something that isn't JSON crashes the app. `ResortMap.swift` deals with both.

@@ -8,6 +8,7 @@ object MapSource {
     const val ROUTE = "route"
     const val ROUTE_ENDS = "route-ends"
     const val HIGHLIGHT = "highlight"
+    const val LOCATION = "location"
 }
 
 /** The parts of the map to look for, and the style's layers that draw each of them. */
@@ -29,6 +30,7 @@ enum class MapPart(
     ROUTE("Route", "drawn-route", listOf("route")),
     ROUTE_ENDS("Route ends", "drawn-route-ends", listOf("route-ends", "route-end-labels"), needsEveryLayer = true),
     HIGHLIGHT("Highlight", "drawn-highlight", listOf("highlight-edge", "highlight"), needsEveryLayer = true),
+    LOCATION("Location", "drawn-location", listOf("location-accuracy", "location-dot")),
     ;
 
     internal fun isDrawn(drawnLayers: Set<String>): Boolean =

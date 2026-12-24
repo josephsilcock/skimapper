@@ -35,6 +35,8 @@ class MainActivity : ComponentActivity() {
                     model.screen,
                     model.search,
                     onSearch = model::change,
+                    model.location,
+                    onLocation = model::updateLocation,
                     onTryAgain = model::load,
                 )
             }

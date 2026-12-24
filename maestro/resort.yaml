@@ -1,8 +1,9 @@
-# Runs against both apps, in debug builds.
+# Runs against both apps, in debug builds. Maestro allows every permission unless told otherwise.
 appId: io.github.josephsilcock.skimapper
 ---
 # First launch after installing, with no network.
 - launchApp:
+    permissions: { all: deny }
     clearState: true
     arguments:
       blockNetwork: "true"
@@ -54,6 +55,7 @@ appId: io.github.josephsilcock.skimapper
 # Closed and reopened, still with no network.
 - stopApp
 - launchApp:
+    permissions: { all: deny }
     arguments:
       blockNetwork: "true"
 - runFlow: steps/check-opening.yaml
@@ -71,6 +73,7 @@ appId: io.github.josephsilcock.skimapper
 
 # Things that go wrong.
 - launchApp:
+    permissions: { all: deny }
     arguments:
       breakPackage: unreadable
 - extendedWaitUntil:
@@ -82,9 +85,11 @@ appId: io.github.josephsilcock.skimapper
     visible: { id: message, text: "Couldn't load this resort." }
     timeout: 30000
 - assertNotVisible: { id: map }
+- assertNotVisible: { id: my-location }
 
 # Try again works once the package can be read.
 - launchApp:
+    permissions: { all: deny }
     arguments:
       breakPackage: unreadable-once
 - extendedWaitUntil:
@@ -96,15 +101,18 @@ appId: io.github.josephsilcock.skimapper
     timeout: 30000
 
 - launchApp:
+    permissions: { all: deny }
     arguments:
       breakPackage: empty
 - extendedWaitUntil:
     visible: { id: message, text: "This resort has no runs or lifts." }
     timeout: 30000
 - assertNotVisible: { id: try-again }
+- assertNotVisible: { id: my-location }
 - assertNotVisible: { id: search }
 
 - launchApp:
+    permissions: { all: deny }
     arguments:
       breakPackage: no-route
 - extendedWaitUntil:
@@ -121,12 +129,14 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: steps/check-no-route-shown.yaml
 
 - launchApp:
+    permissions: { all: deny }
     arguments:
       breakPackage: broken-style
 - extendedWaitUntil:
     visible: { id: map-failed, text: "Couldn't load the map." }
     timeout: 30000
 - assertNotVisible: { id: map }
+- assertNotVisible: { id: my-location }
 - runFlow: steps/choose-route.yaml
 - extendedWaitUntil:
     visible: { id: route-status, text: "8 steps" }
@@ -145,6 +155,7 @@ appId: io.github.josephsilcock.skimapper
 
 # Another country's words for the same difficulties.
 - launchApp:
+    permissions: { all: deny }
     arguments:
       country: US
 - extendedWaitUntil:
@@ -163,6 +174,7 @@ appId: io.github.josephsilcock.skimapper
 
 # Requests are counted when there are some. Otherwise the zeros above and below would prove nothing.
 - launchApp:
+    permissions: { all: deny }
     arguments:
       breakPackage: online-font
       blockNetwork: "true"
@@ -175,7 +187,8 @@ appId: io.github.josephsilcock.skimapper
     speed: 80
 
 # A normal launch recovers from all of that.
-- launchApp
+- launchApp:
+    permissions: { all: deny }
 - runFlow: steps/check-opening.yaml
 - runFlow: steps/choose-route.yaml
 - runFlow: steps/check-route.yaml
@@ -184,3 +197,6 @@ appId: io.github.josephsilcock.skimapper
     file: steps/check-diagnostics.yaml
     env:
       LOADED_FROM: Copied this launch
+
+# Where the user is.
+- runFlow: steps/check-location.yaml

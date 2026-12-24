@@ -22,11 +22,11 @@ appId: io.github.josephsilcock.skimapper
       - assertVisible: { id: limit-none, checked: true }
       - assertVisible: { id: limit-advanced, checked: false }
       - back
+      - assertNotVisible: { id: limit-none }
 - runFlow:
     when: { platform: iOS }
     commands:
       - assertVisible: { text: "No limit", selected: true }
       - assertVisible: { text: "Black \\(advanced\\)", selected: false }
       - tapOn: { point: "50%,20%" }
-- assertNotVisible: { id: limit-none }
 - assertVisible: { id: route-limit, text: "Hardest runs, No limit" }
