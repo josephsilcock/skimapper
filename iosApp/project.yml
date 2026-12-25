@@ -38,7 +38,7 @@ targets:
         TARGETED_DEVICE_FAMILY: 1
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: SkiMapper
-        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Shows where you are on the map and the nearest run or lift. Your location stays on this iPhone.
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Shows where you are on the map and the nearest run or lift, and finds routes from there. Your location stays on this iPhone.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIUserInterfaceStyle: Light
         # Gradle writes outside the folders that Xcode's script sandbox allows.

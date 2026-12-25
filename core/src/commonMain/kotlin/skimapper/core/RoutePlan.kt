@@ -3,7 +3,11 @@ package skimapper.core
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** The ends and limit that the user has chosen for a route, and the route itself once it has been found. */
+/**
+ * The ends and limit that the user has chosen for a route, and the route itself once it has been found.
+ *
+ * It can hold the user's position, so it must never be saved, logged or sent anywhere.
+ */
 class RoutePlan private constructor(
     private val resort: ResortFile,
     internal val limit: RouteLimit,

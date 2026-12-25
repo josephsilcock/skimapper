@@ -19,7 +19,7 @@ A skier who has stopped on the mountain wants a route from where they are. Today
 
 **Choosing it.** Tapping **From** opens search as in feature 004. While nothing has been typed, one result is shown below "Type the name of a run or lift.": "My location". It goes as soon as something is typed. It is always offered, whatever the app knows about the position, but only for the start.
 
-Choosing it closes search, and the button shows "My location". Otherwise it is like choosing any other start: the list, "Selected" section and screen reader do as in feature 004, and either end can be chosen first. It also counts as a tap on "Show my location" for permission and the "Your location" section, so the system's prompt appears if it hasn't been answered. It doesn't move the map to the user.
+Choosing it closes search, and the button shows "My location". Otherwise it is like choosing any other start: the list, "Selected" section and screen reader do as in feature 004, and either end can be chosen first. It also counts as a tap on "Show my location" for permission and the "Your location" section, so the system's prompt appears if it hasn't been answered. On iPhone, the prompt's reason is now "Shows where you are on the map and the nearest run or lift, and finds routes from there. Your location stays on this iPhone." It doesn't move the map to the user.
 
 **Where the route starts.** The core already lists the places someone could start from: the bottom of a lift, or the closest place along a run, within 500 metres. The app chooses between them like this:
 

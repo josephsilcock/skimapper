@@ -322,8 +322,10 @@ private struct ResortView: View {
             choices.first { $0.isCurrent }?.id
         } set: { id in
             guard let choice = choices.first(where: { $0.id == id }), !choice.isCurrent else { return }
+            let old = search.route.status
             search = search.limited(choice: choice, location: location.state)
             isResultAwaited = search.route.request != nil || search.route.isWaitingForLocation
+                || search.route.status != old
         }
         return Menu {
             Picker(search.route.limitButton.heading, selection: current) {

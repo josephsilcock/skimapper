@@ -4,6 +4,8 @@ package skimapper.core
  * What the user is searching for, and what they have chosen: a run or lift to look at, and the ends and limit of a
  * route. Each function returns the state after something the user does. The ones that can start to find a route need the
  * user's location as it is now.
+ *
+ * It can hold the user's position, so it must never be saved, logged or sent anywhere.
  */
 class SearchState private constructor(
     private val source: Source,
