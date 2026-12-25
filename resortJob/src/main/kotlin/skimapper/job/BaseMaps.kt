@@ -32,7 +32,7 @@ private const val MARGIN_NORTH_SOUTH = 150_000L
 
 private const val HEADER_SIZE = 127
 private const val VECTOR_TILES = 1
-private const val MAX_ZOOM = 15
+internal const val MAX_ZOOM = 15
 
 /** The base maps cut from Protomaps' map of the world, one for each resort. They are in [chosenFolder] if it isn't null. */
 internal class BaseMaps(private val data: Path, private val chosenFolder: Path?, private val print: (String) -> Unit) {
