@@ -235,9 +235,18 @@ private fun ResortView(
         HorizontalDivider()
         LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag(ElementId.LIST), list) {
             // These items stay when there is nothing in them. If the route's item moved, Compose would make it again,
-            // and TalkBack would announce the route again.
-            item { search.selected?.let { SelectedSection(it, search, onSearch, chosen) } }
-            item { if (location.rows.isNotEmpty()) LocationSection(location) }
+            // and TalkBack would announce the route again. The list passes over an item with no height, and what
+            // appeared in it later would be out of view above the top.
+            item {
+                Box(Modifier.heightIn(min = 1.dp)) {
+                    search.selected?.let { SelectedSection(it, search, onSearch, chosen) }
+                }
+            }
+            item {
+                Box(Modifier.heightIn(min = 1.dp)) {
+                    if (location.rows.isNotEmpty()) LocationSection(location)
+                }
+            }
             // One item, because TalkBack can only be moved to something in an item that is on the screen.
             item { RouteChoices(search, onSearch, chosen) }
             rows(search.route.steps)
