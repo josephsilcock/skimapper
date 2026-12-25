@@ -82,17 +82,24 @@ internal class Packager(
                 val size = part.resolve(path).fileSize()
                 if (size > FILE_LIMIT) throw JobException("$path is $size bytes. The limit is $FILE_LIMIT")
             }
+            fun unusable(error: Exception) =
+                JobException("$baseMap can't be used: ${error.message}. Cut it again with:\n${baseMaps.command(id)}", error)
             val area = try {
                 checkBaseMap(part.resolve(BASE_MAP_FILE), settings.area)
             } catch (error: JobException) {
-                throw JobException("$baseMap can't be used: ${error.message}. Cut it again with:\n${baseMaps.command(id)}", error)
+                throw unusable(error)
             }
-            val fonts = checkStyle(part.resolve(STYLE_PATH).readBytes(), paths.toSet())
+            val text = checkStyle(part.resolve(STYLE_PATH).readBytes(), paths.toSet())
             for (path in LICENCE_FILES) if (path !in paths) throw JobException("$path is missing. It is a licence")
             val manifest = manifest(paths.associateWith { sha256(part.resolve(it).readBytes()) }, area)
             part.resolve(PackageManifest.PATH).writeBytes(manifest.encode())
             val resort = readWithCore(part, temporary)
-            warnAboutCharacters(id, resort, fonts, paths)
+            val places = try {
+                readMapTexts(part.resolve(BASE_MAP_FILE).readBytes(), text.fromBaseMap)
+            } catch (error: DamagedException) {
+                throw unusable(DamagedException("it is damaged, because ${error.message}", error))
+            }
+            Fonts.read(text.fonts, paths) { part.resolve(it).readBytes() }.checkCanDraw(shownNames(resort, places))
 
             val finished = packages.resolve(id)
             finished.toFile().deleteRecursively()
@@ -139,26 +146,6 @@ internal class Packager(
             throw JobException("$RESORT_FILE can't be used: the core finds no example route. Build it again")
         }
         return resort
-    }
-
-    private fun warnAboutCharacters(id: String, resort: ResortFile, fonts: Set<String>, paths: List<String>) {
-        fun isInFonts(character: Int): Boolean {
-            val first = character / 256 * 256
-            return !Character.isISOControl(character) && fonts.all { "fonts/$it/$first-${first + 255}.pbf" in paths }
-        }
-
-        val names = resort.runs.map { it.name.orEmpty() to describe(it) } + resort.lifts.map { it.name.orEmpty() to describe(it) }
-        val affected = names.mapNotNull { (name, description) ->
-            val missing = name.codePoints().toArray().distinct().filterNot(::isInFonts)
-            if (missing.isEmpty()) null
-            else "$description. Missing: ${missing.joinToString { Character.toString(it).printable() + " (U+%04X)".format(it) }}"
-        }
-        if (affected.isNotEmpty()) {
-            print(
-                (listOf("$id: warning: the font doesn't have every character in these names: ${affected.size}") + affected)
-                    .joinToString("\n  "),
-            )
-        }
     }
 
     private fun printSizes(id: String, folder: Path, version: String) {

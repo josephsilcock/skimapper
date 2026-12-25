@@ -8,9 +8,11 @@ import skimapper.core.Point
 import skimapper.core.ResortFile
 import skimapper.core.RouteEnds
 import skimapper.core.Run
+import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Path
+import java.util.zip.GZIPOutputStream
 import kotlin.io.path.createDirectories
 import kotlin.io.path.readBytes
 import kotlin.io.path.walk
@@ -63,3 +65,73 @@ internal fun ByteArray.withLong(position: Int, value: Long): ByteArray =
 /** Every file in a folder, with its contents. */
 internal fun contents(folder: Path): Map<String, List<Byte>> =
     folder.walk().associate { folder.relativize(it).toString() to it.readBytes().asList() }
+
+/** A field of a Protocol Buffers message that holds a number. */
+internal fun numberField(id: Int, value: Int): ByteArray = numberBytes(id * 8L) + numberBytes(value.toLong())
+
+/** A field of a Protocol Buffers message that holds bytes. */
+internal fun bytesField(id: Int, value: ByteArray): ByteArray = numberBytes(id * 8L + 2) + numberBytes(value.size.toLong()) + value
+
+internal fun textField(id: Int, value: String) = bytesField(id, value.encodeToByteArray())
+
+internal fun numberBytes(value: Long): ByteArray {
+    var rest = value
+    val bytes = mutableListOf<Byte>()
+    while (rest ushr 7 != 0L) {
+        bytes += (rest and 0x7f or 0x80).toByte()
+        rest = rest ushr 7
+    }
+    return (bytes + rest.toByte()).toByteArray()
+}
+
+/** A tile with one place for each name, and a road that has a name the map doesn't show. */
+internal fun tile(vararg names: String): ByteArray = layer("roads", "дорога") + layer("places", *names)
+
+private fun layer(name: String, vararg names: String): ByteArray {
+    val features = names.indices.map { index ->
+        bytesField(2, bytesField(2, numberBytes(0) + numberBytes(names.size.toLong()) + numberBytes(1) + numberBytes(index.toLong())))
+    }
+    val values = names.map { bytesField(4, textField(1, it)) } + bytesField(4, textField(1, "Не показано"))
+    return bytesField(3, textField(1, name) + features.join() + textField(3, "name:ru") + textField(3, "name") + values.join())
+}
+
+private fun List<ByteArray>.join() = fold(ByteArray(0), ByteArray::plus)
+
+/** A base map for the trial's area with these tiles, each given with its zoom. */
+internal fun Workspace.baseMapOf(vararg tiles: Pair<Int, ByteArray>): ByteArray {
+    val next = mutableMapOf<Int, Long>()
+    val entries = tiles.map { (zoom, contents) ->
+        val number = next.getOrElse(zoom) { firstTile(zoom) }
+        next[zoom] = number + 1
+        DirectoryEntry(number, 1, gzip(contents))
+    }.sortedBy { it.firstTile }
+    return archive(gzip(directory(entries)), ByteArray(0), entries.map { it.contents }.join())
+}
+
+/** A directory entry whose tiles come one after another. */
+internal class DirectoryEntry(val firstTile: Long, val count: Long, val contents: ByteArray)
+
+internal fun directory(entries: List<DirectoryEntry>): ByteArray {
+    val differences = entries.indices.map { entries[it].firstTile - if (it == 0) 0 else entries[it - 1].firstTile }
+    val offsets = entries.indices.map { if (it == 0) 1L else 0L }
+    val sizes = entries.map { it.contents.size.toLong() }
+    val numbers = listOf(entries.size.toLong()) + differences + entries.map { it.count } + sizes + offsets
+    return numbers.map(::numberBytes).join()
+}
+
+/** A PMTiles file for the trial's area. */
+internal fun Workspace.archive(root: ByteArray, leaves: ByteArray, tiles: ByteArray): ByteArray {
+    var header = trialBaseMap.copyOf(127)
+    var offset = header.size.toLong()
+    for ((position, size) in listOf(8 to root.size, 24 to 0, 40 to leaves.size, 56 to tiles.size)) {
+        header = header.withLong(position, offset).withLong(position + 8, size.toLong())
+        offset += size
+    }
+    return header + root + leaves + tiles
+}
+
+internal fun gzip(bytes: ByteArray): ByteArray =
+    ByteArrayOutputStream().also { output -> GZIPOutputStream(output).use { it.write(bytes) } }.toByteArray()
+
+/** The number of the first tile at each zoom, written out so that the job's sum is checked. */
+internal fun firstTile(zoom: Int): Long = listOf(0L, 1, 5, 21, 85, 341, 1365, 5461, 21845, 87381, 349525)[zoom]

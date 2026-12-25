@@ -1,8 +1,9 @@
 {
-  "version": "2026-12-24.3",
+  "version": "2026-12-25.1",
   "files": {
     "basemap.pmtiles": "dedf5954ecf5d07dcaccdf8ab0aff2852726149aaba46a56f7be1a2c9ecb419e",
     "fonts/NotoSansRegular/0-255.pbf": "62c6d49b15fa836eb6aa45e259c7ca6762f44b011b09e47776efbe4a6db1b397",
+    "fonts/NotoSansRegular/256-511.pbf": "2eca7561f9f566bcacfda5dd04fb5880baec1328ec0f5484678289a13994de8a",
     "fonts/OFL.txt": "7713cfc8e3c36d5ec4aa3d6cffe7500a1b3310f8a86d914b8ea09c2a9dee7c2d",
     "resort.json": "68523d4d62813de3175fe81bfd4c733d194866e1a1afef40725322e62739680e",
     "sprites/LICENSE-maki.txt": "36ffd9dc085d529a7e60e1276d73ae5a030b020313e6c5408593a6ae2af39673",

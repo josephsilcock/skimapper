@@ -14,12 +14,11 @@ private val PACKAGE_ADDRESS = Regex("""(pmtiles://)?file://\{package\}/(.+)""")
 /** What MapLibre asks for when a layer shows text without naming a font. */
 private const val DEFAULT_FONT = "Open Sans Regular,Arial Unicode MS Regular"
 
-/**
- * Checks that everything the map style asks for is one of the package's [files].
- *
- * @return the folder in `fonts/` of each font that it uses.
- */
-internal fun checkStyle(bytes: ByteArray, files: Set<String>): Set<String> {
+/** What a map style uses to show text: the folder in `fonts/` of each font, and the text that it takes from the base map. */
+internal class StyleText(val fonts: Set<String>, val fromBaseMap: Set<MapText>)
+
+/** Checks that everything the map style asks for is one of the package's [files]. */
+internal fun checkStyle(bytes: ByteArray, files: Set<String>): StyleText {
     val style = parse(bytes)
 
     fun checkIsInPackage(address: String) {
@@ -49,7 +48,29 @@ internal fun checkStyle(bytes: ByteArray, files: Set<String>): Set<String> {
         }
         for (font in fonts) checkIsInPackage(glyphs.replace("{fontstack}", font).replace("{range}", "0-255"))
     }
-    return fonts
+    return StyleText(fonts, textFromBaseMap(style))
+}
+
+/** The base map is the only vector source that a package can have. */
+private fun textFromBaseMap(style: JsonObject): Set<MapText> {
+    val baseMaps = (style["sources"] as? JsonObject).orEmpty().filterValues { source ->
+        (source as? JsonObject)?.get("type")?.let(::text) == "vector"
+    }.keys
+    return (style["layers"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+        .filter { layer -> layer["source"]?.let(::text) in baseMaps }
+        .mapNotNull { layer ->
+            val shown = (layer["layout"] as? JsonObject)?.get("text-field") ?: return@mapNotNull null
+            val get = (shown as? JsonArray)?.map(::text)
+            val field = get?.getOrNull(1)
+            val sourceLayer = layer["source-layer"]?.let(::text)
+            if (sourceLayer == null || field == null || get.size != 2 || get[0] != "get") {
+                throw JobException(
+                    "The job can't tell what the style's layer ${layer["id"].toString().printable()} shows from the base map. " +
+                        "It needs a source-layer, and a text-field like [\"get\", \"name\"], not ${"$shown".printable()}",
+                )
+            }
+            MapText(sourceLayer, field)
+        }.toSet()
 }
 
 private fun parse(bytes: ByteArray): JsonObject {
