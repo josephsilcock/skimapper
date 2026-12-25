@@ -6,6 +6,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -81,5 +82,44 @@ class SearchStateTest {
         assertEquals(openingArea, cleared.focus.area)
         assertEquals(0, cleared.highlighted())
         assertNotSame(start.focus, cleared.focus)
+    }
+
+    @Test
+    fun clearingTellsAScreenReaderWhatToSayAndWhereToGo() {
+        val selection = assertNotNull(start.choose("combe").cleared().clearing)
+        assertEquals("Selection cleared.", selection.announcement)
+        assertEquals("search", selection.elementId)
+
+        val chosenEnd = start.openedForEnd().typed("mayentzet").let { it.chosen(it.results.first()) }
+        val cleared = chosenEnd.routeCleared()
+        val route = assertNotNull(cleared.clearing)
+        assertEquals("Route cleared.", route.announcement)
+        assertEquals(cleared.route.startButton.id, route.elementId)
+        assertEquals("From, Choose a start", cleared.route.startButton.label)
+    }
+
+    @Test
+    fun clearingTwiceCountsTwice() {
+        val selection = start.choose("combe").cleared()
+        assertNotSame(selection.clearing, selection.choose("combe").cleared().clearing)
+
+        val route = start.choose("combe").routeCleared()
+        assertNotSame(route.clearing, route.routeCleared().clearing)
+        assertNotSame(route.clearing, route.cleared().clearing)
+    }
+
+    @Test
+    fun nothingElseCountsAsClearing() {
+        assertNull(start.clearing)
+        assertNull(start.choose("combe").clearing)
+
+        val cleared = start.choose("combe").cleared()
+        val limit = cleared.route.limitChoices.first { !it.isCurrent }
+        assertSame(cleared.clearing, cleared.limited(limit).clearing)
+        for (opened in listOf(cleared.opened(), cleared.openedForStart(), cleared.openedForEnd())) {
+            assertNull(opened.clearing)
+            assertNull(opened.typed("rouge").clearing)
+            assertNull(opened.cancelled().clearing)
+        }
     }
 }

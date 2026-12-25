@@ -17,6 +17,8 @@ class SearchState private constructor(
     val overlay: MapOverlay,
     /** The last result chosen, or null. */
     val choice: Choice?,
+    /** The last thing cleared, or null if there is none or the user has since opened search. */
+    val clearing: Clearing?,
 ) {
     private enum class Purpose(val prompt: String) {
         SELECT(Wording.SEARCH),
@@ -39,6 +41,7 @@ class SearchState private constructor(
         focus = MapFocus(openingArea),
         overlay = MapOverlay(highlighted = emptyList(), route = emptyList()),
         choice = null,
+        clearing = null,
     )
 
     /** Whether search covers the screen. */
@@ -60,11 +63,11 @@ class SearchState private constructor(
 
     val key: List<KeyEntry> = mapKey(source.resort, hasRoute = route.foundSteps.isNotEmpty())
 
-    fun opened(): SearchState = with(purpose = Purpose.SELECT)
+    fun opened(): SearchState = with(purpose = Purpose.SELECT, clearing = null)
 
-    fun openedForStart(): SearchState = with(purpose = Purpose.START)
+    fun openedForStart(): SearchState = with(purpose = Purpose.START, clearing = null)
 
-    fun openedForEnd(): SearchState = with(purpose = Purpose.END)
+    fun openedForEnd(): SearchState = with(purpose = Purpose.END, clearing = null)
 
     fun typed(text: String): SearchState = with(
         text = text,
@@ -88,7 +91,11 @@ class SearchState private constructor(
     }
 
     /** Stops looking at the selected run or lift. */
-    fun cleared(): SearchState = with(selection = null, focus = MapFocus(areaWithoutSelection(route)))
+    fun cleared(): SearchState = with(
+        selection = null,
+        focus = MapFocus(areaWithoutSelection(route)),
+        clearing = Clearing(Wording.SELECTION_CLEARED, ElementId.SEARCH),
+    )
 
     /** Does nothing if the user has changed an end or the limit since the route was asked for. */
     fun answered(answer: RouteAnswer): SearchState {
@@ -108,6 +115,7 @@ class SearchState private constructor(
     fun routeCleared(): SearchState = with(
         route = route.withoutEnds(),
         focus = if (selection == null && route.hasBothEnds) MapFocus(source.openingArea) else focus,
+        clearing = Clearing(Wording.ROUTE_CLEARED, ElementId.ROUTE_START),
     )
 
     private fun planned(route: RoutePlan, chosenEnd: String): SearchState {
@@ -139,19 +147,28 @@ class SearchState private constructor(
         route: RoutePlan = this.route,
         focus: MapFocus = this.focus,
         choice: Choice? = this.choice,
+        clearing: Clearing? = this.clearing,
     ): SearchState {
         val overlay = if (selection === this.selection && route === this.route) {
             overlay
         } else {
             MapOverlay(selection?.let(::lines).orEmpty(), route.foundSteps)
         }
-        return SearchState(source, purpose, text, results, selection, route, focus, overlay, choice)
+        return SearchState(source, purpose, text, results, selection, route, focus, overlay, choice, clearing)
     }
 }
 
 /** A result that the user chose. Each is a new object, for which the list goes to the top. */
 class Choice internal constructor(
     /** The identifier of the part of the screen that shows what came of it, where a screen reader should go. */
+    val elementId: String,
+)
+
+/** Something that the user cleared. Each is a new object, for which a screen reader is told once. */
+class Clearing internal constructor(
+    /** For a screen reader to say. */
+    val announcement: String,
+    /** The identifier of the control where a screen reader should go. */
     val elementId: String,
 )
 
