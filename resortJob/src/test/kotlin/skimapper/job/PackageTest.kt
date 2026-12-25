@@ -91,8 +91,9 @@ class PackageTest {
         make()
 
         val shared = listOf(
-            "style.json", "fonts/NotoSansRegular/0-255.pbf", "fonts/OFL.txt", "sprites/LICENSE-maki.txt",
-            "sprites/sprite.json", "sprites/sprite.png", "sprites/sprite@2x.json", "sprites/sprite@2x.png",
+            "style.json", "fonts/NotoSansRegular/0-255.pbf", "fonts/NotoSansRegular/256-511.pbf", "fonts/OFL.txt",
+            "sprites/LICENSE-maki.txt", "sprites/sprite.json", "sprites/sprite.png", "sprites/sprite@2x.json",
+            "sprites/sprite@2x.png",
         )
         val folder = workspace.packaged()
         assertEquals((shared + listOf("resort.json", "basemap.pmtiles", "manifest.json")).toSet(), contents(folder).keys)
@@ -215,17 +216,57 @@ class PackageTest {
     }
 
     @Test
-    fun warnsAboutCharactersTheFontDoesNotHave() {
-        workspace.resortInTrialArea(runName = "Cœur\u001b[2J 100%", liftName = "Sœurs")
+    fun makesAPackageWhoseNamesCanAllBeDrawn() {
+        workspace.resortInTrialArea(runName = "Cœur supérieur", liftName = "Médran ÿ")
         make()
-        assertContains(output, "warning: the font doesn't have every character in these names: 2\n  run-1, Cœur [2J 100%, ")
-        assertContains(output, "\n  lift-1, Sœurs, ")
-        assertContains(output, "œ (U+0153)")
-        assertFalse('\u001b' in output)
+        assertFalse("œ" in output, output)
+    }
 
-        workspace.resortInTrialArea(runName = "Médran ÿ")
-        make()
-        assertFalse("warning" in output)
+    @Test
+    fun stopsAtEveryNameThatNeedsAMissingFontFile() {
+        val font = "fonts/NotoSansRegular/256-511.pbf"
+        assertStops(
+            "Missing: 2\n  œ (U+0153)\n    Add $font\n    Names that need it: 2\n      run-1, Cœur [2J 100%, starts at 46.1, 7.24\n" +
+                "      lift-1, Sœurs Ж, starts at 46.09, 7.23\n",
+            "Ж (U+0416)\n    Add fonts/NotoSansRegular/1024-1279.pbf\n    Names that need it: 1\n      lift-1, ",
+            "docs/development.md says where font files come from. Ask the maintainer before downloading one",
+        ) {
+            changeShared { it.resolve(font).deleteExisting() }
+            workspace.resortInTrialArea(runName = "Cœur\u001b[2J 100%", liftName = "Sœurs Ж")
+        }
+        assertFalse('\u001b' in output)
+    }
+
+    @Test
+    fun stopsAtAPlaceNameThatNeedsAMissingFontFile() {
+        val far = "Москва"
+        workspace.baseMap(bytes = workspace.baseMapOf(6 to tile(far), 7 to tile("Verbier")))
+        assertStops(
+            "    Add fonts/NotoSansRegular/1024-1279.pbf\n    Names that need it: 1\n" +
+                "      Москва, a place on the base map from zoom 7\n",
+        ) {
+            workspace.baseMap(bytes = workspace.baseMapOf(6 to tile(far), 7 to tile("Verbier"), 9 to tile(far), 7 to tile(far)))
+        }
+    }
+
+    @Test
+    fun stopsAtABaseMapWithDamagedContents() = assertStops("test.pmtiles can't be used: it is damaged", "Cut it again") {
+        val good = workspace.baseMapOf(7 to tile("Verbier"))
+        workspace.baseMap(bytes = good.with(good.size - 20, 1, 2, 3, 4, 5, 6, 7, 8))
+    }
+
+    @Test
+    fun stopsAtADamagedFontFile() = assertStops("fonts/NotoSansRegular/256-511.pbf can't be read", "Restore it from Git") {
+        changeShared {
+            val font = it.resolve("fonts/NotoSansRegular/256-511.pbf")
+            font.writeBytes(font.readBytes().copyOf(100_000))
+        }
+    }
+
+    @Test
+    fun stopsAtTextFromTheBaseMapThatItCannotFollow() = assertStops("can't tell what the style's layer \"basemap-places\" shows") {
+        val rest = """, "text-font": ["NotoSansRegular"], "text-size": 11"""
+        changeStyle("""["get", "name"]$rest""", """["get", ["get", "name"]]$rest""")
     }
 
     @Test

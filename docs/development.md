@@ -296,10 +296,39 @@ The last good base map or package is left as it was.
 | There is no `resort.json`, or it can't be used | [Build it](#build), or restore it from Git |
 | A file is over the limit | Cloudflare can't publish a file over 25 MiB (26,214,400 bytes). For a base map, make the resort's area smaller |
 | A file is missing, or the style is wrong | Fix it in `resorts/verbier/`, where every package gets its style, fonts, icons and licences |
+| The map can't draw every character in the names | [Add the font file](#add-a-font-file) that the job names. If the font has no drawing for a character, or font files don't go that far, ask the maintainer what to do |
+| A font file can't be read | Restore it from Git |
+| The job can't tell what a layer of the style shows | Give the layer in `style.json` a `source-layer` and a plain `text-field`, such as `["get", "name"]`, or teach the job to follow the new kind |
 
-A warning lists runs and lifts whose names have a character that the font doesn't have, so a phone can't draw it. The package is still made. [Feature 031](features/031-name-characters.md) will fix these.
+#### Names and fonts
 
-The job doesn't check the place names on the base map. Those in the first three resorts were checked by hand, but a resort elsewhere may need feature 031 first.
+The map draws letters from font files in the package, each with 256 characters. There are two in `resorts/verbier/fonts/NotoSansRegular/`:
+
+| File | Characters |
+|---|---|
+| `0-255.pbf` | English and most of western Europe |
+| `256-511.pbf` | More European letters, such as "œ", "ł" and "š" |
+
+The `package` command stops if the font can't draw a character in any of these:
+
+- **Runs and lifts:** every name in the resort file.
+- **Places:** the text that the style shows from the base map, which is `name` in its `places` layer. The job checks everything in that layer from zoom 7 to 15, even places that the style leaves out. The apps can't zoom out past 11, but MapLibre loads tiles four zooms lower too, so this follows `BaseMap.MIN_ZOOM`. A zoom 7 tile covers a few hundred kilometres, so a place far from the resort can stop its package.
+
+#### Add a font file
+
+**Ask the maintainer before downloading one.** The job never downloads fonts. Each file makes both apps and every package bigger, by about 128 KB for the last one.
+
+1. Find the file that the job names in `fonts/Noto Sans Regular/` in [protomaps/basemaps-assets](https://github.com/protomaps/basemaps-assets). `256-511.pbf` came from commit `028c18f713baecad011301ff7a69acc39bcc2ae7`. Use the same commit, so that the letters match.
+2. Put it in `resorts/verbier/fonts/NotoSansRegular/`. That folder's name has no spaces.
+3. Give the package that the apps include a new version, made of today's date and a number:
+
+   ```sh
+   tools/update-manifest.sh verbier 2026-12-25.1
+   ```
+
+4. Make the packages again.
+
+The font is under the SIL Open Font License, which is in `resorts/verbier/fonts/OFL.txt`.
 
 ## Resort server
 
@@ -411,7 +440,7 @@ The examples in `formats/examples/` keep the TypeScript and Kotlin sides the sam
 | `resort.json` | The resort's country, runs, lifts, walking links, the ends of an example route for the tests, and the credit. Published under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `basemap.pmtiles` | The base map |
 | `style.json` | The map style. The core replaces `{package}` with the folder the package is stored in |
-| `fonts/` | Noto Sans, characters 0 to 255, under the SIL Open Font License |
+| `fonts/` | Noto Sans, characters 0 to 511, under the SIL Open Font License |
 | `sprites/` | The lift icon, from Maki, under CC0 |
 
 After changing any file in `resorts/verbier/`, give the package a new version and update the checksums. Phones copy it again when the version or a checksum changes.
@@ -439,7 +468,7 @@ The package in `resorts/verbier/`, which both apps include, is a trial that was 
   pmtiles extract https://build.protomaps.com/20261223.pmtiles basemap.pmtiles --bbox=7.190,46.064,7.282,46.122
   ```
 
-  `BaseMap` in the core holds the same area, which both apps keep the camera within, and the minimum zoom. Place names shown at or above that zoom must stay within the packaged font's characters, 0 to 255. In this extract, names outside that range occur only at zooms 1 to 5. Check this again after changing the base map, the font or the minimum zoom.
+  `BaseMap` in the core holds the same area, which both apps keep the camera within, and the minimum zoom. The resort job's tests check that the packaged font can draw every place name in this base map that phones can load. See [Names and fonts](#names-and-fonts).
 
 - **The font** is from [protomaps/basemaps-assets](https://github.com/protomaps/basemaps-assets), commit `028c18f`. Its folder has no spaces in its name, because spaces would need escaping in file addresses.
 - **The lift icon** is [Maki](https://github.com/mapbox/maki)'s `aerialway`, commit `28e2a36`, on a white circle. `tools/lift-icon.svg` was drawn at 24 and 48 pixels.
