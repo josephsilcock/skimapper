@@ -311,9 +311,9 @@ class VerbierPackageTest {
 
     @Test
     fun fontCoversEveryName() {
-        // The package holds only the font's first range of characters, 0 to 255.
+        // The package holds the font's characters 0 to 511.
         val names = resort.runs.mapNotNull { it.name } + resort.lifts.mapNotNull { it.name }
-        assertEquals(emptyList(), names.filter { name -> name.any { it.code > 255 } })
+        assertEquals(emptyList(), names.filter { name -> name.any { it.code > 511 } })
     }
 
     private fun filesIn(directory: Path, prefix: String = ""): Set<String> =

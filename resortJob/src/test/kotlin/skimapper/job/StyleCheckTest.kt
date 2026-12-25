@@ -22,7 +22,28 @@ class StyleCheckTest {
 
     @Test
     fun acceptsTheAppsStyle() {
-        assertEquals(setOf("NotoSansRegular"), check(style))
+        assertEquals(setOf("NotoSansRegular"), check(style).fonts)
+        assertEquals(setOf(MapText("places", "name")), check(style).fromBaseMap)
+    }
+
+    @Test
+    fun findsNoTextInAStyleThatShowsNoneFromTheBaseMap() {
+        val layer = """"type": "symbol", "source": "basemap""""
+        assertContains(style, layer)
+        assertEquals(emptySet(), check(style.replace(layer, """"type": "symbol", "source": "resort"""")).fromBaseMap)
+    }
+
+    @Test
+    fun refusesTextFromTheBaseMapThatItCannotFollow() {
+        val layer = """"filter": ["==", ["get", "kind"], "locality"],
+      "layout": { "text-field": """
+        for (field in listOf(
+            """["get", "name:en", ["properties"]]""", """["coalesce", ["get", "name:en"], ["get", "name"]]""", """["upcase", "name"]""",
+            """["get", ["get", "name"]]""", """["get"]""", "[]", "\"{name}\"", """{ "stops": [[11, "{name}"]] }""", "null",
+        )) {
+            assertRefused("can't tell what the style's layer \"basemap-places\" shows", "$layer[\"get\", \"name\"]", layer + field)
+        }
+        assertRefused("It needs a source-layer", """"source-layer": "places", """, "")
     }
 
     @Test

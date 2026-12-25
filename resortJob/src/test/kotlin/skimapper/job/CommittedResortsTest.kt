@@ -41,6 +41,17 @@ class CommittedResortsTest {
     }
 
     @Test
+    fun theCommittedFontCanDrawEveryName() {
+        val shared = Path(checkNotNull(System.getenv("RESORT_PACKAGE")) { "RESORT_PACKAGE isn't set" })
+        val files = listOf("0-255", "256-511").map { "fonts/NotoSansRegular/$it.pbf" }
+        val fonts = Fonts.read(setOf("NotoSansRegular"), files) { shared.resolve(it).readBytes() }
+
+        val places = readMapTexts(shared.resolve("basemap.pmtiles").readBytes(), setOf(MapText("places", "name")))
+        assertContains(places.keys, "Verbier")
+        fonts.checkCanDraw(resorts.values.flatMap { shownNames(it, places) })
+    }
+
+    @Test
     fun everyListHoldsTheIdsInItsResortFileWithOneEntryPerLine() {
         for ((id, resort) in resorts) {
             val file = data.resolve(id).resolve(IDS_FILE)
