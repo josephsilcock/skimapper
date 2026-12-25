@@ -15,6 +15,8 @@ internal data class StartingPlace(
     val indexBefore: Int,
 )
 
+internal fun centimetresBetween(a: Point, b: Point): Long = (metresBetween(a, b) * 100).roundToLong()
+
 /** Finds the runs and lifts that someone could sensibly start from, given where they are. */
 internal class StartingPlaces(private val resort: ResortFile) {
     /** Every run and lift that is close enough, best first. */
@@ -71,8 +73,6 @@ internal class StartingPlaces(private val resort: ResortFile) {
         if (closest == run.line[index + 1]) index++
         return StartingPlace(run.id, centimetresBetween(position, closest), closest, index)
     }
-
-    private fun centimetresBetween(a: Point, b: Point): Long = (metresBetween(a, b) * 100).roundToLong()
 
     companion object {
         const val REACH_METRES = 500

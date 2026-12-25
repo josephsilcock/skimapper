@@ -23,6 +23,22 @@ object Wording {
     internal const val LOCATION_OUTSIDE = "You're outside the area of this map."
     internal const val NOTHING_NEAR = "No runs or lifts within ${StartingPlaces.REACH_METRES} metres."
 
+    internal const val MY_LOCATION = "My location"
+    internal const val START_REFUSED =
+        "SkiMapper can't see your location. Allow it in Settings, or choose another start."
+    internal const val START_OFF =
+        "Location is turned off on this phone. Turn it on in Settings, or choose another start."
+    internal const val START_APPROXIMATE =
+        "Your location is approximate. Allow precise location in Settings, or choose another start."
+    internal const val START_INACCURATE = "Your location isn't accurate enough yet to start a route."
+    internal const val START_OUTSIDE = "You're outside the area of this map. Choose another start."
+    internal const val NOWHERE_TO_START =
+        "There is nowhere to start within ${StartingPlaces.REACH_METRES} metres. Choose another start."
+    internal const val START_CAUTION =
+        "Your location may not be exact, and the ground in between may not be safe. Check where you are before you set off."
+    internal const val START_MOVED = "You've moved. Update the route to start from where you are now."
+    const val UPDATE_ROUTE = "Update route"
+
     const val SEARCH = "Search runs and lifts"
     const val SEARCH_PROMPT = "Type the name of a run or lift."
     const val CANCEL = "Cancel"
@@ -67,9 +83,19 @@ object Wording {
 
     internal fun nearest(runOrLift: String): String = "Nearest: $runOrLift"
 
+    internal fun metresAway(centimetres: Long): String = "About ${roundedMetres(centimetres)} metres away"
+
+    internal fun startsOn(run: String): String = "Starts on $run"
+
+    internal fun startsAt(lift: String): String = "Starts at $lift"
+
+    internal fun metresAwayWhenFound(centimetres: Long): String = "${metresAway(centimetres)} when this route was found"
+
+    internal fun endIsClose(centimetres: Long): String =
+        "The end is only about ${roundedMetres(centimetres)} metres away, in a straight line."
+
     /** Rounded up to the next 10 metres, and at least 10. */
-    internal fun metresAway(centimetres: Long): String =
-        "About ${((centimetres + 999) / 1000 * 10).coerceAtLeast(10)} metres away"
+    private fun roundedMetres(centimetres: Long): Long = ((centimetres + 999) / 1000 * 10).coerceAtLeast(10)
 
     internal fun lastUpdated(minutes: Long): String =
         if (minutes == 1L) "Last updated 1 minute ago" else "Last updated $minutes minutes ago"
@@ -110,11 +136,16 @@ object ElementId {
     const val ROUTE_END = "route-end"
     const val ROUTE_LIMIT = "route-limit"
     const val ROUTE_STATUS = "route-status"
+    const val ROUTE_MOVED = "route-moved"
+    const val ROUTE_STARTS_AT = "route-starts-at"
+    const val ROUTE_CAUTION = "route-caution"
+    const val UPDATE_ROUTE = "update-route"
     const val CLEAR_ROUTE = "clear-route"
     const val SEARCH = "search"
     const val SEARCH_TEXT = "search-text"
     const val SEARCH_STATUS = "search-status"
     const val SEARCH_CANCEL = "search-cancel"
+    internal const val RESULT_MY_LOCATION = "result-my-location"
     const val SELECTED = "selected"
     const val CLEAR = "clear"
 }

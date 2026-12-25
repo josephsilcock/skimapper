@@ -1,0 +1,7 @@
+# Taps the button that finds the route again from the user's location.
+appId: io.github.josephsilcock.skimapper
+---
+# A button that is mostly hidden can count as visible and miss its tap, so come up to it from below.
+- scrollUntilVisible: { element: { id: route-start }, direction: UP, timeout: 60000, speed: 80 }
+- scrollUntilVisible: { element: { id: clear-route }, speed: 15 }
+- tapOn: { id: update-route }

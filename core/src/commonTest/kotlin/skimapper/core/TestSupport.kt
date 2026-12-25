@@ -81,17 +81,25 @@ internal fun searchState(resort: ResortFile, limits: LimitStore = LimitStore(tem
     return SearchState(resort, area, limits)
 }
 
-internal fun SearchState.withLimit(words: String): SearchState =
-    limited(route.limitChoices.single { it.words == words })
+/** For tests that don't start from the user's location. */
+internal val unknownLocation = LocationState(resort(at(0, 0), at(0, 1)))
+
+internal fun SearchState.withLimit(words: String, location: LocationState = unknownLocation): SearchState =
+    limited(route.limitChoices.single { it.words == words }, location)
 
 internal fun SearchState.chooseItem(name: String): SearchState = opened().choose(name)
 
 internal fun SearchState.chooseStart(name: String): SearchState = openedForStart().choose(name)
 
-internal fun SearchState.chooseEnd(name: String): SearchState = openedForEnd().choose(name)
+internal fun SearchState.chooseEnd(name: String, location: LocationState = unknownLocation): SearchState =
+    openedForEnd().choose(name, location)
+
+internal fun SearchState.chooseMyLocation(location: LocationState): SearchState =
+    openedForStart().run { chosen(results.single(), location) }
 
 /** Types [title] without "Top of" or "Bottom of", which aren't part of any name, and chooses the result called that. */
-private fun SearchState.choose(title: String): SearchState =
-    typed(title.removePrefix("Top of ").removePrefix("Bottom of ")).run { chosen(results.first { it.row.title == title }) }
+private fun SearchState.choose(title: String, location: LocationState = unknownLocation): SearchState =
+    typed(title.removePrefix("Top of ").removePrefix("Bottom of "))
+        .run { chosen(results.first { it.row.title == title }, location) }
 
 internal suspend fun SearchState.withRouteFound(): SearchState = answered(checkNotNull(route.request).find())

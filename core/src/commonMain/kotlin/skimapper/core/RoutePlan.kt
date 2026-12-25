@@ -10,14 +10,24 @@ class RoutePlan private constructor(
     private val start: SearchResult?,
     private val end: SearchResult?,
     private val outcome: Outcome?,
+    /** Where the user was when [outcome] was worked out, if that is what it depends on. */
+    internal val foundFrom: Point? = null,
+    /** The user has since gone too far from [foundFrom]. */
+    private val hasMoved: Boolean = false,
 ) {
     private sealed interface Outcome {
         class Finding(val request: RouteRequest) : Outcome
         data object SamePlace : Outcome
 
+        /** No route can start where the user is yet, and [problem] says why. */
+        class Waiting(val problem: String) : Outcome
+
+        /** Too close to the user for a route. */
+        class EndIsClose(val centimetres: Long) : Outcome
+
         /** [helpful] is the lowest higher limit that has a route, or null if none does. */
         class NoRoute(val helpful: RouteLimit?) : Outcome
-        class Found(val steps: List<RouteStep>) : Outcome
+        class Found(val route: FoundRoute) : Outcome
     }
 
     internal constructor(resort: ResortFile, limit: RouteLimit) : this(resort, limit, null, null, null)
@@ -37,11 +47,32 @@ class RoutePlan private constructor(
             null -> null
             is Outcome.Finding -> Wording.FINDING_ROUTE
             Outcome.SamePlace -> Wording.SAME_PLACE
+            is Outcome.Waiting -> outcome.problem
+            is Outcome.EndIsClose -> Wording.endIsClose(outcome.centimetres)
             is Outcome.NoRoute -> outcome.helpful?.let {
                 Wording.noRouteWithin(limit.words(resort.country), it.words(resort.country))
             } ?: Wording.NO_ROUTE
-            is Outcome.Found -> Wording.stepCount(outcome.steps.size)
+            is Outcome.Found -> Wording.stepCount(outcome.route.steps.size)
         }
+
+    /** What to show below [status] about a route from the user's location, or empty. */
+    val notes: List<ListRow>
+        get() {
+            val place = (outcome as? Outcome.Found)?.route?.place
+            return listOfNotNull(
+                ListRow(ElementId.ROUTE_MOVED, Wording.START_MOVED, detail = null)
+                    .takeIf { hasMoved && outcome !is Outcome.Finding },
+                place?.let(::startRow),
+                ListRow(ElementId.ROUTE_CAUTION, Wording.START_CAUTION, detail = null)
+                    .takeIf { place != null || outcome is Outcome.EndIsClose },
+            )
+        }
+
+    /** Whether to offer to find the route again from where the user is now. */
+    val canUpdate: Boolean get() = isFromMyLocation && end != null
+
+    /** Whether [status] will change by itself once the user's location is good enough. */
+    val isWaitingForLocation: Boolean get() = outcome is Outcome.Waiting
 
     val canClear: Boolean get() = start != null || end != null
 
@@ -59,36 +90,93 @@ class RoutePlan private constructor(
     /** The route to find now, or null. Pass its answer to [SearchState.answered]. */
     val request: RouteRequest? get() = (outcome as? Outcome.Finding)?.request
 
-    internal val foundSteps: List<RouteStep> get() = (outcome as? Outcome.Found)?.steps.orEmpty()
+    internal val foundSteps: List<RouteStep> get() = (outcome as? Outcome.Found)?.route?.steps.orEmpty()
+
+    internal val isFromMyLocation: Boolean get() = start?.isMyLocation == true
 
     internal val hasBothEnds: Boolean get() = outcome != null
 
-    internal fun withStart(start: SearchResult, finder: RouteFinder) = planned(limit, start, end, finder)
+    internal fun withStart(start: SearchResult, finder: RouteFinder, location: LocationState) =
+        planned(limit, start, end, finder, location)
 
-    internal fun withEnd(end: SearchResult, finder: RouteFinder) = planned(limit, start, end, finder)
+    internal fun withEnd(end: SearchResult, finder: RouteFinder, location: LocationState) =
+        planned(limit, start, end, finder, location)
 
-    internal fun withLimit(limit: RouteLimit, finder: RouteFinder) = planned(limit, start, end, finder)
+    internal fun withLimit(limit: RouteLimit, finder: RouteFinder, location: LocationState) =
+        planned(limit, start, end, finder, location)
 
     internal fun withoutEnds() = RoutePlan(resort, limit)
 
-    private fun planned(limit: RouteLimit, start: SearchResult?, end: SearchResult?, finder: RouteFinder): RoutePlan {
-        val from = start?.point
+    /** Returns this same object if nothing changes. A new position never replaces an answer, or a route being found. */
+    internal fun locationChanged(finder: RouteFinder, location: LocationState): RoutePlan = when {
+        outcome is Outcome.Waiting ->
+            if (location.startProblem == outcome.problem) this else planned(limit, start, end, finder, location)
+        foundFrom == null || hasMoved -> this
+        location.startPosition.let { it != null && centimetresBetween(foundFrom, it) > NEAR_CENTIMETRES } ->
+            RoutePlan(resort, limit, start, end, outcome, foundFrom, hasMoved = true)
+        else -> this
+    }
+
+    private fun planned(
+        limit: RouteLimit,
+        start: SearchResult?,
+        end: SearchResult?,
+        finder: RouteFinder,
+        location: LocationState,
+    ): RoutePlan {
         val to = end?.point
-        val outcome = when {
-            from == null || to == null -> null
-            from == to -> Outcome.SamePlace
-            else -> Outcome.Finding(RouteRequest(finder, RouteEnds(from, to), limit))
+        if (start == null || to == null) return RoutePlan(resort, limit, start, end, outcome = null)
+        if (start.isMyLocation) {
+            val problem = location.startProblem
+            val from = location.startPosition
+            if (problem != null || from == null) {
+                return RoutePlan(resort, limit, start, end, Outcome.Waiting(problem ?: Wording.LOCATION_WAITING))
+            }
+            val distance = centimetresBetween(from, to)
+            val outcome = if (distance <= NEAR_CENTIMETRES) {
+                Outcome.EndIsClose(distance)
+            } else {
+                Outcome.Finding(RouteRequest(finder, RouteEnds(from, to), limit, isFromUser = true))
+            }
+            return RoutePlan(resort, limit, start, end, outcome, foundFrom = from)
+        }
+        val from = start.point ?: return RoutePlan(resort, limit, start, end, outcome = null)
+        val outcome = if (from == to) {
+            Outcome.SamePlace
+        } else {
+            Outcome.Finding(RouteRequest(finder, RouteEnds(from, to), limit))
         }
         return RoutePlan(resort, limit, start, end, outcome)
     }
 
     internal fun answered(answer: RouteAnswer): RoutePlan {
-        val outcome = answer.steps?.let { Outcome.Found(it) } ?: Outcome.NoRoute(answer.helpful)
-        return RoutePlan(resort, limit, start, end, outcome)
+        val route = answer.route
+        val outcome = when {
+            route == null -> Outcome.NoRoute(answer.helpful)
+            // The best place to start is the end itself.
+            route.steps.isEmpty() && route.place != null -> Outcome.EndIsClose(route.place.centimetres)
+            else -> Outcome.Found(route)
+        }
+        return RoutePlan(resort, limit, start, end, outcome, foundFrom, hasMoved)
+    }
+
+    private fun startRow(place: StartingPlace): ListRow {
+        val label = resort.rowOf(place.id).label
+        val isLift = resort.lifts.any { it.id == place.id }
+        return ListRow(
+            ElementId.ROUTE_STARTS_AT,
+            if (isLift) Wording.startsAt(label) else Wording.startsOn(label),
+            Wording.metresAwayWhenFound(place.centimetres),
+        )
     }
 
     private fun endButton(id: String, heading: String, prompt: String, end: SearchResult?) =
         RouteButton(id, heading, end?.row?.title ?: prompt, end?.row?.detail)
+
+    private companion object {
+        /** Ends closer to the user than this need no route, and moving less than this doesn't put a route out of date. */
+        const val NEAR_CENTIMETRES = 50 * 100L
+    }
 }
 
 /** A button that chooses an end of the route or its limit. [id] is also its identifier for tests. */
@@ -102,18 +190,29 @@ class RouteRequest internal constructor(
     private val finder: RouteFinder,
     private val ends: RouteEnds,
     private val limit: RouteLimit,
+    /** Whether the start is where the user is, and not a point of the resort. */
+    private val isFromUser: Boolean = false,
 ) {
     /** Runs in the background. */
     suspend fun find(): RouteAnswer = withContext(Dispatchers.Default) {
-        val steps = finder.find(ends, limit)
-        val helpful = if (steps == null) limit.higher.find { finder.find(ends, it) != null } else null
-        RouteAnswer(this@RouteRequest, steps, helpful)
+        val places = if (isFromUser) finder.placesNear(ends.start) else null
+        fun find(limit: RouteLimit): FoundRoute? =
+            if (places == null) {
+                finder.find(ends, limit)?.let { FoundRoute(it) }
+            } else {
+                finder.findFrom(places, ends.end, limit)
+            }
+        val route = find(limit)
+        val helpful = if (route == null) limit.higher.find { find(it) != null } else null
+        RouteAnswer(this@RouteRequest, route, helpful)
     }
 }
 
-/** [steps] is null if there is no route. Then [helpful] is the lowest higher limit that has one, or null if none does. */
+/** [route] is null if there is none. Then [helpful] is the lowest higher limit that has one, or null if none does. */
 class RouteAnswer internal constructor(
     internal val request: RouteRequest,
-    internal val steps: List<RouteStep>?,
+    internal val route: FoundRoute?,
     internal val helpful: RouteLimit?,
-)
+) {
+    internal val steps: List<RouteStep>? get() = route?.steps
+}

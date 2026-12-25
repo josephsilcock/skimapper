@@ -1,6 +1,6 @@
 # Development
 
-Both apps show one small resort, to [prove the stack](features/017-prove-the-stack.md). They can [search](features/003-search.md) for its runs and lifts, and [plot a route](features/004-plot-route.md) between them, within a [limit on how hard the runs are](features/005-difficulty-limits.md). They can also [show where the user is](features/006-my-location.md).
+Both apps show one small resort, to [prove the stack](features/017-prove-the-stack.md). They can [search](features/003-search.md) for its runs and lifts, and [plot a route](features/004-plot-route.md) between them, within a [limit on how hard the runs are](features/005-difficulty-limits.md). They can also [show where the user is](features/006-my-location.md), and [plot a route from there](features/026-route-from-my-location.md).
 
 ## Layout
 

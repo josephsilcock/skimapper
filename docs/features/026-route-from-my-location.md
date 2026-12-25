@@ -1,5 +1,5 @@
 ---
-status: ready
+status: built
 release: first
 ---
 
@@ -135,6 +135,11 @@ Core tests cover:
 - Two runs side by side can still be confused. The start's name and the warning are there so that the user can notice, and choose another start.
 - Someone riding a lift may be given a route from a run underneath it. As in feature 006, that is acceptable until guidance (011), and the warning covers it.
 - The route doesn't change as the user moves, because a list that changes by itself is hard to follow, and guidance (011) will do that properly.
+- If the best place to start is the end itself, there is nothing to ski or ride. The app then says that the end is only about N metres away in a straight line, with the warning, even beyond 50 metres.
+- Someone on a run is always taken at least to the next point where it meets something, even if the route then goes round by a lift and skis the run from the top.
+- An approximate location keeps its own message when it is over 60 seconds old, because phones rarely refresh one. If several problems apply, the order is: no position or an old one, outside the map, approximate, inaccurate, then nowhere near.
+- When a position becomes too old, "still finding" shows 30 seconds later, or 30 seconds after the app is opened again.
+- If the user moves while a route is being found, "You've moved" is shown with the route.
 - "My location" is hidden once something is typed, so that the results and their count stay as they are.
 - Many positions have no route in the trial package, for the reason given in feature 004.
 - The expected routes were worked out from the Verbier package with the same rules and speeds as `RouteFinder`. If the core gives a different answer, find out why before changing this spec.

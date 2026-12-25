@@ -59,6 +59,12 @@ class LocationState private constructor(private val source: Source, private val 
         val isMovePending: Boolean = false,
         /** The user has tapped, and hasn't been told an up-to-date result yet. */
         val isResultPending: Boolean = false,
+        /** The last tap was the user choosing their location as the start of a route. */
+        val isTapForStart: Boolean = false,
+        /** The user has chosen their location as the start, and [tapped] hasn't been called for it yet. */
+        val isAskingForStart: Boolean = false,
+        /** Their location is the start and there is no end yet, so the route has nothing to tell them. */
+        val isStartAlone: Boolean = false,
         val move: MapMove? = null,
         val announcement: String? = null,
     )
@@ -97,6 +103,27 @@ class LocationState private constructor(private val source: Source, private val 
     /** GeoJSON for the style's source called [MapSource.LOCATION]. */
     val geoJson: String = locationGeoJson(facts.position?.takeIf { it.isOnMap }, hasDot = isAccurate, isStale = isStale)
 
+    /** Where the user is, if it is known well enough to start a route there. */
+    internal val startPosition: Point? get() = facts.position?.takeIf { isAccurate && !isStale }?.point
+
+    /** Why no route can start where the user is, or null if one can. */
+    internal val startProblem: String?
+        get() {
+            val position = facts.position
+            return when {
+                facts.isAskingForStart && !access.isAllowed -> Wording.LOCATION_WAITING
+                access == LocationAccess.NONE -> Wording.START_REFUSED
+                access == LocationAccess.OFF -> Wording.START_OFF
+                position == null -> waiting(since = facts.waitingSince)
+                isWaiting -> waiting(since = maxOf(facts.waitingSince, position.time + STALE_MILLISECONDS))
+                !position.isOnMap -> Wording.START_OUTSIDE
+                access == LocationAccess.APPROXIMATE -> Wording.START_APPROXIMATE
+                !position.isAccurate -> Wording.START_INACCURATE
+                facts.nearest == null -> Wording.NOWHERE_TO_START
+                else -> null
+            }
+        }
+
     private val isAccurate: Boolean
         get() = access == LocationAccess.PRECISE && facts.position.let { it != null && it.isAccurate }
 
@@ -105,7 +132,7 @@ class LocationState private constructor(private val source: Source, private val 
         return when {
             access == LocationAccess.NONE -> Wording.LOCATION_REFUSED.takeIf { facts.wasTapped }
             access == LocationAccess.OFF -> Wording.LOCATION_OFF.takeIf { facts.wasTapped }
-            position == null -> if (isSlow) Wording.LOCATION_SLOW else Wording.LOCATION_WAITING
+            position == null -> waiting(since = facts.waitingSince)
             !position.isOnMap -> Wording.LOCATION_OUTSIDE
             access == LocationAccess.APPROXIMATE -> Wording.LOCATION_APPROXIMATE
             !position.isAccurate -> Wording.LOCATION_INACCURATE
@@ -118,7 +145,8 @@ class LocationState private constructor(private val source: Source, private val 
     private val isWaiting: Boolean
         get() = access.isAllowed && (facts.position == null || access == LocationAccess.PRECISE && isStale)
 
-    private val isSlow: Boolean get() = facts.now - facts.waitingSince >= SLOW_MILLISECONDS
+    private fun waiting(since: Long): String =
+        if (facts.now - since >= SLOW_MILLISECONDS) Wording.LOCATION_SLOW else Wording.LOCATION_WAITING
 
     /** The app has come on screen and starts to look for a position. */
     fun started(now: Long): LocationState = after(facts.copy(now = now, waitingSince = now))
@@ -126,9 +154,21 @@ class LocationState private constructor(private val source: Source, private val 
     /** To be called regularly while the app is on screen, because access and the time change what to show. */
     fun checked(access: LocationAccess, now: Long): LocationState = after(facts.with(access, now))
 
-    /** The user has tapped the button, and has answered the system's question if there was one. */
-    fun tapped(access: LocationAccess, now: Long): LocationState =
-        after(facts.with(access, now).copy(wasTapped = true, isMovePending = true, isResultPending = true), isTap = true)
+    /**
+     * The user has tapped the button or chosen their location as the start of a route, and has answered the system's
+     * question if there was one. [searchChanged] has to be called first, because it tells the two apart.
+     */
+    fun tapped(access: LocationAccess, now: Long): LocationState {
+        val isForStart = facts.isAskingForStart
+        val tapped = facts.with(access, now).copy(
+            wasTapped = true,
+            isMovePending = !isForStart,
+            isResultPending = !isForStart || facts.isStartAlone,
+            isTapForStart = isForStart,
+            isAskingForStart = false,
+        )
+        return after(tapped, isTap = true)
+    }
 
     /** The phone has given a position. */
     fun located(position: Position, now: Long): LocationState {
@@ -145,9 +185,25 @@ class LocationState private constructor(private val source: Source, private val 
     /** The user has moved the map, or chosen something else to see on it. */
     fun mapMovedByUser(): LocationState = LocationState(source, facts.copy(isMovePending = false, move = null))
 
-    /** To be called after each change to search or the route, so that a tap from before it can't move the map again. */
-    fun searchChanged(old: SearchState, new: SearchState): LocationState =
-        if (new.choice === old.choice && new.focus === old.focus) this else mapMovedByUser()
+    /** The user has just chosen their location as the start of a route, and [tapped] will follow. */
+    internal fun chosenAsStart(): LocationState = LocationState(source, facts.copy(isAskingForStart = true))
+
+    /**
+     * To be called after each change to search or the route, so that a tap from before it can't move the map again, and
+     * the result of choosing this as the start isn't announced once it is out of date.
+     */
+    fun searchChanged(old: SearchState, new: SearchState): LocationState {
+        val isNewChoice = new.choice !== old.choice
+        val state = if (isNewChoice || new.focus !== old.focus) mapMovedByUser() else this
+        val isStart = new.route.isFromMyLocation
+        val isStartAlone = isStart && !new.route.hasBothEnds
+        val changed = state.facts.copy(
+            isAskingForStart = isStart && (state.facts.isAskingForStart || isNewChoice && new.choice?.isMyLocation == true),
+            isStartAlone = isStartAlone,
+            isResultPending = state.facts.isResultPending && (isStartAlone || !state.facts.isTapForStart),
+        )
+        return if (changed == state.facts) state else LocationState(source, changed)
+    }
 
     fun moved(): LocationState = LocationState(source, facts.copy(move = null))
 
@@ -164,9 +220,7 @@ class LocationState private constructor(private val source: Source, private val 
     private fun nearest(position: Position): ListRow? {
         if (access != LocationAccess.PRECISE || !position.isAccurate || !position.isOnMap) return null
         val place = source.startingPlaces.near(position.point).firstOrNull() ?: return null
-        val resort = source.resort
-        val row = resort.lifts.find { it.id == place.id }?.let { liftRow(it.id, it.name) }
-            ?: resort.runs.first { it.id == place.id }.let { runRow(it.id, it.name, listOf(it.difficulty), resort.country) }
+        val row = source.resort.rowOf(place.id)
         return ListRow(ElementId.LOCATION_NEAREST, Wording.nearest(row.label), Wording.metresAway(place.centimetres))
     }
 
@@ -186,7 +240,8 @@ class LocationState private constructor(private val source: Source, private val 
         }
         return when {
             answered != facts -> LocationState(source, answered)
-            facts.copy(now = this.facts.now) == this.facts && next.rows == rows && next.geoJson == geoJson -> this
+            facts.copy(now = this.facts.now) == this.facts && next.rows == rows && next.geoJson == geoJson &&
+                next.startProblem == startProblem -> this
             else -> next
         }
     }

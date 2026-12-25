@@ -15,13 +15,16 @@ internal data class RouteStep(
     val line: List<Point>,
 )
 
+/** A route, and the place near the user that it starts from, or null if the user chose the start themselves. */
+internal class FoundRoute(val steps: List<RouteStep>, val place: StartingPlace? = null)
+
 /**
  * Finds the quickest route through a resort.
  *
  * Times are whole milliseconds and ties are settled by comparing IDs and positions, so that every phone gives the
  * same answer. The speeds are placeholders, not estimates to show anyone.
  */
-internal class RouteFinder(resort: ResortFile) {
+internal class RouteFinder(private val resort: ResortFile) {
     /** A part of a line that can be travelled in one go: a piece of a run, a whole lift or a walking link. */
     private class Edge(
         val lineId: String,
@@ -35,10 +38,15 @@ internal class RouteFinder(resort: ResortFile) {
         val to get() = line.last()
     }
 
+    /** Edges to follow in order. */
+    private class Path(val edges: List<Edge>, val milliseconds: Long)
+
+    private val startingPlaces = StartingPlaces(resort)
+
     private val edges: List<Edge> = buildList {
         for (run in resort.runs) {
             for (line in run.line.windowed(2)) {
-                add(Edge(run.id, StepKind.RUN, run.name, run.difficulty, line, milliseconds(line, SKIING_SPEED)))
+                add(runEdge(run, line))
             }
         }
         for (lift in resort.lifts) {
@@ -59,7 +67,37 @@ internal class RouteFinder(resort: ResortFile) {
     private val edgesFrom = edges.groupBy { indexes.getValue(it.from) }
 
     /** Returns the steps in order, or null if the end can't be reached without a run that [limit] doesn't allow. */
-    fun find(ends: RouteEnds, limit: RouteLimit = RouteLimit.NONE): List<RouteStep>? {
+    fun find(ends: RouteEnds, limit: RouteLimit = RouteLimit.NONE): List<RouteStep>? =
+        path(ends, limit)?.let { steps(it.edges) }
+
+    /** Where someone at [position] could start, best first. Further places could mean crossing unknown ground. */
+    fun placesNear(position: Point): List<StartingPlace> {
+        val places = startingPlaces.near(position)
+        val closest = places.minOfOrNull { it.centimetres } ?: return emptyList()
+        return places.filter { it.centimetres <= closest + EXTRA_WALK_CENTIMETRES }
+    }
+
+    /**
+     * Returns the quickest route from any of [places], counting the walk there in a straight line, or null if there is
+     * none. It has no steps if the best place is the end itself.
+     */
+    fun findFrom(places: List<StartingPlace>, end: Point, limit: RouteLimit): FoundRoute? = places
+        .mapNotNull { place -> path(place, end, limit)?.let { place to it } }
+        // The first of a tie wins.
+        .minByOrNull { (place, path) -> path.milliseconds + (place.centimetres * 10 / WALKING_SPEED).roundToLong() }
+        ?.let { (place, path) -> FoundRoute(steps(path.edges), place) }
+
+    private fun path(place: StartingPlace, end: Point, limit: RouteLimit): Path? {
+        if (place.point == end) return Path(emptyList(), 0)
+        val run = resort.runs.find { it.id == place.id } ?: return path(RouteEnds(place.point, end), limit)
+        if (!limit.allows(run.difficulty)) return null
+        val first = runEdge(run, listOf(place.point, run.line[place.indexBefore + 1]))
+        return path(RouteEnds(first.to, end), limit)?.let { rest ->
+            Path(listOf(first) + rest.edges, first.milliseconds + rest.milliseconds)
+        }
+    }
+
+    private fun path(ends: RouteEnds, limit: RouteLimit): Path? {
         val start = indexes[ends.start] ?: return null
         val end = indexes[ends.end] ?: return null
 
@@ -89,10 +127,10 @@ internal class RouteFinder(resort: ResortFile) {
             }
         }
 
-        val path = generateSequence(arrivals[end]) { edge ->
+        val edges = generateSequence(arrivals[end]) { edge ->
             if (edge.from == ends.start) null else arrivals[indexes.getValue(edge.from)]
         }.toList().asReversed()
-        return steps(path)
+        return Path(edges, times[end])
     }
 
     private fun steps(path: List<Edge>): List<RouteStep> {
@@ -123,6 +161,12 @@ internal class RouteFinder(resort: ResortFile) {
         const val WALKING_SPEED = 1.0
         const val BOARDING_MILLISECONDS = 120_000L
         const val WALK_START_MILLISECONDS = 5_000L
+
+        /** How much further away than the closest place to start another one can be. */
+        const val EXTRA_WALK_CENTIMETRES = 50 * 100L
+
+        fun runEdge(run: Run, line: List<Point>) =
+            Edge(run.id, StepKind.RUN, run.name, run.difficulty, line, milliseconds(line, SKIING_SPEED))
 
         /** Never zero, so that a route can't go round in circles for free. */
         fun milliseconds(line: List<Point>, metresPerSecond: Double): Long =

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SearchView: View {
     @Binding var search: SearchState
+    let location: LocationState
     @FocusState private var isTyping: Bool
     @State private var announced: String?
 
@@ -55,7 +56,7 @@ struct SearchView: View {
                     .id(ElementId.shared.SEARCH_STATUS)
                     .accessibilityIdentifier(ElementId.shared.SEARCH_STATUS)
                 ForEach(search.results, id: \.row.id) { result in
-                    Button { search = search.chosen(result: result) } label: { ListRowView(row: result.row) }
+                    Button { search = search.chosen(result: result, location: location) } label: { ListRowView(row: result.row) }
                         .foregroundStyle(.primary)
                 }
             }

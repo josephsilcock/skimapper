@@ -200,3 +200,4 @@ appId: io.github.josephsilcock.skimapper
 
 # Where the user is.
 - runFlow: steps/check-location.yaml
+- runFlow: steps/check-route-from-location.yaml
