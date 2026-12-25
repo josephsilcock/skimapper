@@ -63,8 +63,8 @@ This job has a read-only token and no secrets. It changes nothing outside its ow
    - With `first_publish`, stop if there is a valid list, because something has been published.
 3. **Restore every kept version** from the release into the site folder. Check each file against that version's own manifest, and that the version and resort match the archive's name. Stop if any is damaged, or if a version named by the live list is missing.
 4. **Get the base maps.** Use the one in the version that the live list names. Cut a new one with go-pmtiles if there is none, if the resort's area has changed, or for every resort with `recut_all`. If one has to be cut and there is no date, stop and name the resorts.
-5. **Make the packages** from the committed `resort.json` files, then run `prepare-site`.
-6. **Write a summary** on the run's page for the maintainer to read before approving. For each resort, give the live version, the new version, whether it changes, the package's size and the number of uncertain IDs, with a link to its report. Include any warnings from the resort job, any resort that would leave the list, the number of versions kept, and the total files against the limit of 20,000.
+5. **Make the packages** from the committed `resort.json` files, then run `prepare-site`. The resort job stops instead of giving a warning, such as when the font can't draw a name.
+6. **Write a summary** on the run's page for the maintainer to read before approving. For each resort, give the live version, the new version, whether it changes, the package's size and the number of uncertain IDs, with a link to its report. Include any resort that would leave the list, the number of versions kept, and the total files against the limit of 20,000.
 7. **Upload the result** for the next job, kept for 31 days, because an approval can wait for 30.
 
 If nothing would change, say so in the summary and don't ask for approval.

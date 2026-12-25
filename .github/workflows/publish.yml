@@ -98,11 +98,11 @@ jobs:
           ./gradlew :resortJob:run --args="base-map --if-needed $options"
 
       - name: Make the packages
-        run: ./gradlew :resortJob:run --args="package" | tee "$RUNNER_TEMP/packages.txt"
+        run: ./gradlew :resortJob:run --args="package"
 
       - name: Prepare the site
         id: finish
-        run: node server/src/publish.ts finish --folder "$RUNNER_TEMP/publish" --job-output "$RUNNER_TEMP/packages.txt"
+        run: node server/src/publish.ts finish --folder "$RUNNER_TEMP/publish"
 
       - name: Give the result to the next job
         if: steps.finish.outputs.changed == 'true'

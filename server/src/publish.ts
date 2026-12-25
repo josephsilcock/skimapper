@@ -138,8 +138,6 @@ async function writeNew(file: string, bytes: Uint8Array): Promise<void> {
 export interface FinishOptions {
   data: string;
   packages: string;
-  /** What the resort job printed when it made the packages. */
-  jobOutput: string;
   /** Where the reports can be read on the web, ending with a slash. */
   reports: string;
 }
@@ -163,14 +161,12 @@ export async function finish(publish: Publish, options: FinishOptions, print: Pr
   const next = parseList(newBytes).resorts;
   const leaving = [...old.keys()].filter((id) => !next.some((resort) => resort.id === id));
   const rows = await Promise.all(next.map((resort) => summaryRow(resort, old.get(resort.id), options)));
-  const warnings = jobWarnings(options.jobOutput);
   const summary = [
     changed ? "## Ready to publish" : "## Nothing to publish\n\nWhat is online already matches this commit, so this run doesn't ask for approval.",
     "| Resort | Live version | New version | Change | Size | Uncertain IDs |\n|---|---|---|---|---|---|\n" + rows.join("\n"),
     ...(leaving.length > 0 ? [`**No longer offered:** ${leaving.join(", ")}. Their files stay online.`] : []),
     `- Versions kept, with any new ones: ${versions.size} of at most ${ARCHIVE_LIMIT}\n` +
       `- Files in the site: ${files.size} of at most ${FILE_COUNT_LIMIT}`,
-    warnings === "" ? "The resort job gave no warnings." : `### Warnings from the resort job\n\n<pre>\n${escapeHtml(warnings)}\n</pre>`,
   ].join("\n\n");
   return { summary, changed };
 }
@@ -183,19 +179,6 @@ async function summaryRow(resort: ListedResort, old: ListedResort | undefined, {
     `${uncertain} ([report](${reports}${resort.id}/report.txt)) |`;
 }
 
-/** Each warning, with the indented lines below it. */
-function jobWarnings(output: string): string {
-  let isWarning = false;
-  return output.split("\n").filter((line) => {
-    if (!line.startsWith("  ")) isWarning = line.includes(": warning: ");
-    return isWarning;
-  }).join("\n");
-}
-
-function escapeHtml(text: string): string {
-  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-}
-
 /** Says whether the old or the new list is online, and stops if it is neither, because the site has changed since. */
 export async function whichListIsLive(publish: Publish, address: string): Promise<"old" | "new"> {
   const { bytes } = await readLiveList(address);
@@ -205,8 +188,19 @@ export async function whichListIsLive(publish: Publish, address: string): Promis
   throw new SiteError([`The list at ${address} isn't the one that this run was prepared for. Start a new run`]);
 }
 
-/** Keeps each version in the new list in the release. One that is already there must be the same, and is left alone. */
+/**
+ * Keeps each version in the new list in the release. One that is already there must be the same, and is left alone.
+ * Stops if the release has a version that isn't in the site, because deploying the site would take it offline.
+ */
 export async function keep(publish: Publish, release: Release, print: Print): Promise<void> {
+  const prepared = new Set([...(await filesIn(join(publish.site, "v1/packages"))).keys()].map((path) => {
+    const [resort, version] = path.split("/");
+    return archiveName(resort!, version!);
+  }));
+  const missing = release.archives.map(({ name }) => name).filter((name) => !prepared.has(name));
+  if (missing.length > 0) {
+    throw new SiteError([`The release has versions that this run was prepared without: ${missing.join(", ")}. Start a new run`]);
+  }
   for (const { id, version } of parseList(await readFile(publish.newList)).resorts) {
     const name = archiveName(id, version);
     const folder = join(publish.site, "v1/packages", id, version);
@@ -245,7 +239,7 @@ export const STEPS: Record<string, string> = {
   "check-list": "Check the whole site at the real address",
 };
 
-const RETRY = "To carry on, fix the cause and choose **Re-run failed jobs**.";
+const RETRY = "To carry on, fix the cause and choose **Re-run failed jobs**, unless the error says to start a new run.";
 
 /** Says in Markdown which step failed and what is online. [steps] is the workflow's `steps` context. */
 export function explainFailure(steps: Record<string, { outcome: string; outputs?: Record<string, string> }>): string {
@@ -301,7 +295,6 @@ async function main(): Promise<void> {
       address: { type: "string", default: "http://127.0.0.1:8787" },
       "first-publish": { type: "string", default: "false" },
       "recut-all": { type: "string", default: "false" },
-      "job-output": { type: "string" },
       "deploy-output": { type: "string" },
     },
   });
@@ -332,7 +325,6 @@ async function main(): Promise<void> {
       const { summary, changed } = await finish(publish, {
         data,
         packages: resolve(values.packages ?? join(data, ".packages")),
-        jobOutput: values["job-output"] === undefined ? "" : await readFile(values["job-output"], "utf8"),
         reports: commit === undefined ? "resort-data/" : `${server}/${name}/blob/${commit}/resort-data/`,
       }, console.log);
       await give("GITHUB_STEP_SUMMARY", summary);

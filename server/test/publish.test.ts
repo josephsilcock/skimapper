@@ -10,6 +10,7 @@ import { Release, type Repository } from "../src/release.ts";
 import { contents, listen, PretendSite, repository, Workspace, write } from "./support.ts";
 
 const NO_PAIRS = "Test Mountain (one)\n\nUncertain, so given a new ID: 0\n\nNames changed: 0\n";
+const PAIR = "run-aaaaaaaaaaaa, Red `one`, starts at 46.1, 7.0E-4. It may be run-bbbbbbbbbbbb, no name, starts at -46.2, 7.2";
 
 /** Stands in for the part of GitHub's API that keeps the release. */
 class PretendGitHub {
@@ -100,9 +101,9 @@ class Publishing {
     return publish;
   }
 
-  finish(publish: Publish, jobOutput = "") {
+  finish(publish: Publish) {
     const { data, packages } = this.workspace.folders;
-    return finish(publish, { data, packages, jobOutput, reports: "https://example.com/" }, () => {});
+    return finish(publish, { data, packages, reports: "https://example.com/" }, () => {});
   }
 
   /** Does what the publish job does after it is approved. */
@@ -117,10 +118,11 @@ class Publishing {
     await keep(publish, await this.github.read(), () => {});
   }
 
-  async publishFirst(): Promise<void> {
+  async publishFirst(): Promise<Publish> {
     const publish = await this.restore({ firstPublish: true });
     await this.finish(publish);
     await this.approve(publish);
+    return publish;
   }
 
   get liveList(): Buffer {
@@ -193,14 +195,6 @@ suite("a publish", () => {
     const { summary, changed } = await publishing.finish(await publishing.restore());
     assert.equal(changed, true);
     assert.match(summary, /\*\*No longer offered:\*\* one\./);
-  });
-
-  test("shows the resort job's warnings, and nothing else that it printed", async () => {
-    const publishing = await Publishing.start("one");
-    const publish = await publishing.restore({ firstPublish: true });
-    const output = "one: packaging\none: warning: the font lacks: 1\n  run-1, <b>Name</b>\none: packaged. Sizes in bytes:\n        12  total\n";
-    const { summary } = await publishing.finish(publish, output);
-    assert.ok(summary.endsWith("<pre>\none: warning: the font lacks: 1\n  run-1, &lt;b&gt;Name&lt;/b&gt;\n</pre>"), summary);
   });
 
   test("uses the published base maps again, unless all of them are to be cut", async () => {
@@ -338,6 +332,25 @@ suite("running the publish job again", () => {
     await assert.rejects(whichListIsLive(publish, address), /Start a new run/);
   });
 
+  test("stops if a later run has published since, even if this run's list is live again", async () => {
+    const publishing = await Publishing.start("one");
+    const first = await publishing.publishFirst();
+    const firstList = publishing.liveList;
+    publishing.resort("one", "Corrected");
+    const second = await publishing.restore();
+    await publishing.finish(second);
+    await publishing.approve(second);
+
+    publishing.online.files.set("v1/resorts.json", firstList);
+    assert.equal(await whichListIsLive(first, publishing.online.address), "new");
+    publishing.github.changes = [];
+    await assert.rejects(publishing.keep(first), {
+      message: `The release has versions that this run was prepared without: ${publishing.github.assets[1]!.name}. Start a new run`,
+    });
+    assert.deepEqual(publishing.github.changes, []);
+    assert.equal(publishing.github.assets.length, 2);
+  });
+
   test("leaves a kept version alone, and finishes one that was only partly uploaded", async () => {
     const publishing = await Publishing.start("one", "two");
     const publish = await publishing.restore({ firstPublish: true });
@@ -400,8 +413,6 @@ test("tar can open the archives", () => {
 });
 
 suite("uncertain IDs", () => {
-  const pair = "run-aaaaaaaaaaaa, Red `one`, starts at 46.1, 7.0E-4. It may be run-bbbbbbbbbbbb, no name, starts at -46.2, 7.2";
-
   function dataWith(report: string | null): string {
     const workspace = new Workspace();
     workspace.resort("one");
@@ -422,7 +433,7 @@ suite("uncertain IDs", () => {
   });
 
   test("stop a publish, with links and an entry that doesn't suggest an answer", async () => {
-    const report = NO_PAIRS.replace("ID: 0\n", `ID: 1\n  ${pair}\n`);
+    const report = NO_PAIRS.replace("ID: 0\n", `ID: 1\n  ${PAIR}\n`);
     await assert.rejects(checkIds(dataWith(report)), (error: Error) => {
       for (const part of [
         "one: 1 uncertain",
@@ -495,12 +506,15 @@ test("the command gives GitHub Actions its results, and exits with an error if i
   const summary = join(publishing.workspace.parent, "summary.md");
   const output = join(publishing.workspace.parent, "output.txt");
   const { api, name, token } = publishing.github.repository;
+  let printed = "";
   function run(step: string, ...options: string[]): Promise<number> {
     const child = spawn(process.execPath, ["src/publish.ts", step, "--folder", folder, "--data", data, ...options], {
       cwd: join(repository, "server"),
       env: { ...process.env, GITHUB_API_URL: api, GITHUB_REPOSITORY: name, GITHUB_TOKEN: token, GITHUB_STEP_SUMMARY: summary, GITHUB_OUTPUT: output },
-      stdio: "ignore",
+      stdio: ["ignore", "pipe", "ignore"],
     });
+    printed = "";
+    child.stdout.setEncoding("utf8").on("data", (text) => (printed += text));
     return new Promise((resolve) => child.on("close", (code) => resolve(code!)));
   }
 
@@ -515,4 +529,24 @@ test("the command gives GitHub Actions its results, and exits with an error if i
   assert.equal(await run("keep"), 0);
   assert.equal(publishing.github.assets.length, 1);
   assert.equal(readFileSync(output, "utf8"), "changed=true\nlist=old\n");
+
+  const published = new Publish(folder);
+  publishing.online.deploy(published.site);
+  publishing.online.files.set("v1/resorts.json", readFileSync(published.newList));
+  const again = (name: string) => [...address, "--folder", join(publishing.workspace.parent, name), "--base-maps", publishing.baseMaps];
+  assert.equal(await run("restore", ...again("recut"), "--recut-all", "true"), 0);
+  assert.ok(!existsSync(publishing.baseMaps));
+  assert.equal(await run("restore", ...again("reuse"), "--recut-all", "false"), 0);
+  assert.ok(existsSync(join(publishing.baseMaps, "one.pmtiles")));
+
+  const deployOutput = join(publishing.workspace.parent, "deploy.txt");
+  write(deployOutput, "✘ [ERROR] A request failed.\n👋 You are logged in with the account Someone@example.com's Account.\n");
+  assert.equal(await run("deploy-errors", "--deploy-output", deployOutput), 0);
+  assert.match(printed, /✘ \[ERROR\] A request failed\./);
+  assert.doesNotMatch(printed, /Someone/);
+
+  write(join(data, "one/report.txt"), NO_PAIRS.replace("ID: 0\n", `ID: 1\n  ${PAIR}\n`));
+  write(summary, "");
+  assert.equal(await run("check-ids"), 1);
+  assert.match(readFileSync(summary, "utf8"), /^## Stopped\n\none: 1 uncertain/);
 });

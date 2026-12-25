@@ -406,7 +406,7 @@ The [publish workflow](../.github/workflows/publish.yml) makes the packages from
 1. **Prepare** checks that no IDs are uncertain, gets back every version published before, makes the packages, and writes a summary for you to read. It cuts a new base map only if a resort has none online, if its area has changed, or if you ask. It never contacts OpenSkiData.
 2. **Publish** waits for your approval. It deploys the new files with the old list, checks them, then deploys the new list and checks the whole site.
 
-Every published version is kept in this repository's `resort-packages` release, because each deployment replaces everything online. **Don't change or delete the release or anything in it**, and don't turn on release immutability in the repository's settings, which would stop new versions being added.
+Every published version is kept in this repository's `resort-packages` release, because each deployment replaces everything online. **Don't change or delete the release or anything in it**, except to [repair a kept version](#repair-a-kept-version), and don't turn on release immutability in the repository's settings, which would stop new versions being added.
 
 The workflow compares only the resorts. If nothing in the list would change, it doesn't deploy, even if the Worker's own code has changed.
 
@@ -451,9 +451,37 @@ If a run fails, its summary or log says what to fix:
 | Uncertain IDs | [Settle them](#settle-an-uncertain-match). The summary has a link to each place, and the entry to copy |
 | The live list can't be used | Try again. Tick `first_publish` only if nothing has been published |
 | Resorts need a new base map | Start again with a date. If the build is gone, give a newer one |
-| A version in the release is damaged, or is online but not in the release | Nothing can be published until the release has it back. Look at the release's recent changes |
-| The Publish job failed | The summary says which step failed and what is live. After fixing the cause, **Re-run failed jobs** is safe |
+| A version in the release is damaged, or is online but not in the release | Nothing can be published until the release has it back. [Repair it](#repair-a-kept-version) |
+| A package fails its checks, such as a name that the font can't draw | Read what to do for its message in [If it fails](#if-it-fails). Fix it on `main`, then start a new run, because running this one again uses the old commit |
+| The Publish job failed | The summary says which step failed and what is live. After fixing the cause, **Re-run failed jobs** is safe. If a later run has published since, it stops and says to start a new one |
 | The first deployment was refused | The old site is still live. If the token has expired, create another and replace the secret. If not, give it the next smallest access that works, and correct step 5 of [the setup](#set-up-publishing) |
+
+#### Repair a kept version
+
+If an archive in the `resort-packages` release is damaged or missing, make it again from the files that are still online. This is the only reason to change the release by hand.
+
+1. On a Mac, set `package` to the resort and version from the archive's name, then run:
+
+   ```sh
+   (
+   package=verbier/0123456789abcdef
+   set -e
+   cd "$(mktemp -d)"
+   address="https://skimapper.skimapper-app.workers.dev/v1/packages/$package"
+   curl -fsSL --create-dirs -o "$package/manifest.json" "$address/manifest.json"
+   node -p 'Object.keys(JSON.parse(fs.readFileSync(process.argv[1])).files).join("\n")' "$package/manifest.json" > files.txt
+   while read -r file; do
+     curl -fsSL --create-dirs -o "$package/$file" "$address/$file"
+   done < files.txt
+   find "$package" -type f > files.txt
+   COPYFILE_DISABLE=1 tar --format ustar --uid 0 --gid 0 -czf "${package%/*}-${package#*/}.tar.gz" -T files.txt
+   echo "Made $PWD/${package%/*}-${package#*/}.tar.gz"
+   )
+   ```
+
+   Don't pack the folder in another way. The workflow refuses folders and the extra files that `tar` adds on a Mac.
+2. On GitHub, edit the `resort-packages` release. Delete the damaged archive, if there is one, attach the new one, and select **Update release**.
+3. Start a new run. It checks every file against the version's manifest before it asks for approval.
 
 #### Undo a publish
 
