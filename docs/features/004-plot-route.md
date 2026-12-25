@@ -47,7 +47,7 @@ A run or lift without a name is "Unnamed run" or "Unnamed lift", as now.
 
 **Clear route** is a button below the status line and above the steps, shown once either end is chosen. It empties both ends and removes the route. The map returns to the opening view, or stays where it is if something is selected.
 
-**After a choice** the list scrolls to the top. Rotating the phone keeps both ends, the route and the search text. Closing the app forgets them.
+**After a choice** the list scrolls to the top. If the chosen end's button, or the status line once both ends are chosen, is out of view there, the list scrolls on to it, so that it can be seen and a screen reader can move to it. Rotating the phone keeps both ends, the route and the search text. Closing the app forgets them.
 
 | State | What the user sees |
 |---|---|

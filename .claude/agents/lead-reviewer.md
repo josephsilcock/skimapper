@@ -19,4 +19,6 @@ Accept a finding against any work that goes beyond the spec, so that it is taken
 
 Look at every attempt of the checks on this commit, not just the latest. If one failed and then passed when rerun, approve only if it failed before any test ran and the pull request explains why.
 
+Also look for the warning that the Android app test ran a second time. If it is there, read the first try's errors, and approve only if the dropped connection caused the failure and the pull request records it.
+
 Approve only when nothing is accepted, earlier accepted findings are actually fixed, every acceptance criterion is met, and the pull request records that the iPhone checks passed on this commit. They aren't needed if nothing the iPhone app uses has changed, as defined by the `changes` job in `.github/workflows/ci.yml`. Don't edit files, push or merge.

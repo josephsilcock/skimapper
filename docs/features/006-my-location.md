@@ -40,7 +40,7 @@ A skier who has stopped on the mountain wants to know where they are. Signs are 
 
 **On the map,** the position is a blue dot with a white edge, above everything else, including the route's "Start" and "End" markers. A pale blue circle around it shows how accurate it is. If the accuracy is worse than 100 metres, only the circle is drawn, and tapping the button centres the map without zooming.
 
-**The "Your location" section** is above the "Route" section, and below feature 003's "Selected" section when there is one. It appears only once location is allowed, or after a tap that couldn't show it. It says, for example, "Nearest: Combe, Run, Red (intermediate)" and "About 10 metres away". It updates as the user moves. If it leaves no room for the "Route" section on a small screen, the list scrolls on to that section after a start or end is chosen, so that the choice can be seen and a screen reader can move to it.
+**The "Your location" section** is above the "Route" section, and below feature 003's "Selected" section when there is one. It appears only once location is allowed, or after a tap that couldn't show it. It says, for example, "Nearest: Combe, Run, Red (intermediate)" and "About 10 metres away". It updates as the user moves. It can leave little room for the "Route" section on a small screen. After a start or end is chosen, the list then scrolls on to it, as in feature 004.
 
 **The nearest run or lift** is worked out in the core, as the most sensible place to start from:
 
