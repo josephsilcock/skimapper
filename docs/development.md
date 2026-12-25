@@ -203,6 +203,7 @@ Each line gives a place as latitude and longitude, so that you can find it on a 
    `country` is a two-letter ISO 3166-1 code. `route` is an example that must work, using at least one lift and one run. Each end must be within 10 metres of either end of a lift, or of any point on a run.
 3. Build it, and read the report.
 4. [Make its package](#make-a-package).
+5. Once it is on `main`, [publish it](#publish-resorts), because phones can't get it before then. Give a `base_map_date`, because it has no base map online yet.
 
 If the resort doesn't join up, look at the gap on OpenSkiMap. The missing connection may be a run that was left out on purpose, such as a freeride route or one with no difficulty. That needs `lowerLimits`, not a link. There are two optional corrections, and both need a reason:
 
@@ -362,7 +363,7 @@ npm run prepare-site
 
 This checks every package, adds the new versions to `server/site/`, which Git ignores, and writes the list. It lists the resorts that have a `settings.json` in `resort-data/`.
 
-To stop offering a resort, remove its folder there. That also removes its `ids.json`, so to offer it again later, first restore the whole folder from Git. Otherwise the job starts a new ID list without a warning, and IDs that phones have stored could change. The server's and the resort job's tests expect the first three resorts, so change those tests if you remove one of them.
+To stop offering a resort, remove its folder there. This takes effect at the next [publish](#publish-resorts). Removing the folder also removes its `ids.json`, so to offer it again later, first restore the whole folder from Git. Otherwise the job starts a new ID list without a warning, and IDs that phones have stored could change. The server's and the resort job's tests expect the first three resorts, so change those tests if you remove one of them.
 
 - **Old versions stay in the site**, so that a phone can finish downloading one. You can delete `server/site/` at any time, because publishing doesn't use it.
 - If any check fails, it prints each problem and leaves the site as it was. If it stops halfway, run it again. You can delete any `site.partial-` folder left beside the site.
@@ -398,6 +399,8 @@ npm run check-site -- --site /path/to/site --address http://127.0.0.1:8787 --wai
 
 ### Publish
 
+**These steps haven't been tried yet.** The first two publishes will check them, including the token's role and the rollback. Remove this note once criteria 7 and 8 of [feature 029](features/029-publish-resorts.md#acceptance-criteria) pass.
+
 The [publish workflow](../.github/workflows/publish.yml) makes the packages from the resort files on `main` and puts them online. It starts only when you start it, and changes nothing until you approve it. You don't need to install or sign in to anything on a computer.
 
 1. **Prepare** checks that no IDs are uncertain, gets back every version published before, makes the packages, and writes a summary for you to read. It cuts a new base map only if a resort has none online, if its area has changed, or if you ask. It never contacts OpenSkiData.
@@ -414,17 +417,18 @@ You only do this once. Until it is done, the workflow stops before it changes an
 In Cloudflare:
 
 1. Check that two-factor sign-in is on for the account.
-2. Create an empty Worker, so that the token can be limited to it. Go to **Workers & Pages > Create application**, choose the **Hello World** option, name it exactly `skimapper` and select **Deploy**. Don't connect a Git provider. The first publish replaces it.
-3. Copy the account ID from **Workers & Pages > Account Details > Account ID**.
-4. Create the token, which lets the workflow deploy to that Worker. Go to **Manage account > Account API tokens > Create token**, and select **Start from scratch**. Set the scope to **Specified Workers**, choose `skimapper`, and give it the **Editor** role. Under **Token expiration**, choose **1 year**. Then select **Review token** and **Create token**. It can't delete the Worker or reach anything else in the account.
+2. Check the account's name, because the workflow's logs are public and could show it. Go to **Manage account > Configurations**. By default the name has your email address in it. If **Account Name** has an email address or a personal name, select **Change Name**, enter something neutral such as `SkiMapper` and select **Save**.
+3. Create an empty Worker, so that the token can be limited to it. Go to **Workers & Pages > Create application**, choose the **Hello World** option, name it exactly `skimapper` and select **Deploy**. Don't connect a Git provider. The first publish replaces it.
+4. Copy the account ID from **Workers & Pages > Account Details > Account ID**.
+5. Create the token, which lets the workflow deploy to that Worker. Go to **Manage account > Account API tokens > Create token**, and select **Start from scratch**. Set the scope to **Specified Workers**, choose `skimapper`, and give it the **Editor** role. Under **Token expiration**, choose **1 year**. Then select **Review token** and **Create token**. It can't delete the Worker or reach anything else in the account.
 
 In this repository on GitHub:
 
-5. Go to **Settings > Environments > New environment**, name it `production` and select **Configure environment**.
-6. Select **Required reviewers** and add yourself. Leave **Prevent self-review** off, or you couldn't approve your own runs. Deselect **Allow administrators to bypass configured protection rules**. Select **Save protection rules**.
-7. Under **Deployment branches**, choose **Selected branches and tags**, then add a rule for the branch `main`.
-8. Under **Environment secrets**, add `CLOUDFLARE_API_TOKEN` with the token. Don't add it as a repository secret, because those don't wait for approval.
-9. Under **Environment variables**, add `CLOUDFLARE_ACCOUNT_ID` with the account ID.
+6. Go to **Settings > Environments > New environment**, name it `production` and select **Configure environment**.
+7. Select **Required reviewers** and add yourself. Leave **Prevent self-review** off, or you couldn't approve your own runs. Deselect **Allow administrators to bypass configured protection rules**. Select **Save protection rules**.
+8. Under **Deployment branches**, choose **Selected branches and tags**, then add a rule for the branch `main`.
+9. Under **Environment secrets**, add `CLOUDFLARE_API_TOKEN` with the token. Don't add it as a repository secret, because those don't wait for approval.
+10. Add `CLOUDFLARE_ACCOUNT_ID` there too, with the account ID. It isn't a password, but as a secret it is hidden in the public logs.
 
 When the token expires, create another and replace the secret.
 
@@ -449,7 +453,7 @@ If a run fails, its summary or log says what to fix:
 | Resorts need a new base map | Start again with a date. If the build is gone, give a newer one |
 | A version in the release is damaged, or is online but not in the release | Nothing can be published until the release has it back. Look at the release's recent changes |
 | The Publish job failed | The summary says which step failed and what is live. After fixing the cause, **Re-run failed jobs** is safe |
-| The first deployment was refused | The token has expired or has too little access |
+| The first deployment was refused | The old site is still live. If the token has expired, create another and replace the secret. If not, give it the next smallest access that works, and correct step 5 of [the setup](#set-up-publishing) |
 
 #### Undo a publish
 

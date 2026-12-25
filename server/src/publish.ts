@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { appendFile, copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { parseArgs } from "node:util";
+import { parseArgs, stripVTControlCharacters } from "node:util";
 import { pack, unpack } from "./archive.ts";
 import { parseList, readLiveList } from "./live-list.ts";
 import { prepareSite, resortIds } from "./prepare-site.ts";
@@ -225,8 +225,17 @@ export async function keep(publish: Publish, release: Release, print: Print): Pr
   }
 }
 
+/**
+ * Returns the lines that say why Wrangler failed. It can also print the account's name, which often has an email address
+ * in it, and the workflow's log is public.
+ */
+export function deployErrors(output: string): string[] {
+  return stripVTControlCharacters(output).split("\n").map((line) => line.trim())
+    .filter((line) => line.includes("[ERROR]") || /\[code: \d+\]$/.test(line));
+}
+
 /** The steps of the publish job that can fail, in order, by their IDs in the workflow. */
-const STEPS: Record<string, string> = {
+export const STEPS: Record<string, string> = {
   setup: "Check the Cloudflare settings",
   live: "Read the live list again",
   keep: "Keep the new versions in the release",
@@ -241,20 +250,24 @@ const RETRY = "To carry on, fix the cause and choose **Re-run failed jobs**.";
 /** Says in Markdown which step failed and what is online. [steps] is the workflow's `steps` context. */
 export function explainFailure(steps: Record<string, { outcome: string; outputs?: Record<string, string> }>): string {
   const outcome = (id: string) => steps[id]?.outcome;
-  const failed = Object.keys(STEPS).find((id) => ["failure", "cancelled"].includes(outcome(id) ?? ""));
+  const isBad = (id: string) => ["failure", "cancelled"].includes(outcome(id) ?? "");
+  const failed = Object.keys(STEPS).find(isBad);
   let live: string;
   if (outcome("list") === "success" || steps.live?.outputs?.list === "new") {
     live = "**The new list is live.** If the site is wrong, undo it: in Cloudflare, go to **Workers & Pages > skimapper > " +
       "Deployments**, and roll back to the last version whose message ends with \"files, old list\". " +
       `If Cloudflare was only slow to update, choose **Re-run failed jobs** to check again.`;
-  } else if (outcome("list") === "failure" || outcome("list") === "cancelled") {
+  } else if (isBad("list")) {
     live = `**The new files are live. The new list may be too**, so look at the address. ${RETRY}`;
   } else if (outcome("files") === "success") {
     live = `**The new files are live, but the list hasn't changed**, so phones don't use them yet. ${RETRY}`;
-  } else if (outcome("files") === "failure" || outcome("files") === "cancelled") {
+  } else if (isBad("files")) {
     live = `**The list hasn't changed.** The old site should still be live. ${RETRY}`;
+  } else if (isBad("live")) {
+    live = "**This attempt changed nothing online**, but an earlier one may have, and what is live couldn't be confirmed. " +
+      "The error above says why. If the site couldn't be reached, choose **Re-run failed jobs**. If the list has changed, start a new run.";
   } else {
-    live = `**Nothing online has changed.** ${RETRY}`;
+    live = `**This attempt changed nothing online.** ${RETRY}`;
   }
   return `## Not finished\n\nThe step that failed: ${failed === undefined ? "see the log" : STEPS[failed]}.\n\n${live}`;
 }
@@ -289,6 +302,7 @@ async function main(): Promise<void> {
       "first-publish": { type: "string", default: "false" },
       "recut-all": { type: "string", default: "false" },
       "job-output": { type: "string" },
+      "deploy-output": { type: "string" },
     },
   });
   const data = resolve(values.data);
@@ -297,6 +311,11 @@ async function main(): Promise<void> {
     return console.log("No resort has uncertain IDs");
   }
   if (step === "explain-failure") return give("GITHUB_STEP_SUMMARY", explainFailure(JSON.parse(environment("STEPS"))));
+  if (step === "deploy-errors") {
+    if (values["deploy-output"] === undefined) throw new SiteError(["Give the file with Wrangler's output with --deploy-output"]);
+    const lines = deployErrors(await readFile(values["deploy-output"], "utf8"));
+    return console.log([...lines, "Wrangler couldn't deploy. The rest of its output is left out, because this log is public"].join("\n"));
+  }
   if (values.folder === undefined) throw new SiteError(["Give the folder to work in with --folder"]);
   const publish = new Publish(resolve(values.folder));
   switch (step) {
@@ -324,7 +343,7 @@ async function main(): Promise<void> {
     case "keep":
       return keep(publish, await Release.read(repository()), console.log);
     default:
-      throw new SiteError(["Give a step: check-ids, restore, finish, check-live, keep or explain-failure"]);
+      throw new SiteError(["Give a step: check-ids, restore, finish, check-live, keep, deploy-errors or explain-failure"]);
   }
 }
 

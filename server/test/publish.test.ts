@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { suite, test } from "node:test";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { pack, unpack } from "../src/archive.ts";
-import { checkIds, explainFailure, finish, keep, Publish, restore, whichListIsLive } from "../src/publish.ts";
+import { checkIds, deployErrors, explainFailure, finish, keep, Publish, restore, whichListIsLive } from "../src/publish.ts";
 import { Release, type Repository } from "../src/release.ts";
 import { contents, listen, PretendSite, repository, Workspace, write } from "./support.ts";
 
@@ -84,8 +84,8 @@ class Publishing {
     return publishing;
   }
 
-  resort(id: string, name?: string): void {
-    this.workspace.resort(id, name);
+  resort(id: string, name?: string, baseMap?: string): void {
+    this.workspace.resort(id, name, baseMap);
     write(join(this.workspace.folders.data, id, "report.txt"), NO_PAIRS);
   }
 
@@ -153,10 +153,16 @@ suite("a publish", () => {
     await publishing.publishFirst();
     const before = new Map(publishing.online.files);
     publishing.resort("one", "Corrected");
+    // The same list, but not as this code would write it.
+    const oldList = Buffer.from(JSON.stringify(JSON.parse(publishing.liveList.toString())));
+    assert.notDeepEqual(oldList, publishing.liveList);
+    publishing.online.files.set("v1/resorts.json", oldList);
+    before.set("v1/resorts.json", oldList);
 
     const publish = await publishing.restore();
     const { summary, changed } = await publishing.finish(publish);
     assert.equal(changed, true);
+    assert.deepEqual(readFileSync(publish.oldList), oldList);
     const files = contents(publish.site);
     for (const [path, bytes] of before) assert.deepEqual(files.get(path), bytes, path);
     assert.equal(files.size, before.size + 5);
@@ -202,6 +208,23 @@ suite("a publish", () => {
     await publishing.publishFirst();
     await publishing.restore({ recutAll: true });
     assert.ok(!existsSync(publishing.baseMaps));
+    await publishing.restore();
+    assert.deepEqual([...contents(publishing.baseMaps)], [["one.pmtiles", Buffer.from("A base map")]]);
+  });
+
+  test("uses the base map from the version in the live list after a rollback, not from the newest one", async () => {
+    const publishing = await Publishing.start("one");
+    await publishing.publishFirst();
+    const oldList = publishing.liveList;
+    publishing.resort("one", undefined, "A bad base map");
+    const publish = await publishing.restore();
+    await publishing.finish(publish);
+    await publishing.approve(publish);
+    assert.equal(publishing.github.assets.length, 2);
+    await publishing.restore();
+    assert.deepEqual([...contents(publishing.baseMaps)], [["one.pmtiles", Buffer.from("A bad base map")]]);
+
+    publishing.online.files.set("v1/resorts.json", oldList);
     await publishing.restore();
     assert.deepEqual([...contents(publishing.baseMaps)], [["one.pmtiles", Buffer.from("A base map")]]);
   });
@@ -254,6 +277,9 @@ suite("restoring stops", () => {
     const publishing = await published();
     publishing.github.keep("one-0123456789abcdef.tar.gz", publishing.github.assets[0]!.bytes);
     await assert.rejects(publishing.restore(), /isn't in one\/0123456789abcdef\//);
+    const files = [...unpack(publishing.github.assets[0]!.bytes)];
+    publishing.github.assets[1]!.bytes = pack(new Map(files.map(([path, bytes]) => [path.replace(/^one\/[^/]+/, "one/0123456789abcdef"), bytes])));
+    await assert.rejects(publishing.restore(), /manifest.json has version/);
     publishing.github.assets[1]!.name = "notes.txt";
     await assert.rejects(publishing.restore(), /"notes.txt" in the release: its name isn't a resort and a version/);
   });
@@ -421,8 +447,8 @@ test("a failure says which step it was and what is live", () => {
   const skipped = { outcome: "skipped" };
   const old = { outcome: "success", outputs: { list: "old" } };
   for (const [steps, step, live] of [
-    [{ live: failed, keep: skipped }, "Read the live list again", "Nothing online has changed"],
-    [{ live: old, keep: failed, files: skipped, list: skipped }, "Keep the new versions", "Nothing online has changed"],
+    [{ live: failed, keep: skipped }, "Read the live list again", "what is live couldn't be confirmed"],
+    [{ live: old, keep: failed, files: skipped, list: skipped }, "Keep the new versions", "This attempt changed nothing online"],
     [{ live: old, keep: passed, files: failed, list: skipped }, "Deploy the files with the old list", "The list hasn't changed"],
     [{ live: old, files: passed, "check-files": failed, list: skipped }, "Check the files", "the list hasn't changed"],
     [{ live: old, files: passed, "check-files": passed, list: failed }, "Deploy the new list", "The new list may be too"],
@@ -432,6 +458,34 @@ test("a failure says which step it was and what is live", () => {
     const text = explainFailure(steps as any);
     assert.ok(text.includes(`The step that failed: ${step}`) && text.includes(live), text);
   }
+});
+
+test("a refused deployment shows only its error lines, not whose account it is", () => {
+  // From Wrangler 4.177.0, with a pretend Cloudflare that refuses the token.
+  const output = `
+\x1b[31m✘ \x1b[41;31m[\x1b[41;97mERROR\x1b[41;31m]\x1b[0m \x1b[1mA request to the Cloudflare API (/accounts/0123/workers/services/skimapper) failed.\x1b[0m
+
+  Authentication error [code: 10000]
+
+
+📎 It looks like you are authenticating Wrangler via a custom API token set in an environment variable.
+Please ensure it has the correct permissions for this operation.
+
+Getting User settings...
+👋 You are logged in with an Account API Token, associated with the account Someone@example.com's Account.
+┌───────────────────────────────┬────────────┐
+│ Account Name                  │ Account ID │
+├───────────────────────────────┼────────────┤
+│ Someone@example.com's Account │ 0123       │
+└───────────────────────────────┴────────────┘
+🎢 Membership roles in "Someone@example.com's Account": Contact account super admin to change your permissions.
+- Super Admin
+`;
+  assert.deepEqual(deployErrors(output), [
+    "✘ [ERROR] A request to the Cloudflare API (/accounts/0123/workers/services/skimapper) failed.",
+    "Authentication error [code: 10000]",
+  ]);
+  assert.deepEqual(deployErrors("👋 You are logged in\n"), []);
 });
 
 test("the command gives GitHub Actions its results, and exits with an error if it fails", async () => {

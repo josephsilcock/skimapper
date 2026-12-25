@@ -118,22 +118,23 @@ Put these steps in `docs/development.md` too. The menu names are from Cloudflare
 **Once, in Cloudflare:**
 
 1. Check that two-factor sign-in is on for the account.
-2. Create an empty Worker, so that the token can be limited to it. Go to **Workers & Pages > Create application**, choose the **Hello World** option, name it exactly `skimapper` and select **Deploy**. Don't connect a Git provider. The first publish replaces it.
-3. Copy the account ID from **Workers & Pages > Account Details > Account ID**.
-4. Create the token. Go to **Manage account > Account API tokens > Create token**, and select **Start from scratch**. Set the scope to **Specified Workers**, choose `skimapper`, and give it the **Editor** role. Under **Token expiration**, choose **1 year**. Then select **Review token** and **Create token**. This token can deploy to that Worker, but can't delete it or reach anything else in the account.
+2. Check the account's name, because the workflow's logs are public and could show it. Go to **Manage account > Configurations**. By default the name has your email address in it. If **Account Name** has an email address or a personal name, select **Change Name**, enter something neutral such as `SkiMapper` and select **Save**.
+3. Create an empty Worker, so that the token can be limited to it. Go to **Workers & Pages > Create application**, choose the **Hello World** option, name it exactly `skimapper` and select **Deploy**. Don't connect a Git provider. The first publish replaces it.
+4. Copy the account ID from **Workers & Pages > Account Details > Account ID**.
+5. Create the token. Go to **Manage account > Account API tokens > Create token**, and select **Start from scratch**. Set the scope to **Specified Workers**, choose `skimapper`, and give it the **Editor** role. Under **Token expiration**, choose **1 year**. Then select **Review token** and **Create token**. This token can deploy to that Worker, but can't delete it or reach anything else in the account.
 
 **Once, in GitHub:**
 
-5. Go to **Settings > Environments > New environment**, name it `production` and select **Configure environment**.
-6. Select **Required reviewers** and add yourself. Leave **Prevent self-review** off, or you couldn't approve your own runs. Deselect **Allow administrators to bypass configured protection rules**. Select **Save protection rules**.
-7. Under **Deployment branches**, choose **Selected branches and tags**, then add a rule for the branch `main`.
-8. Under **Environment secrets**, add `CLOUDFLARE_API_TOKEN` with the token. Don't add it as a repository secret, because those don't wait for approval.
-9. Under **Environment variables**, add `CLOUDFLARE_ACCOUNT_ID` with the account ID.
+6. Go to **Settings > Environments > New environment**, name it `production` and select **Configure environment**.
+7. Select **Required reviewers** and add yourself. Leave **Prevent self-review** off, or you couldn't approve your own runs. Deselect **Allow administrators to bypass configured protection rules**. Select **Save protection rules**.
+8. Under **Deployment branches**, choose **Selected branches and tags**, then add a rule for the branch `main`.
+9. Under **Environment secrets**, add `CLOUDFLARE_API_TOKEN` with the token. Don't add it as a repository secret, because those don't wait for approval.
+10. Add `CLOUDFLARE_ACCOUNT_ID` there too, with the account ID. It isn't a password, but as a secret it is hidden in the public logs.
 
 **For each publish:**
 
-10. Go to **Actions > Publish resorts > Run workflow**, on `main`. The first time, tick `first_publish` and give a recent `base_map_date`.
-11. Read the summary. If it is right, select **Review deployments**, choose `production` and select **Approve and deploy**. **Reject** publishes nothing.
+11. Go to **Actions > Publish resorts > Run workflow**, on `main`. The first time, tick `first_publish` and give a recent `base_map_date`.
+12. Read the summary. If it is right, select **Review deployments**, choose `production` and select **Approve and deploy**. **Reject** publishes nothing.
 
 **To undo one:** in Cloudflare, go to **Workers & Pages > skimapper > Deployments**. Open the three-dot menu beside the version and select **Rollback**.
 
@@ -170,7 +171,7 @@ The code can merge once 1 to 6 pass, with the status `built`. Don't set `qa-pass
 ### Non-functional needs
 
 - **Cost.** Nothing. Cloudflare doesn't charge for static files, GitHub Actions is free for public repositories, and so are releases. Don't add R2, a paid plan or another service.
-- **Security.** As in criterion 1. Checkout doesn't keep its credentials. Only the step that writes to the release gets GitHub's token in job 2. Use the Wrangler version in `server/package-lock.json`, installed with `npm ci`, and not `cloudflare/wrangler-action`. Treat kept archives as untrusted: refuse links and paths that leave the folder. Keep the account ID out of the repository.
+- **Security.** As in criterion 1. Checkout doesn't keep its credentials. Only the step that writes to the release gets GitHub's token in job 2. Use the Wrangler version in `server/package-lock.json`, installed with `npm ci`, and not `cloudflare/wrangler-action`. Treat kept archives as untrusted: refuse links and paths that leave the folder. Keep the account ID out of the repository. The workflow's logs are public, so show only the error lines from Wrangler's output, which can include the account's name.
 - **Speed.** Each job takes under 15 minutes for three resorts, not counting the wait for approval, and has a time limit.
 - **Privacy.** Wrangler's usage reporting and the Worker's request logging stay off. Set `workers_dev` to true and `preview_urls` to false in `server/wrangler.jsonc`, so that there is only one public address.
 - **Licences.** Each package keeps its licence files and credit, both online and in the release.
@@ -191,6 +192,6 @@ The code can merge once 1 to 6 pass, with the status `built`. Don't set `qa-pass
 - **Undo is in Cloudflare's dashboard**, not a second workflow, because it is one click and works when GitHub doesn't. Cloudflare can roll back to the last 100 versions.
 - **The Editor role is enough** for Wrangler to deploy static files to a Worker that exists. Cloudflare says it covers `wrangler deploy`, but doesn't mention static files or the `workers.dev` setting. If the first deployment is refused, nothing changes online. Then give the token the next smallest access that works, and correct the instructions.
 - **A rollback brings back that version's static files.** Cloudflare's documentation implies this, and criterion 8 checks it.
-- **The first publish cuts new base maps**, because the ones made for feature 023 are only on a computer. Their place names aren't checked for missing characters. The earlier ones were checked by hand and a few days' difference is unlikely to matter.
+- **The first publish cuts new base maps**, because the ones made for feature 023 are only on a computer. If the font can't draw one of their place names, job 1 stops, because of [feature 031](031-name-characters.md).
 - **One approval covers both deployments** and the release, because they are one publish.
 - **Checking every old version each time is fine** while there are few. If it gets slow, check only their manifests.

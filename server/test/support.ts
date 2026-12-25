@@ -29,13 +29,13 @@ export class Workspace {
   }
 
   /** Makes a resort and its package, as the resort job would. */
-  resort(id: string, name = "Test Mountain"): void {
+  resort(id: string, name = "Test Mountain", baseMap = "A base map"): void {
     const example = JSON.parse(readFileSync(join(examples, "resort/valid/every-field.json"), "utf8"));
     const resort = JSON.stringify({ ...example, name });
     write(join(this.folders.data, id, "settings.json"), "{}");
     write(join(this.folders.data, id, "resort.json"), resort);
     write(this.packaged(id, "resort.json"), resort);
-    write(this.packaged(id, "basemap.pmtiles"), "A base map");
+    write(this.packaged(id, "basemap.pmtiles"), baseMap);
     write(this.packaged(id, "style.json"), "{}");
     write(this.packaged(id, "sprites/sprite@2x.png"), "An icon");
     this.manifest(id);
