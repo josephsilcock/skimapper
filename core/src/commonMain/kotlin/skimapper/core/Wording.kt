@@ -27,6 +27,7 @@ object Wording {
     const val SEARCH_PROMPT = "Type the name of a run or lift."
     const val CANCEL = "Cancel"
     const val CLEAR = "Clear"
+    internal const val SELECTION_CLEARED = "Selection cleared."
 
     const val FROM = "From"
     const val TO = "To"
@@ -35,6 +36,7 @@ object Wording {
     internal const val HARDEST_RUNS = "Hardest runs"
     internal const val NO_LIMIT = "No limit"
     const val CLEAR_ROUTE = "Clear route"
+    internal const val ROUTE_CLEARED = "Route cleared."
     internal const val FINDING_ROUTE = "Finding a route…"
     internal const val NO_ROUTE = "No route found. Try another start or end."
     internal const val SAME_PLACE = "The start and end are the same place."

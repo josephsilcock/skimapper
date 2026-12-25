@@ -27,6 +27,8 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -45,14 +47,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -71,6 +76,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import skimapper.core.Clearing
 import skimapper.core.ElementId
 import skimapper.core.KeyEntry
 import skimapper.core.KeyLine
@@ -141,18 +147,18 @@ private fun ResortWithSearch(
     onLocation: ((LocationState) -> LocationState) -> Unit,
 ) {
     val list = rememberLazyListState()
-    val chosen = remember { FocusRequester() }
+    val chosen = remember { Destination() }
     var wasJustChosen by remember { mutableStateOf(false) }
     LaunchedEffect(search.choice) {
         if (wasJustChosen) {
             wasJustChosen = false
             list.scrollToItem(0)
             // "Your location" can fill a small screen, and TalkBack can only be moved to something that is on it.
-            val route = if (search.selected == null && location.rows.isNotEmpty()) 1 else 0
-            if (list.layoutInfo.visibleItemsInfo.none { it.index == route }) list.scrollToItem(route)
-            chosen.requestFocus() // Moves TalkBack there.
+            if (search.selected == null) list.showRoute()
+            chosen.focus.requestFocus() // Moves TalkBack there.
         }
     }
+    ClearingAnnouncement(search.clearing, list, chosen)
 
     ResortView(resort, search, onSearch, location, onLocation, list, chosen)
     if (search.isOpen) {
@@ -175,7 +181,7 @@ private fun ResortView(
     location: LocationState,
     onLocation: ((LocationState) -> LocationState) -> Unit,
     list: LazyListState,
-    chosen: FocusRequester,
+    chosen: Destination,
 ) {
     var mapState by remember(resort) { mutableStateOf(MapState.LOADING) }
     var drawn by remember(resort) { mutableStateOf(emptySet<String>()) }
@@ -188,7 +194,12 @@ private fun ResortView(
     Column(Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
         OutlinedButton(
             { onSearch(search.opened()) },
-            Modifier.fillMaxWidth().padding(16.dp, 4.dp).heightIn(min = 48.dp).testTag(ElementId.SEARCH),
+            Modifier
+                .takesFocus(chosen, search, ElementId.SEARCH)
+                .fillMaxWidth()
+                .padding(16.dp, 4.dp)
+                .heightIn(min = 48.dp)
+                .testTag(ElementId.SEARCH),
         ) {
             Text(Wording.SEARCH, Modifier.weight(1f))
         }
@@ -223,17 +234,10 @@ private fun ResortView(
         )
         HorizontalDivider()
         LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag(ElementId.LIST), list) {
-            search.selected?.let { selected ->
-                heading(Wording.SELECTED_HEADING)
-                item { ListRowView(selected, Modifier.takesFocus(chosen, search, selected.id)) }
-                item {
-                    TextButton(
-                        { onSearch(search.cleared()) },
-                        Modifier.padding(start = 4.dp).testTag(ElementId.CLEAR),
-                    ) { Text(Wording.CLEAR) }
-                }
-            }
-            if (location.rows.isNotEmpty()) item { LocationSection(location) }
+            // These items stay when there is nothing in them. If the route's item moved, Compose would make it again,
+            // and TalkBack would announce the route again.
+            item { search.selected?.let { SelectedSection(it, search, onSearch, chosen) } }
+            item { if (location.rows.isNotEmpty()) LocationSection(location) }
             // One item, because TalkBack can only be moved to something in an item that is on the screen.
             item { RouteChoices(search, onSearch, chosen) }
             rows(search.route.steps)
@@ -251,12 +255,69 @@ private fun ResortView(
     }
 }
 
-/** Lets [chosen] move TalkBack to the element with this [id], if it is the one that shows the last choice. */
-private fun Modifier.takesFocus(chosen: FocusRequester, search: SearchState, id: String): Modifier =
-    if (search.choice?.elementId == id) focusRequester(chosen).focusable() else this
+/** Where TalkBack should go. */
+private class Destination {
+    val focus = FocusRequester()
+    val position = BringIntoViewRequester()
+}
+
+/** Says what was cleared to someone using a screen reader, and shows [control] and moves TalkBack to it. */
+@Composable
+private fun ClearingAnnouncement(clearing: Clearing?, list: LazyListState, control: Destination) {
+    val view = LocalView.current
+    // The phone can be turned after something was cleared, which starts this again.
+    var last by remember { mutableStateOf(clearing) }
+    LaunchedEffect(clearing) {
+        if (clearing === last) return@LaunchedEffect
+        last = clearing
+        if (clearing == null) return@LaunchedEffect
+        @Suppress("DEPRECATION") // A live region would stay silent when the same thing is cleared again.
+        view.announceForAccessibility(clearing.announcement)
+        withFrameNanos {} // Until the list has been laid out without what was cleared.
+        if (clearing.elementId == ElementId.ROUTE_START) {
+            list.showRoute() // The list may no longer have it, because it is shorter without its ends.
+            // Its top first, in case it is taller than the list.
+            control.position.bringIntoView(Rect(0f, 0f, 1f, 1f))
+            control.position.bringIntoView()
+        }
+        control.focus.requestFocus()
+    }
+}
+
+/** Lets [chosen] move TalkBack to the element with this [id], if it is where the last choice or clearing leads. */
+private fun Modifier.takesFocus(chosen: Destination, search: SearchState, id: String): Modifier =
+    if ((search.clearing?.elementId ?: search.choice?.elementId) == id) {
+        bringIntoViewRequester(chosen.position).focusRequester(chosen.focus).focusable()
+    } else {
+        this
+    }
+
+private const val ROUTE_ITEM = 2
+
+/** Scrolls to the item with the route's ends, unless some of it is in view. */
+private suspend fun LazyListState.showRoute() {
+    if (layoutInfo.visibleItemsInfo.none { it.index == ROUTE_ITEM }) scrollToItem(ROUTE_ITEM)
+}
 
 @Composable
-private fun RouteChoices(search: SearchState, onSearch: (SearchState) -> Unit, chosen: FocusRequester) {
+private fun SelectedSection(
+    selected: ListRow,
+    search: SearchState,
+    onSearch: (SearchState) -> Unit,
+    chosen: Destination,
+) {
+    Column {
+        Heading(Wording.SELECTED_HEADING)
+        ListRowView(selected, Modifier.takesFocus(chosen, search, selected.id))
+        TextButton(
+            { onSearch(search.cleared()) },
+            Modifier.padding(start = 4.dp).testTag(ElementId.CLEAR),
+        ) { Text(Wording.CLEAR) }
+    }
+}
+
+@Composable
+private fun RouteChoices(search: SearchState, onSearch: (SearchState) -> Unit, chosen: Destination) {
     val route = search.route
     // TalkBack misses a result that arrives while the menu is closing, so it gets it once it is back on the button.
     var isResultHeld by remember { mutableStateOf(false) }

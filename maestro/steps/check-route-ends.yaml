@@ -162,6 +162,20 @@ appId: io.github.josephsilcock.skimapper
       LABEL: "From, Bottom of Médran 2, Lift"
 - runFlow: check-route.yaml
 - scrollUntilVisible: { element: { id: route-start }, direction: UP, timeout: 60000, speed: 80 }
+
+# Clearing the route scrolls up to the start. The list is short enough in landscape for it to be out of view.
+- setOrientation: LANDSCAPE_LEFT
+- repeat:
+    times: 15
+    while: { notVisible: { id: clear-route } }
+    commands:
+      - swipe: { start: "50%,90%", end: "50%,75%", duration: 500 }
+# Otherwise most of the button can still be hidden, and miss its tap.
+- swipe: { start: "50%,90%", end: "50%,80%", duration: 500 }
+- assertNotVisible: { id: route-start }
 - tapOn: { id: clear-route }
-- assertVisible: { id: route-start, text: "From, Choose a start" }
+- extendedWaitUntil:
+    visible: { id: route-start, text: "From, Choose a start" }
+    timeout: 5000
 - assertNotVisible: { id: route-status }
+- setOrientation: PORTRAIT

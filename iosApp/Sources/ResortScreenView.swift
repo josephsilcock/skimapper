@@ -59,6 +59,10 @@ private struct ResortView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// The identifier of the element that VoiceOver is on, if it shows a choice.
     @AccessibilityFocusState private var focused: String?
+    @State private var listHeight: CGFloat = 0
+    @State private var startButtonHeight: CGFloat = 0
+    /// Tells VoiceOver what was cleared.
+    @State private var tellingCleared: Task<Void, Never>?
     /// Whether the route is being found for a new limit. VoiceOver stays on the limit's button then.
     @State private var isLimitNew = false
 
@@ -130,6 +134,7 @@ private struct ResortView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 4)
         .accessibilityIdentifier(ElementId.shared.SEARCH)
+        .accessibilityFocused($focused, equals: ElementId.shared.SEARCH)
     }
 
     @ViewBuilder private var map: some View {
@@ -174,6 +179,22 @@ private struct ResortView: View {
                             try? await Task.sleep(for: .milliseconds(100))
                         }
                         focused = choice?.elementId
+                    }
+                }
+                .onChange(of: search.clearing) { _, clearing in
+                    tellingCleared?.cancel()
+                    guard let clearing else { return }
+                    if clearing.elementId == ElementId.shared.ROUTE_START {
+                        reader.scrollTo(clearing.elementId, anchor: startButtonHeight > listHeight ? .top : nil)
+                    }
+                    tellingCleared = Task {
+                        // VoiceOver chooses an item of its own when the button goes, so wait until it has.
+                        try? await Task.sleep(for: .milliseconds(500))
+                        guard !Task.isCancelled else { return }
+                        var announcement = AttributedString(clearing.announcement)
+                        announcement.accessibilitySpeechAnnouncementPriority = .high
+                        AccessibilityNotification.Announcement(announcement).post()
+                        focused = clearing.elementId
                     }
                 }
                 .onChange(of: search.route.status) { _, status in
@@ -233,6 +254,7 @@ private struct ResortView: View {
             #endif
         }
         .listStyle(.plain)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
         .accessibilityIdentifier(ElementId.shared.LIST)
     }
 
@@ -240,6 +262,7 @@ private struct ResortView: View {
     private var routeChoices: some View {
         Group {
             routeButton(search.route.startButton) { search = search.openedForStart() }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { startButtonHeight = $0 }
             routeButton(search.route.endButton) { search = search.openedForEnd() }
             limitMenu
             if let status = search.route.status {
