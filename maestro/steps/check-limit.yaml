@@ -52,8 +52,9 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: { file: scroll-down-to.yaml, env: { ID: route-status, TEXT: "8 steps" } }
 - runFlow: copy-view.yaml
 - assertTrue: ${output.zoom == output.selectedZoom && output.centre == output.selectedCentre}
-# To the row above the button, because a button that is mostly hidden can count as visible and miss its tap.
+# A button behind the pinned heading can count as visible and miss its tap, so flick the list back to its top.
 - scrollUntilVisible: { element: { id: selected }, direction: UP, timeout: 60000, speed: 80 }
+- swipe: { from: { id: list }, direction: DOWN, duration: 100 }
 - assertVisible: { id: selected, text: "Combe, Run, Red \\(intermediate\\)" }
 - tapOn: { id: clear }
 - assertNotVisible: { id: selected }

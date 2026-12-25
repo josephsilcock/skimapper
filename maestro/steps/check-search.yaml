@@ -129,8 +129,9 @@ appId: io.github.josephsilcock.skimapper
 - scrollUntilVisible: { element: { id: diagnostic-zoom, text: "Zoom: 16.0" }, timeout: 60000, speed: 80 }
 
 # Clearing returns to the opening view.
-# To the row above the button, because a button that is mostly hidden can count as visible and miss its tap.
+# A button behind the pinned heading can count as visible and miss its tap, so flick the list back to its top.
 - scrollUntilVisible: { element: { id: selected }, direction: UP, timeout: 60000, speed: 80 }
+- swipe: { from: { id: list }, direction: DOWN, duration: 100 }
 - tapOn: { id: clear }
 - assertNotVisible: { id: selected }
 - assertNotVisible: { id: clear }
