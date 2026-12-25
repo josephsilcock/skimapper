@@ -182,7 +182,7 @@ The code can merge once 1 to 6 pass, with the status `built`. Don't set `qa-pass
 - Building resorts from newer OpenSkiData files in Actions. That stays on a computer, and its results reach `main` through a pull request.
 - Publishing automatically, or on a schedule.
 - A domain of our own. The free address is enough for testing, but buy a domain before the first app store release, because installed apps can't change the address they use.
-- Removing old versions. At today's sizes there is room for well over a thousand under Cloudflare's limit.
+- Removing old versions. The release has room for 1,000, which is fewer than Cloudflare's limit allows at today's sizes.
 - Live lift data, and fixing characters that the font doesn't have ([feature 031](031-name-characters.md)).
 
 ### Assumptions
