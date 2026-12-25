@@ -57,8 +57,11 @@ private struct ResortView: View {
     /// How many times the user has asked for their location.
     @State private var taps = 0
     @Environment(\.scenePhase) private var scenePhase
-    /// The identifier of the element that VoiceOver is on, if it shows a choice.
+    /// The identifier of the element that VoiceOver is on, if it is one that the app moves it to.
     @AccessibilityFocusState private var focused: String?
+    @State private var startRow = RowPosition()
+    /// Tells VoiceOver what was cleared.
+    @State private var tellingCleared: Task<Void, Never>?
     /// Whether the route is being found for a new limit. VoiceOver stays on the limit's button then.
     @State private var isLimitNew = false
 
@@ -130,6 +133,7 @@ private struct ResortView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 4)
         .accessibilityIdentifier(ElementId.shared.SEARCH)
+        .accessibilityFocused($focused, equals: ElementId.shared.SEARCH)
     }
 
     @ViewBuilder private var map: some View {
@@ -174,6 +178,24 @@ private struct ResortView: View {
                             try? await Task.sleep(for: .milliseconds(100))
                         }
                         focused = choice?.elementId
+                    }
+                }
+                .onChange(of: search.clearing) { _, clearing in
+                    tellingCleared?.cancel()
+                    guard let clearing else { return }
+                    let isRoute = clearing.elementId == ElementId.shared.ROUTE_START
+                    if isRoute { reader.scrollTo(clearing.elementId) }
+                    tellingCleared = Task {
+                        try? await Task.sleep(for: .milliseconds(100)) // Until the list has scrolled.
+                        guard !Task.isCancelled else { return }
+                        if isRoute { startRow.show() }
+                        // VoiceOver chooses an item of its own when the button goes, so wait until it has.
+                        try? await Task.sleep(for: .milliseconds(400))
+                        guard !Task.isCancelled else { return }
+                        var announcement = AttributedString(clearing.announcement)
+                        announcement.accessibilitySpeechAnnouncementPriority = .high
+                        AccessibilityNotification.Announcement(announcement).post()
+                        focused = clearing.elementId
                     }
                 }
                 .onChange(of: search.route.status) { _, status in
@@ -240,6 +262,7 @@ private struct ResortView: View {
     private var routeChoices: some View {
         Group {
             routeButton(search.route.startButton) { search = search.openedForStart() }
+                .background(RowMarker(position: startRow))
             routeButton(search.route.endButton) { search = search.openedForEnd() }
             limitMenu
             if let status = search.route.status {
@@ -316,6 +339,44 @@ private struct ResortView: View {
 private struct ListStart: Hashable {
     let choice: ObjectIdentifier?
     let taps: Int
+}
+
+/// Finds a row of the list. SwiftUI can scroll to a row, but leaves it under the pinned heading of its section.
+@MainActor
+private final class RowPosition {
+    fileprivate weak var marker: UIView?
+
+    /// Scrolls until the whole row is in view, or its top if there is no room for it all.
+    func show() {
+        guard let cell: UICollectionViewCell = marker?.container(), let list: UICollectionView = cell.container(),
+              let path = list.indexPath(for: cell) else { return }
+        let heading = list.layoutAttributesForSupplementaryElement(
+            ofKind: UICollectionView.elementKindSectionHeader,
+            at: IndexPath(item: 0, section: path.section)
+        )?.frame.height ?? 0
+        let top = cell.frame.minY - heading
+        if top < list.bounds.minY || cell.frame.maxY > list.bounds.maxY - list.adjustedContentInset.bottom {
+            list.contentOffset.y = top
+        }
+    }
+}
+
+private struct RowMarker: UIViewRepresentable {
+    let position: RowPosition
+
+    func makeUIView(context: Context) -> UIView {
+        let marker = UIView()
+        position.marker = marker
+        return marker
+    }
+
+    func updateUIView(_ marker: UIView, context: Context) {}
+}
+
+private extension UIView {
+    func container<Container: UIView>() -> Container? {
+        sequence(first: self, next: \.superview).lazy.compactMap { $0 as? Container }.first
+    }
 }
 
 struct ListRowView: View {
