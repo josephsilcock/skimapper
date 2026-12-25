@@ -1,4 +1,6 @@
 # Launches the app itself, and expects no limit. The places and routes match RouteFromLocationTest in the core.
+# The iPhone simulator sends a position only once, and no route starts from one over 60 seconds old. So the position is
+# set again before each step that looks for a route, about a metre away because the simulator ignores the same one.
 appId: io.github.josephsilcock.skimapper
 ---
 - setLocation: { latitude: 46.0931, longitude: 7.2508 }
@@ -44,6 +46,7 @@ appId: io.github.josephsilcock.skimapper
 - assertTrue: ${output.zoom == output.openingZoom && output.centre == output.openingCentre}
 
 # Part way down a run.
+- setLocation: { latitude: 46.09311, longitude: 7.2508 }
 - runFlow:
     file: choose-end.yaml
     env:
@@ -75,6 +78,7 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: { file: scroll-down-to.yaml, env: { ID: step-1, TEXT: "1\\. Combe, Run, Red \\(intermediate\\)" } }
 - runFlow: copy-view.yaml
 - assertTrue: ${output.zoom == output.routeZoom && output.centre == output.routeCentre}
+- setLocation: { latitude: 46.09361, longitude: 7.2336 }
 - runFlow: update-route.yaml
 - runFlow: { file: scroll-down-to.yaml, env: { ID: route-status, TEXT: "8 steps" } }
 - assertNotVisible: { id: route-moved }
@@ -83,6 +87,7 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: { file: scroll-down-to.yaml, env: { ID: step-8, TEXT: "8\\. Walk, About 20 metres" } }
 
 # The closest place has no route, but the next one does.
+- setLocation: { latitude: 46.0936, longitude: 7.2336 }
 - runFlow:
     file: choose-end.yaml
     env:
@@ -96,6 +101,7 @@ appId: io.github.josephsilcock.skimapper
     env: { ID: route-starts-at, TEXT: "Starts at Médran 4, Lift, About [23]0 metres away when this route was found" }
 
 # The end is right here.
+- setLocation: { latitude: 46.09361, longitude: 7.2336 }
 - runFlow:
     file: choose-end.yaml
     env:
@@ -117,6 +123,7 @@ appId: io.github.josephsilcock.skimapper
 - extendedWaitUntil:
     visible: { id: location-message, text: "No runs or lifts within 500 metres." }
     timeout: 30000
+- setLocation: { latitude: 46.09501, longitude: 7.2200 }
 - runFlow:
     file: choose-end.yaml
     env:
@@ -150,6 +157,7 @@ appId: io.github.josephsilcock.skimapper
 - extendedWaitUntil:
     visible: { id: location-nearest, text: "Nearest: Hattey, .*" }
     timeout: 30000
+- setLocation: { latitude: 46.09231, longitude: 7.2432 }
 - runFlow:
     file: choose-end.yaml
     env:
@@ -168,6 +176,7 @@ appId: io.github.josephsilcock.skimapper
 - extendedWaitUntil:
     visible: { id: location-nearest, text: "Nearest: Les Profs, .*" }
     timeout: 30000
+- setLocation: { latitude: 46.09431, longitude: 7.2485 }
 - runFlow:
     file: choose-end.yaml
     env:
@@ -175,6 +184,7 @@ appId: io.github.josephsilcock.skimapper
       TYPED: mayentzet
       RESULT: result-lift-mayentzet-bottom
       LABEL: "To, Bottom of Mayentzet, Lift"
+- setLocation: { latitude: 46.0943, longitude: 7.2485 }
 - runFlow:
     file: choose-limit.yaml
     env:
@@ -186,6 +196,7 @@ appId: io.github.josephsilcock.skimapper
       ID: route-status
       TEXT: "No route without runs harder than Red \\(intermediate\\)\\. There is one if you choose Black \\(advanced\\)\\."
 - assertNotVisible: { id: step-1 }
+- setLocation: { latitude: 46.09431, longitude: 7.2485 }
 - runFlow:
     file: choose-limit.yaml
     env:

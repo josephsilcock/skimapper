@@ -125,12 +125,14 @@ private struct ResortView: View {
         .onChange(of: location.state.announcement) { _, announcement in
             guard let announcement else { return }
             location.announced()
-            let isMoving = movingToChoice != nil
             Task {
-                // Moving VoiceOver to a new start would cut this short, so wait until it is reading that.
-                await movingToChoice?.value
                 var announcement = AttributedString(announcement)
-                if isMoving { announcement.accessibilitySpeechAnnouncementPriority = .low }
+                if let movingToChoice {
+                    // Moving VoiceOver to a new start would cut this short, so wait until it is reading that.
+                    await movingToChoice.value
+                    try? await Task.sleep(for: .milliseconds(500))
+                    announcement.accessibilitySpeechAnnouncementPriority = .low // Waits until it has read it.
+                }
                 AccessibilityNotification.Announcement(announcement).post()
             }
         }
