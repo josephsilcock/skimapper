@@ -84,7 +84,7 @@ The Maestro flow still passes on both apps with 0 network requests. It can't hea
 
 ### Assumptions
 
-- **Android needs this too.** TalkBack hasn't been tried after clearing, but the Android code neither announces anything nor moves TalkBack then. Both apps should behave the same whatever TalkBack does today. Record what it did before the change in the pull request if that is easy.
+- **Android needed this too.** Before this feature, TalkBack went to "Search runs and lifts" after both buttons and announced nothing.
 - After **Clear**, the search control is the best place because it is where the selection was made, and it is always on the screen. After **Clear route**, "From" is the first thing to fill in for another route.
 - An announcement is needed as well as the move. Reading "From, Choose a start" alone doesn't show that a chosen end was cleared, and reading "Search runs and lifts" says nothing about the selection.
 - The announcement doesn't describe where the map went, to keep it short.

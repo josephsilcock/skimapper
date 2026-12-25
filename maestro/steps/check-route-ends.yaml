@@ -136,8 +136,15 @@ appId: io.github.josephsilcock.skimapper
 - extendedWaitUntil:
     visible: { id: route-status, text: "8 steps" }
     timeout: 5000
+# Leaves the start partly under the heading, where it counts as visible but has to be scrolled into view.
+- swipe: { start: "50%,90%", end: "50%,83%", duration: 1000 }
 - tapOn: { id: clear-route }
 - assertVisible: { id: route-start, text: "From, Choose a start" }
+# Near its top, which only works if the heading doesn't cover it.
+- tapOn: { id: route-start, point: "50%,10%" }
+- assertVisible: { id: search-status, text: "Type the name of a run or lift." }
+- assertVisible: "Choose a start"
+- tapOn: { id: search-cancel }
 - assertVisible: { id: route-end, text: "To, Choose an end" }
 - assertNotVisible: { id: route-status }
 - assertNotVisible: { id: clear-route }
