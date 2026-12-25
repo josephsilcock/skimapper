@@ -14,6 +14,7 @@ Decided December 2026, when this file was merged.
 | Resort data | A Kotlin build job turns OpenSkiData into one versioned file per resort, plus a manifest listing them |
 | Base map | Protomaps extracts, stored with our own files |
 | Backend | One Cloudflare Worker in TypeScript. It serves the resort files and a small API for live lift data |
+| Published packages | The Worker serves them. One GitHub release in this repository, `resort-packages`, keeps every version, because each deployment replaces everything online |
 | Large files | Cloudflare R2, only if a file exceeds the Worker's 25 MiB limit |
 | Analytics | PostHog, EU region |
 | Error reporting | Sentry, EU region |
@@ -129,4 +130,4 @@ Everything above has a free tier that should cover an early version.
 - A domain we control is worth buying before launch, so that hosting can move without breaking installed apps.
 - The Worker's free plan allows 100,000 API requests a day and 10 ms of processing time for each. Waiting for a source doesn't count, but parsing a large web page might exceed it. Serving resort files is free and unlimited.
 - Sentry's free plan allows one user and 5,000 errors a month. PostHog's allows 1 million events a month.
-- We haven't confirmed whether Cloudflare or Sentry need a payment card to sign up.
+- Cloudflare's free plan didn't need a payment card. We haven't confirmed whether Sentry does.
