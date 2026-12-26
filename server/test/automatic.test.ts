@@ -177,17 +177,40 @@ suite("an automatic run", () => {
   });
 });
 
-/** Part of what to do for each reason, by how the reason starts. The rest are about the data. */
+/** What to do about `one` for each reason, by how the reason starts. The rest are about the data. */
 const ADVICE = {
-  "It couldn't be built": "If the source is wrong, correct it in OpenStreetMap. If not, change `resort-data/one/settings.json`",
-  "It has uncertain IDs": "Then add each entry to `sameAs` in `resort-data/one/settings.json`",
-  "Its package couldn't be made": "Fix what it says, as in [If it fails]",
-  "It is a new resort": "To add it, start a hand run",
-  "It is live, but it has no settings": "To stop offering it, start a hand run",
-  "Its settings aren't those": "Check the settings, then start a hand run",
-  "Other files in its package": "Check the new style, fonts, icons or base map, then start a hand run",
+  "It couldn't be built": "If the source is wrong, correct it in OpenStreetMap. If not, change `resort-data/one/settings.json`, merge that, " +
+    "then start a hand run with **Run workflow**.",
+  "It has uncertain IDs": "Each new run or lift may be an old one redrawn. Compare the two places. Then add each entry to `sameAs` in " +
+    "`resort-data/one/settings.json`, with `true` if they are the same or `false` if not, and why. Merge that, then start a hand run with **Run workflow**.",
+  "Its package couldn't be made": "Fix what it says, as in [If it fails](https://github.com/josephsilcock/skimapper/blob/main/docs/development.md#if-it-fails). " +
+    "Merge that, then start a hand run with **Run workflow**.",
+  "It is a new resort": "To add it, start a hand run with **Run workflow**. A new resort also needs `base_map_date`.",
+  "It is live, but it has no settings": "To stop offering it, start a hand run with **Run workflow**. If that isn't what you want, put its folder back.",
+  "Its settings aren't those": "Check the settings, then start a hand run with **Run workflow**. If the area has changed, it also needs `base_map_date`.",
+  "Other files in its package": "Check the new style, fonts, icons or base map, then start a hand run with **Run workflow**.",
 };
-const DATA_ADVICE = "If the changes are right, start a hand run with **Run workflow** and `one` in `resorts`";
+const DATA_ADVICE = "If the changes are right, start a hand run with **Run workflow** and `one` in `resorts`, read its summary and approve it. " +
+  "If they are wrong, correct them in OpenStreetMap or in the settings. Until then, do nothing.";
+
+/** The reasons that stop a hand run until something is fixed. */
+const BLOCKING = ["It couldn't be built", "It has uncertain IDs", "Its package couldn't be made"];
+/** The same as [ADVICE], for a resort that also has one of those reasons. */
+const BLOCKED_ADVICE = {
+  ...ADVICE,
+  "Its settings aren't those": "Check the settings. If the area has changed, the hand run also needs `base_map_date`.",
+  "Other files in its package": "Check the new style, fonts, icons or base map before you approve the hand run.",
+};
+const BLOCKED_DATA_ADVICE = "If the changes are wrong, correct them in OpenStreetMap or in the settings. " +
+  "If they are right, first fix what stops the resort being made, then include `one` in `resorts` in the hand run.";
+const FIX_ALL = "Fix everything that stops the resort being made before you start the hand run. It stops if anything is left.";
+
+function adviceFor(reasons: string[]): string[] {
+  const blocking = reasons.filter((reason) => BLOCKING.some((start) => reason.startsWith(start))).length;
+  const [known, data] = blocking > 0 ? [BLOCKED_ADVICE, BLOCKED_DATA_ADVICE] : [ADVICE, DATA_ADVICE];
+  const advice = reasons.map((reason) => Object.entries(known).find(([start]) => reason.startsWith(start))?.[1] ?? data);
+  return [...new Set(advice), ...(blocking > 1 ? [FIX_ALL] : [])];
+}
 
 suite("a resort is held back", () => {
   /** Checks that only `one` is held back, with these reasons, and that nothing else is lost. */
@@ -197,10 +220,9 @@ suite("a resort is held back", () => {
     assert.deepEqual([changed, heldBack], [false, ["one"]], summary);
     const [, section, next] = /### one\n\n([^]*?)\n\n\*\*What to do:\*\*\n\n((?:- .*\n)+)/.exec(summary)!;
     assert.deepEqual([...section!.matchAll(/^- \*\*(.*)\*\*$/gm)].map(([, reason]) => reason), reasons);
-    const advice = reasons.map((reason) => Object.entries(ADVICE).find(([start]) => reason.startsWith(start))?.[1] ?? DATA_ADVICE);
-    const lines = next!.trimEnd().split("\n");
-    assert.equal(lines.length, advice.length, next);
-    for (const [index, part] of advice.entries()) assert.ok(lines[index]!.includes(part), `${part} is missing from: ${lines[index]}`);
+    const advice = `${adviceFor(reasons).map((text) => `- ${text}`).join("\n")}\n`;
+    assert.equal(next, advice);
+    assert.ok(readFileSync(join(publish.reports, "held-back.md"), "utf8").endsWith(`**What to do:**\n\n${advice}`));
     assert.deepEqual(readFileSync(publish.newList), list);
     return summary;
   }
@@ -270,6 +292,49 @@ suite("a resort is held back", () => {
       publishing.workspace.manifest("one");
     }, "Its package couldn't be made", "Other files in its package aren't the same as the live ones");
     assert.match(summary, /26214401 bytes\. Cloudflare's limit is 26214400/);
+  });
+
+  test("without advice to start a hand run for changed data, if it can't be made", async () => {
+    const publishing = await published("one", "two");
+    const lifts = { problem: "Lifts were added", items: [] };
+    await assertHeldBack(publishing, () => {
+      publishing.outcomes.one = { failure: { message: "No" }, findings: [lifts, ...EASIER.findings!], report: madeUp("earlier", "report.txt") };
+    }, "It couldn't be built", "Lifts were added", "Runs became easier");
+
+    const uncertain = await published("one", "two");
+    const summary = await assertHeldBack(uncertain, () => {
+      uncertain.workspace.build("one", "later");
+      uncertain.workspace.package("one");
+      uncertain.outcomes.one = { findings: EASIER.findings };
+    }, "It has uncertain IDs: 1", "Runs became easier");
+    assert.ok(summary.includes('{ "old": "run-88dd5137088d", "new": "run-4076da3137a3", "same": TRUE_OR_FALSE, "reason": "WHY" }'), summary);
+
+    await assertHeldBack(uncertain, () => {
+      uncertain.workspace.build("one", "later");
+      uncertain.packageFailures.one = "The map can't draw every character";
+    }, "It has uncertain IDs: 1", "Its package couldn't be made", "Runs became easier");
+
+    const unpackaged = await published("one", "two");
+    await assertHeldBack(unpackaged, () => {
+      rename(unpackaged, "one");
+      unpackaged.outcomes.one = { findings: EASIER.findings };
+      unpackaged.packageFailures.one = "The map can't draw every character";
+    }, "Its package couldn't be made", "Runs became easier");
+  });
+
+  test("with advice for its own reasons, whatever is wrong with another resort", async () => {
+    const publishing = await published("one", "two");
+    const { summary } = await prepare(publishing, () => {
+      publishing.outcomes.two = { failure: { message: "No" }, findings: EASIER.findings, report: madeUp("earlier", "report.txt") };
+      rename(publishing, "one");
+      publishing.outcomes.one = { findings: EASIER.findings };
+    });
+    const next = [...summary.matchAll(/\*\*What to do:\*\*\n\n((?:- .*\n)+)/g)].map(([, text]) => text);
+    const list = (...reasons: string[]) => adviceFor(reasons).map((text) => `- ${text}\n`).join("");
+    assert.deepEqual(next, [
+      list("Runs became easier"),
+      list("It couldn't be built", "Runs became easier").replace("resort-data/one/", "resort-data/two/").replace("include `one`", "include `two`"),
+    ]);
   });
 
   test("with every reason, if there are several", async () => {

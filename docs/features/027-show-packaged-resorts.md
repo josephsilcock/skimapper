@@ -129,6 +129,6 @@ Check each on both iPhone and Android, unless it says otherwise. Use builds with
 
 - An app built today has whichever Verbier is live today, so two builds of one commit can differ. That is acceptable before the first store release, and features 007 and 008 replace it.
 - The trial may stay in Git, although generated resort data shouldn't be added. It is small, made by hand and never updated.
-- An overview is enough at the opening zoom. Names and icons that don't fit are hidden by the map until the user zooms in, as now.
+- An overview is enough at the opening zoom. Names that don't fit are hidden by the map until the user zooms in, as now. Lift icons weren't: the style drew all of them at every zoom, so at the opening zoom they would cover nearly all of the runs. The style now hides icons that don't fit below zoom 12, and draws them all from there.
 - The published resort file's format is one that the core on `main` can read. A new format is published beside the old one, as [Change a format](../development.md#change-a-format) says.
 - This wasn't split. Neither getting the package nor reading its area shows a skier anything alone.

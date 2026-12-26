@@ -592,6 +592,8 @@ This is always a hand run, which you approve.
 | Uncertain IDs, or a check that needs a setting | Change the settings, merge, then start a hand run |
 | A new or removed resort, changed settings, or new style, fonts or icons | Start a hand run. A new resort or a larger area also needs a base map date |
 
+If the resort also couldn't be made or has uncertain IDs, fix that first. Until then, a hand run that builds it stops, even if its other changes are right. If its package couldn't be made only because its area has changed, there is nothing else to fix: give the hand run a `base_map_date`.
+
 ##### Turn automatic updates on or off
 
 To turn them on the first time:
@@ -641,7 +643,7 @@ If an archive in the `resort-data` release is damaged or missing, put a good cop
 
 1. On GitHub, go to **Actions > Publish resorts** and open the newest run that has a `resort-data` artifact under **Artifacts**. Download it and unzip it. The archives are in `kept/` and `new/`. One in `new/` was added to the release only if that run's **Publish** job got as far as adding it in the step **Keep the new versions in the releases**. An automatic run does this without approval. An artifact has every archive from before that run deleted any, so for one that has been deleted since, open older runs until you find it.
 2. Find the archive with the name that the message gives. If a live version has no archive, the message can't give the last 16 digits, so look for the resort and version. Don't unpack it or rename it, because its name has a checksum of its contents.
-3. Edit the `resort-data` release. Delete the damaged archive, if there is one, attach the good one, and select **Update release**. If the whole release is gone, go to **Releases > Draft a new release** and make it again with the tag `resort-data`, and every archive from `kept/`, and from `new/` if that step added them. Attach them in the order given below. The release's title and text are in `DATA` in `server/publish/release.ts`. Clear **Set as the latest release**, then select **Publish release**.
+3. Edit the `resort-data` release. Delete the damaged archive, if there is one, attach the good one, and select **Update release**. If the whole release is gone, go to **Releases > Draft a new release** and make it again with the tag `resort-data`, and every archive from `kept/`, and from `new/` if that step added them. Attach them in the order given below. The release's title and text are in `DATA` in `server/publish/release.ts`. Tick the pre-release box below the description, which may say **This is a pre-release** or **Set as a pre-release**, so that GitHub can't mark the release as the latest. Then select **Publish release**.
 4. Start a new run. It checks every archive before it builds anything.
 
 The workflow tells which archive is newest by when it was attached. That matters for a resort that isn't live, or a version with several archives. It also affects which old ones are deleted, but never loses an ID. For those two cases, replace every later one for that resort too, in order: check that you have it from the artifact, then delete it from the release and attach it again.
@@ -751,7 +753,7 @@ It was made like this:
   The resort job's tests check that the packaged font can draw every place name in this base map that phones can load. See [Names and fonts](#names-and-fonts).
 
 - **The font** is from [protomaps/basemaps-assets](https://github.com/protomaps/basemaps-assets), commit `028c18f`. Its folder has no spaces in its name, because spaces would need escaping in file addresses.
-- **The lift icon** is [Maki](https://github.com/mapbox/maki)'s `aerialway`, commit `28e2a36`, on a white circle. `tools/lift-icon.svg` was drawn at 24 and 48 pixels.
+- **The lift icon** is [Maki](https://github.com/mapbox/maki)'s `aerialway`, commit `28e2a36`, on a white circle. `tools/lift-icon.svg` was drawn at 24 and 48 pixels. Below zoom 12 the map hides icons that don't fit, because on a whole resort they would cover the runs. The step is at a whole zoom because MapLibre works this setting out for each map tile, and tiles only have whole zooms.
 
 ## Things to know about MapLibre
 

@@ -2,6 +2,7 @@ package skimapper.job
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -13,6 +14,7 @@ import kotlin.io.path.exists
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
 import kotlin.io.path.readText
+import kotlin.io.path.writeText
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -178,6 +180,21 @@ class DownloadTest {
         assertEquals(1, workspace.run("download", "--if-needed"))
         assertEquals(emptyList(), requests)
         assertContains(workspace.output.last(), "try again after 2026-12-26T08:00:00Z")
+    }
+
+    @Test
+    fun stopsIfTheTimeOfTheLastDownloadCannotBeRead() {
+        workspace.settings("test", At(0, 0), At(0, 1000))
+        workspace.sources(emptyList(), emptyList())
+        val record = workspace.source.resolve("downloads.json")
+        val text = Json.encodeToString(Json.decodeFromString<DownloadRecord>(record.readText()).copy(lastAttempt = "yesterday"))
+        record.writeText(text)
+        for (command in listOf(listOf("download"), listOf("download", "--if-needed"), listOf("build"))) {
+            assertEquals(1, workspace.run(*command.toTypedArray()))
+            assertEquals(listOf("$record is damaged, so the time of the last download isn't known"), workspace.output)
+            assertEquals(text, record.readText())
+        }
+        assertEquals(emptyList(), requests)
     }
 
     @Test

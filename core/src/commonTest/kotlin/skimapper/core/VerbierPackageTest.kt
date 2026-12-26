@@ -260,6 +260,13 @@ class VerbierPackageTest {
     }
 
     @Test
+    fun liftIconsGiveWayToEachOtherWhenZoomedOutSoThatTheyDontHideTheRuns() {
+        val icons = style.getValue("layers").jsonArray.map { it.jsonObject }.single { it.getValue("id").jsonPrimitive.content == "lift-icons" }
+        val overlap = icons.getValue("layout").jsonObject.getValue("icon-allow-overlap")
+        assertEquals("""["step",["zoom"],false,12,true]""", overlap.toString())
+    }
+
+    @Test
     fun styleHasTheSourcesThatTheAppsFill() {
         val overlay = searchState(resort).overlay
         val sources = style.getValue("sources").jsonObject.keys

@@ -577,6 +577,35 @@ class BuildTest {
     }
 
     @Test
+    fun stopsIfAnythingFollowsTheEndOfAFile() {
+        built(listOf(run))
+        val before = contents(workspace.data.resolve("test"))
+        // Without the check, this would change the resort's files.
+        workspace.sources(listOf(sourceRun("Renamed", top, At(400, 500, 1150), bottom)), listOf(lift))
+        for (name in listOf(RUNS_FILE, LIFTS_FILE)) {
+            val file = workspace.source.resolve(name)
+            val good = file.readText()
+            for (extra in listOf("word", "}", Workspace.collection(emptyList()))) {
+                file.writeText(good + extra)
+                assertFails(workspace.run("build"), "$name isn't as expected, at feature 1: something follows the end")
+                assertEquals(before, contents(workspace.data.resolve("test")))
+            }
+            file.writeText(good)
+        }
+    }
+
+    @Test
+    fun acceptsOnlySpaceAfterTheEndOfAFile() {
+        build(listOf(run))
+        val file = workspace.source.resolve(RUNS_FILE)
+        val text = file.readText().trimEnd()
+        for (space in listOf("", " \t\r\n\n ")) {
+            file.writeText(text + space)
+            assertEquals(0, workspace.run("build"), workspace.output.joinToString("\n"))
+        }
+    }
+
+    @Test
     fun stopsIfAFieldIsNotAsExpected() {
         for ((bad, message) in listOf(
             run.without("difficulty") to "it has no difficulty",
