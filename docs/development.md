@@ -651,7 +651,7 @@ If no artifact has the archive any more:
 
 If automatic updates are on, [turn them off](#turn-automatic-updates-on-or-off) first, whichever kind of run the publish came from. If not, the next one could publish the same data again, because it passed the checks. Don't run the old run again either. Turn them back on once the data has been corrected.
 
-1. In Cloudflare, go to **Workers & Pages > skimapper > Deployments**. Find the version from the latest publish whose message ends with "files, old list", such as "Publish 12: files, old list". Open the three-dot menu beside it and select **Rollback**. It has the old list and every version in either list, so downloads under way still work.
+1. In Cloudflare, go to **Workers & Pages > skimapper > Deployments**. Find the version from the latest publish whose message ends with "files, old list", such as "Publish 12: files, old list". Open the three-dot menu beside it and select **Rollback**. It has the old list and every version in either list, so downloads under way still work. To go forward again, open the same menu beside the newer version. There it says **Promote version** instead.
 2. If the settings on `main` were at fault, correct them before publishing again. What the next publish starts from depends on the resort:
    - **Live after the rollback:** the files, ID list and base map of the live version, so a bad build or base map isn't used again. The resort is built again only if its settings differ from that version's, or if you name it in `resorts` or tick `build_all`.
    - **Any other**, such as one that the bad publish added: its newest data archive, which is the bad one. Correct its settings, name it in `resorts` or tick `build_all`, or the same build is published again.

@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -200,7 +200,7 @@ The code can merge once 1 to 6 pass, with the status `built`. Don't set `qa-pass
 
 Checked on 26 December 2026 from `main` at 350fcf1, from the logs of the three publish runs, the real address, and copies of the releases behind a pretend GitHub and site. Nothing was published, deployed or rolled back. Features [035](035-resort-data-out-of-git.md) and [037](037-keep-two-versions.md) have since changed what is kept, so it was judged against those.
 
-**Result: not fully tested.** Nothing failed. The status stays `built` because the rollback in criterion 8 couldn't be confirmed.
+**Result: passed.** The maintainer did the rollback in criterion 8 and confirmed it.
 
 | Criterion | Result | What was seen |
 |---|---|---|
@@ -211,8 +211,8 @@ Checked on 26 December 2026 from `main` at 350fcf1, from the logs of the three p
 | 5. Check command | Pass | It failed for a changed file, a missing file, a wrong list and wrong caching. The unknown address is covered by a test |
 | 6. Instructions | Pass | One out-of-date sentence is in [feature 045](045-small-data-polish.md) |
 | 7. First publish | Pass | GitHub records the maintainer's approval of all three runs, and each one's check of the real address passed. All three resorts download, with the right checksums |
-| 8. Second publish and rollback | **Not fully tested** | After [run 51961738459](https://github.com/josephsilcock/skimapper/actions/runs/51961738459), the list has the new versions, and every file of the old ones still downloads |
+| 8. Second publish and rollback | Pass | The rollback is described below. After [run 51961738459](https://github.com/josephsilcock/skimapper/actions/runs/51961738459), the list has the new versions, and every file of the old ones still downloads |
 
-**Not tested:** rolling back, rolling forward, and whether the instructions match what the maintainer saw. Pull request 30 says that they worked, but nothing that can be read afterwards shows it. To finish this, the maintainer only needs to confirm it.
+**Rolling back and forward:** the maintainer did both in Cloudflare on 26 December 2026. Pull request 30 says that every file that should have been online downloaded after each. The maintainer reported one difference: for going forward, the menu says **Promote version**, not **Rollback**. The guide didn't cover going forward, and now does.
 
 Also tried, with the pretend GitHub: failures at each upload, at the deletions and between the deployments. Running the job again always finished correctly. An older run that was approved late stopped without changing anything.
