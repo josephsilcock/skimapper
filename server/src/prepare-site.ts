@@ -1,15 +1,16 @@
-import { createHash } from "node:crypto";
-import { type Dirent, existsSync } from "node:fs";
-import { cp, lstat, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { type Format, formatProblems } from "./formats.ts";
+import { formatProblems } from "./formats.ts";
+import {
+  FILE_COUNT_LIMIT, filesIn, HEADERS_FILE, LIST_PATH, type ListedResort, type Manifest, manifestProblems, parse, quote,
+  SiteError,
+} from "./site.ts";
 
-/** Cloudflare's limits for a Worker's static assets. The second is the free plan's. */
+/** Cloudflare's limit for one of a Worker's static assets. */
 const FILE_SIZE_LIMIT = 26_214_400;
-const FILE_COUNT_LIMIT = 20_000;
 
-const HEADERS_FILE = "_headers";
 const HEADERS = `/*
   X-Content-Type-Options: nosniff
 /v1/packages/*
@@ -23,43 +24,10 @@ export interface Folders {
   site: string;
 }
 
-interface Area {
-  west: number;
-  south: number;
-  east: number;
-  north: number;
-}
-
-interface Manifest {
-  version: string;
-  files: Record<string, string>;
-  baseMapArea?: Area;
-}
-
-interface ListedResort {
-  id: string;
-  name: string;
-  country: string;
-  area: Area;
-  version: string;
-  size: number;
-  package: string;
-}
-
 interface CheckedPackage {
   listed: ListedResort;
   fileCount: number;
   isNew: boolean;
-}
-
-/** Problems to explain to the person running the command, without a stack trace. */
-class SiteError extends Error {
-  readonly problems: string[];
-
-  constructor(problems: string[]) {
-    super(problems.join("\n"));
-    this.problems = problems;
-  }
 }
 
 /** Adds the packages to the site and writes its list. If anything is wrong, it throws before it changes the site. */
@@ -85,16 +53,14 @@ export async function prepareSite(folders: Folders, print: (line: string) => voi
   const list = { formatVersion: 1, resorts: checked.map((resort) => resort.listed) };
   const added = checked.filter((resort) => resort.isNew);
   const siteFiles = existsSync(folders.site) ? await filesIn(folders.site) : new Map<string, number>();
-  // Cloudflare reads the headers file and doesn't publish it.
   siteFiles.delete(HEADERS_FILE);
-  const listPath = "v1/resorts.json";
-  siteFiles.delete(listPath);
+  siteFiles.delete(LIST_PATH);
   const fileCount = siteFiles.size + 1 + added.reduce((sum, resort) => sum + resort.fileCount, 0);
   if (fileCount > FILE_COUNT_LIMIT) {
     throw new SiteError([`The site would have ${fileCount} files. Cloudflare's limit is ${FILE_COUNT_LIMIT}`]);
   }
 
-  await writeSite(folders, added, listPath, `${JSON.stringify(list, null, 2)}\n`);
+  await writeSite(folders, added, `${JSON.stringify(list, null, 2)}\n`);
   for (const { listed, isNew } of checked) {
     print(`${listed.id}: version ${listed.version}, ${listed.size} bytes, ${isNew ? "new" : "already in the site"}`);
   }
@@ -105,7 +71,7 @@ function packageCommand(id?: string): string {
   return `./gradlew :resortJob:run --args="package${id === undefined ? "" : ` ${id}`}"`;
 }
 
-async function resortIds(data: string): Promise<string[]> {
+export async function resortIds(data: string): Promise<string[]> {
   if (!existsSync(data)) return [];
   return (await readdir(data)).filter((name) => existsSync(join(data, name, "settings.json"))).sort();
 }
@@ -138,17 +104,7 @@ async function checkPackage(folders: Folders, id: string): Promise<CheckedPackag
   const area = manifest.baseMapArea;
   if (area === undefined) throw new SiteError([`manifest.json has no baseMapArea. ${again}`]);
 
-  const problems: string[] = [];
-  const expected = new Map(Object.entries(manifest.files));
-  for (const path of sizes.keys()) {
-    if (path !== "manifest.json" && !expected.has(path)) problems.push(`${quote(path)} isn't in manifest.json`);
-  }
-  for (const [path, checksum] of expected) {
-    if (!sizes.has(path)) problems.push(`${quote(path)} is in manifest.json, but there is no such file`);
-    else if (sha256(await readFile(join(folder, path))) !== checksum) {
-      problems.push(`${quote(path)} doesn't match its checksum in manifest.json`);
-    }
-  }
+  const problems = await manifestProblems(manifest, new Set(sizes.keys()), (path) => readFile(join(folder, path)));
   if (problems.length > 0) throw new SiteError(problems);
 
   const listed: ListedResort = {
@@ -176,36 +132,6 @@ async function checkPackage(folders: Folders, id: string): Promise<CheckedPackag
   return { listed, fileCount: sizes.size, isNew };
 }
 
-/** Returns the size of each file by its path. Links are refused, because they can lead outside the folder. */
-async function filesIn(folder: string): Promise<Map<string, number>> {
-  const found = new Map<string, number>();
-  const problems: string[] = [];
-  async function look(entries: Dirent[], parent: string): Promise<void> {
-    for (const entry of entries) {
-      const path = `${parent}${entry.name}`;
-      if (entry.isDirectory()) await look(await readdir(join(folder, path), { withFileTypes: true }), `${path}/`);
-      else if (entry.isFile()) found.set(path, (await lstat(join(folder, path))).size);
-      else problems.push(`${quote(path)} is a link or a special file`);
-    }
-  }
-  if (!(await lstat(folder)).isDirectory()) throw new SiteError([`${folder} isn't a folder`]);
-  await look(await readdir(folder, { withFileTypes: true }), "");
-  if (problems.length > 0) throw new SiteError(problems);
-  return found;
-}
-
-function parse(path: string, format: Format, bytes: Buffer): unknown {
-  let contents: unknown;
-  try {
-    contents = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes));
-  } catch {
-    throw new SiteError([`${path} isn't valid JSON`]);
-  }
-  const problems = formatProblems(format, contents);
-  if (problems.length > 0) throw new SiteError(problems.map((problem) => `${path}: ${problem}`));
-  return contents;
-}
-
 async function differentFiles(folder: string, sizes: Map<string, number>, published: string): Promise<string[]> {
   const publishedSizes = await filesIn(published);
   const different: string[] = [];
@@ -218,7 +144,7 @@ async function differentFiles(folder: string, sizes: Map<string, number>, publis
 }
 
 /** Moves each new thing into place when it is complete, and the list last, so that stopping never breaks the site. */
-async function writeSite(folders: Folders, added: CheckedPackage[], listPath: string, list: string): Promise<void> {
+async function writeSite(folders: Folders, added: CheckedPackage[], list: string): Promise<void> {
   await mkdir(dirname(folders.site), { recursive: true });
   // Beside the site and not in it, because everything in the site is published.
   const partial = await mkdtemp(join(dirname(folders.site), `${basename(folders.site)}.partial-`));
@@ -238,19 +164,10 @@ async function writeSite(folders: Folders, added: CheckedPackage[], listPath: st
       await mkdir(dirname(finished), { recursive: true });
       await rename(join(partial, listed.id), finished);
     }
-    await replace(listPath, list);
+    await replace(LIST_PATH, list);
   } finally {
     await rm(partial, { recursive: true, force: true });
   }
-}
-
-function sha256(bytes: Buffer): string {
-  return createHash("sha256").update(bytes).digest("hex");
-}
-
-/** Keeps characters that could change the terminal out of the output. */
-function quote(path: string): string {
-  return JSON.stringify(path);
 }
 
 if (import.meta.main) {

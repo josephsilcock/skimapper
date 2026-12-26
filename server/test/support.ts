@@ -1,5 +1,7 @@
+import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createServer, type RequestListener } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after } from "node:test";
@@ -27,13 +29,13 @@ export class Workspace {
   }
 
   /** Makes a resort and its package, as the resort job would. */
-  resort(id: string, name = "Test Mountain"): void {
+  resort(id: string, name = "Test Mountain", baseMap = "A base map"): void {
     const example = JSON.parse(readFileSync(join(examples, "resort/valid/every-field.json"), "utf8"));
     const resort = JSON.stringify({ ...example, name });
     write(join(this.folders.data, id, "settings.json"), "{}");
     write(join(this.folders.data, id, "resort.json"), resort);
     write(this.packaged(id, "resort.json"), resort);
-    write(this.packaged(id, "basemap.pmtiles"), "A base map");
+    write(this.packaged(id, "basemap.pmtiles"), baseMap);
     write(this.packaged(id, "style.json"), "{}");
     write(this.packaged(id, "sprites/sprite@2x.png"), "An icon");
     this.manifest(id);
@@ -91,4 +93,50 @@ export function fileStates(folder: string): Map<string, string> {
       return [path, `${ino} ${mtimeMs} ${size}`];
     }),
   );
+}
+
+/** Starts a server on this computer and returns its address. It stops when the test file ends. */
+export async function listen(handler: RequestListener): Promise<string> {
+  const server = createServer(handler);
+  after(() => {
+    server.close();
+    server.closeAllConnections();
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  assert.ok(typeof address === "object" && address !== null);
+  return `http://127.0.0.1:${address.port}`;
+}
+
+/** Stands in for the published site. */
+export class PretendSite {
+  /** The files that are online, by their paths. */
+  files = new Map<string, Buffer>();
+  /** Changes an answer before it is sent. */
+  change: (path: string, answer: PretendAnswer) => void = () => {};
+  address = "";
+  requests = 0;
+
+  async start(): Promise<this> {
+    this.address = await listen((request, response) => {
+      this.requests++;
+      const path = decodeURIComponent(request.url!).slice(1);
+      const body = path === "_headers" ? undefined : this.files.get(path);
+      const caching = path === "v1/resorts.json" ? "public, max-age=0, must-revalidate" : "public, max-age=31536000, immutable";
+      const answer = body === undefined ? { status: 404, caching: "no-store", body: "" } : { status: 200, caching, body };
+      this.change(path, answer);
+      response.writeHead(answer.status, { "Cache-Control": answer.caching }).end(answer.body);
+    });
+    return this;
+  }
+
+  deploy(folder: string): void {
+    this.files = contents(folder);
+  }
+}
+
+export interface PretendAnswer {
+  status: number;
+  caching: string;
+  body: string | Buffer;
 }

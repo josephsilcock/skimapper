@@ -1,0 +1,221 @@
+name: Publish resorts
+
+# Only ever started by hand. docs/development.md says how, and what to set up first.
+on:
+  workflow_dispatch:
+    inputs:
+      base_map_date:
+        description: Date of a Protomaps build, such as 20261223. Needed only to cut a base map
+        type: string
+        default: ""
+      recut_all:
+        description: Cut every resort's base map again
+        type: boolean
+        default: false
+      first_publish:
+        description: Nothing has been published yet
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+defaults:
+  run:
+    # Unlike the default, this also stops if a command before a pipe fails.
+    shell: bash
+
+env:
+  ADDRESS: https://skimapper.skimapper-app.workers.dev
+  NODE_VERSION: 26.13.1
+
+jobs:
+  prepare:
+    name: Prepare
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      changed: ${{ steps.finish.outputs.changed }}
+    env:
+      # The jar that Gradle publishes for the version in gradle-wrapper.properties.
+      GRADLE_WRAPPER_SHA256: 3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98
+      PMTILES_VERSION: 1.31.2
+      PMTILES_SHA256: 3ed7dbf4ec2e6dfe5e25b6f70d1ffc932729f93c86db353bf514dd71010a312f
+      BASE_MAP_DATE: ${{ inputs.base_map_date }}
+    steps:
+      - name: Check the date
+        run: |
+          if [[ ! "$BASE_MAP_DATE" =~ ^([0-9]{8})?$ ]]; then
+            echo "::error::base_map_date must be eight digits, such as 20261223."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Check the Gradle wrapper and use Java 25
+        run: |
+          echo "$GRADLE_WRAPPER_SHA256  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
+          echo "JAVA_HOME=$JAVA_HOME_25_X64" >> "$GITHUB_ENV"
+
+      - name: Install the packages in the lockfile
+        working-directory: server
+        run: npm ci
+
+      - name: Check that no resort has uncertain IDs
+        run: node server/src/publish.ts check-ids
+
+      - name: Restore the published versions
+        env:
+          FIRST_PUBLISH: ${{ inputs.first_publish }}
+          RECUT_ALL: ${{ inputs.recut_all }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node server/src/publish.ts restore --folder "$RUNNER_TEMP/publish" --address "$ADDRESS" \
+            --first-publish "$FIRST_PUBLISH" --recut-all "$RECUT_ALL"
+
+      - name: Cut the base maps that are needed
+        run: |
+          options=""
+          if [ -n "$BASE_MAP_DATE" ]; then
+            curl --fail --silent --show-error --location --output "$RUNNER_TEMP/pmtiles.tar.gz" \
+              "https://github.com/protomaps/go-pmtiles/releases/download/v$PMTILES_VERSION/go-pmtiles_${PMTILES_VERSION}_Linux_x86_64.tar.gz"
+            echo "$PMTILES_SHA256  $RUNNER_TEMP/pmtiles.tar.gz" | sha256sum --check
+            mkdir "$RUNNER_TEMP/pmtiles"
+            tar -xzf "$RUNNER_TEMP/pmtiles.tar.gz" -C "$RUNNER_TEMP/pmtiles"
+            options="--pmtiles $RUNNER_TEMP/pmtiles/pmtiles --date $BASE_MAP_DATE"
+          fi
+          ./gradlew :resortJob:run --args="base-map --if-needed $options"
+
+      - name: Make the packages
+        run: ./gradlew :resortJob:run --args="package"
+
+      - name: Prepare the site
+        id: finish
+        run: node server/src/publish.ts finish --folder "$RUNNER_TEMP/publish"
+
+      - name: Give the result to the next job
+        if: steps.finish.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: publish
+          path: ${{ runner.temp }}/publish
+          if-no-files-found: error
+          # An approval can wait for 30 days.
+          retention-days: 31
+          # So that all the jobs can be run again.
+          overwrite: true
+
+  publish:
+    name: Publish
+    needs: prepare
+    if: github.ref == 'refs/heads/main' && needs.prepare.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Waits for the maintainer's approval.
+    environment:
+      name: production
+      url: https://skimapper.skimapper-app.workers.dev/v1/resorts.json
+    permissions:
+      contents: write
+    env:
+      WRANGLER_SEND_METRICS: false
+      WRANGLER_HIDE_BANNER: true
+    steps:
+      # GitHub makes a missing environment with no approval rule, so this also stops a run from before the setup.
+      - name: Check the Cloudflare settings
+        id: setup
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          if [ "$HAS_TOKEN" != true ] || [ "$HAS_ACCOUNT" != true ]; then
+            echo "::error::The production environment needs the secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. This attempt changed nothing online."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install the packages in the lockfile
+        id: install
+        working-directory: server
+        run: npm ci
+
+      - name: Get what was approved
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: publish
+          path: ${{ runner.temp }}/publish
+
+      # If this job is run again after the new list went live, the old one must not come back.
+      - name: Read the live list again
+        id: live
+        run: node server/src/publish.ts check-live --folder "$RUNNER_TEMP/publish" --address "$ADDRESS"
+
+      - name: Keep the new versions in the release
+        id: keep
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node server/src/publish.ts keep --folder "$RUNNER_TEMP/publish"
+
+      # Wrangler can print the account's name, and this log is public, so only its error lines are shown.
+      - name: Deploy the files with the old list
+        id: files
+        if: steps.live.outputs.list == 'old'
+        working-directory: server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if ! npx --no-install wrangler deploy --assets "$RUNNER_TEMP/publish/site" \
+            --message "Publish $GITHUB_RUN_NUMBER: files, old list" > "$RUNNER_TEMP/deploy.txt" 2>&1; then
+            node src/publish.ts deploy-errors --deploy-output "$RUNNER_TEMP/deploy.txt"
+            exit 1
+          fi
+
+      - name: Check the files at the real address
+        id: check-files
+        if: steps.live.outputs.list == 'old'
+        run: node server/src/check-site.ts --site "$RUNNER_TEMP/publish/site" --address "$ADDRESS"
+
+      - name: Add the new list
+        run: cp "$RUNNER_TEMP/publish/resorts.json" "$RUNNER_TEMP/publish/site/v1/resorts.json"
+
+      - name: Deploy the new list
+        id: list
+        working-directory: server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if ! npx --no-install wrangler deploy --assets "$RUNNER_TEMP/publish/site" \
+            --message "Publish $GITHUB_RUN_NUMBER: new list" > "$RUNNER_TEMP/deploy.txt" 2>&1; then
+            node src/publish.ts deploy-errors --deploy-output "$RUNNER_TEMP/deploy.txt"
+            exit 1
+          fi
+
+      - name: Check the whole site at the real address
+        id: check-list
+        run: node server/src/check-site.ts --site "$RUNNER_TEMP/publish/site" --address "$ADDRESS"
+
+      - name: Say what is live
+        if: ${{ !success() && steps.install.outcome == 'success' }}
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: node server/src/publish.ts explain-failure

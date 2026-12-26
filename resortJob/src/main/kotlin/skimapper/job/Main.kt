@@ -11,7 +11,8 @@ private const val USAGE = """Usage:
   build [resort ID]   Build one resort, or all of them, from the downloaded files
   base-map [resort ID] --pmtiles <path> --date <YYYYMMDD>
                       Cut the base map of one resort, or all of them, from the Protomaps build of that date.
-                      <path> is where the go-pmtiles tool is
+                      <path> is where the go-pmtiles tool is.
+                      With --if-needed, cut only those that are missing or can't be used
   package [resort ID] Make and check the package of one resort, or all of them, without using the network
 Options:
   --source <folder>   Where the downloaded files are kept. The default is resort-data/.source
@@ -46,11 +47,15 @@ internal fun runJob(
         val source = option("--source")?.let(::Path) ?: data.resolve(".source")
         val tool = option("--pmtiles")
         val date = option("--date")
+        val ifNeeded = words.remove("--if-needed")
         val baseMaps = BaseMaps(data, option("--base-maps")?.let(::Path), print)
         val downloads = Downloads(source, server, clock, print = print)
         when {
             words == listOf("download") -> downloads.download()
             words.firstOrNull() == "build" && words.size <= 2 -> Builder(data, downloads, print).build(words.getOrNull(1))
+            words.firstOrNull() == "base-map" && words.size <= 2 && ifNeeded ->
+                baseMaps.cutNeeded(words.getOrNull(1), tool?.let(::Path), date)
+            ifNeeded -> throw JobException(USAGE)
             words.firstOrNull() == "base-map" && words.size <= 2 && tool != null && date != null ->
                 baseMaps.cut(words.getOrNull(1), Path(tool), date)
             words.firstOrNull() == "package" && words.size <= 2 ->

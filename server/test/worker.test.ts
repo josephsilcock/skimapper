@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { join } from "node:path";
 import { after, before, suite, test } from "node:test";
+import { checkSite } from "../src/check-site.ts";
 import { filesIn, repository, sha256, Workspace } from "./support.ts";
 
 let proxy: Server;
@@ -142,6 +143,20 @@ suite("the Worker", { timeout: 60_000 }, () => {
       const response = await fetch(new URL(path, address));
       assertNotFound(response, await response.text());
     }
+  });
+
+  test("passes the check of a running site", async () => {
+    const output: string[] = [];
+    await checkSite(workspace.folders.site, new URL("/", list).href, 0, (line) => output.push(line));
+    // The list, five files in each of three versions, and two addresses that aren't there.
+    assert.match(output.at(-1)!, /18 addresses checked$/);
+  });
+
+  test("can be deployed as far as that can be checked without an account", () => {
+    const command = ["--no-install", "wrangler", "deploy", "--dry-run", "--assets", workspace.folders.site, "--message", "Test"];
+    const env = { ...process.env, HTTP_PROXY: proxyAddress, HTTPS_PROXY: proxyAddress, WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true" };
+    const result = spawnSync("npx", command, { cwd: join(repository, "server"), encoding: "utf8", env });
+    assert.equal(result.status, 0, result.stderr);
   });
 
   test("contacts nothing outside this computer", () => {

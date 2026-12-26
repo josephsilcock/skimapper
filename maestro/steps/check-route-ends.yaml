@@ -73,7 +73,7 @@ appId: io.github.josephsilcock.skimapper
 - assertTrue: ${output.centre != output.routeCentre}
 - scrollUntilVisible: { element: { id: drawn-highlight, text: "Highlight: drawn" }, direction: UP, speed: 15 }
 - scrollUntilVisible: { element: { id: drawn-route, text: "Route: drawn" }, direction: UP, speed: 15 }
-# A button behind the pinned heading can count as visible and miss its tap, so flick the list back to its top.
+# To the top, because the row and its button count as visible even when the map or the heading covers them.
 - scrollUntilVisible: { element: { id: selected }, direction: UP, timeout: 60000, speed: 80 }
 - swipe: { from: { id: list }, direction: DOWN, duration: 100 }
 - tapOn: { id: clear }

@@ -12,7 +12,7 @@ Both apps show one small resort, to [prove the stack](features/017-prove-the-sta
 | `resorts/verbier/` | The resort package. Both apps include this one copy |
 | `resortJob/` | The job that turns OpenSkiData into resort files, and makes a package for each resort. See [Resort data](#resort-data) |
 | `resort-data/` | Each resort's settings, and the resort file, ID list and report that the job makes. The apps don't use these yet |
-| `server/` | The Cloudflare Worker that serves the packages, and the command that prepares them for it. See [Resort server](#resort-server) |
+| `server/` | The Cloudflare Worker that serves the packages, and the commands that prepare, publish and check them. See [Resort server](#resort-server) |
 | `formats/` | JSON Schemas for the files that the server gives to apps, with examples. See [Change a format](#change-a-format) |
 | `maestro/` | The test that runs against both apps |
 | `tools/` | The script that updates a resort package's checksums, and the source of the lift icon |
@@ -68,7 +68,7 @@ For the server, run these in `server/`, after [installing its packages](#install
 
 ```sh
 npm run check    # The types
-npm test         # The schemas, the command that prepares the site, and the Worker
+npm test         # The schemas, the Worker, and the commands that prepare, publish and check the site
 ```
 
 If both an emulator and a simulator are running, choose one with `maestro --device <id> test …`. Set `MAESTRO_CLI_NO_ANALYTICS=1` to stop Maestro sending usage data.
@@ -180,7 +180,7 @@ Some runs and lifts are left out on purpose. The report counts them, and the tab
 - **Runs that can only be joined part way along** have a start that no lift or run leads to.
 - **Runs with no way back to a lift** may be right, such as a run down to a village with a bus.
 - **New, back and gone** runs and lifts are compared with the last build from a different version of the source files. **Back** means that something returned after being gone, and got its old ID again. The first version has nothing to compare with.
-- **Uncertain** ones may be an old run or lift that was redrawn. [Settle them](#settle-an-uncertain-match) before publishing the resort.
+- **Uncertain** ones may be an old run or lift that was redrawn. [Settle them](#settle-an-uncertain-match) before publishing the resort. A publish stops if there are any.
 - **Lines that cross the area's edge** aren't in the file. If one belongs to the resort, make the area bigger.
 
 Each line gives a place as latitude and longitude, so that you can find it on a map such as [OpenSkiMap](https://openskimap.org).
@@ -203,6 +203,7 @@ Each line gives a place as latitude and longitude, so that you can find it on a 
    `country` is a two-letter ISO 3166-1 code. `route` is an example that must work, using at least one lift and one run. Each end must be within 10 metres of either end of a lift, or of any point on a run.
 3. Build it, and read the report.
 4. [Make its package](#make-a-package).
+5. Once it is on `main`, [publish it](#publish-resorts), because phones can't get it before then. Give a `base_map_date`, because it has no base map online yet.
 
 If the resort doesn't join up, look at the gap on OpenSkiMap. The missing connection may be a run that was left out on purpose, such as a freeride route or one with no difficulty. That needs `lowerLimits`, not a link. There are two optional corrections, and both need a reason:
 
@@ -271,7 +272,7 @@ Git ignores the base maps and packages, because they are large and anyone can ma
 ./gradlew :resortJob:run --args="base-map verbier --pmtiles /path/to/pmtiles --date 20261223"    # One resort
 ```
 
-`--date` is the date of a Protomaps build, from its [list of builds](https://maps.protomaps.com/builds/). Daily builds are kept for about a week. The command downloads only the resort's area with a margin of about 1.5 kilometres, which is 2 to 12 MB for the first three resorts. Cut the map again when the resort's `area` changes.
+`--date` is the date of a Protomaps build, from its [list of builds](https://maps.protomaps.com/builds/). Daily builds are kept for about a week. The command downloads only the resort's area with a margin of about 1.5 kilometres, which is 2 to 12 MB for the first three resorts. Cut the map again when the resort's `area` changes. With `--if-needed`, the command cuts only the base maps that are missing or that can't be used, and needs the other two options only if there are any.
 
 Base maps go in `resort-data/.base-maps/`. To share them between worktrees, add `--base-maps <folder>` to this command and the next one, with a full path.
 
@@ -332,7 +333,7 @@ The font is under the SIL Open Font License, which is in `resorts/verbier/fonts/
 
 ## Resort server
 
-A Cloudflare Worker serves the [packages](#make-a-package), with a list of the resorts, so that apps can download them. So far it runs only on your computer, and the apps don't use it yet. [Feature 029](features/029-publish-resorts.md) puts it online.
+A Cloudflare Worker serves the [packages](#make-a-package), with a list of the resorts, so that apps can download them. The apps don't use it yet. You can run it on your computer, and [publish it](#publish) with GitHub Actions. Its address will be `https://skimapper.skimapper-app.workers.dev`, but nothing is online until the first publish.
 
 | Address | Contents |
 |---|---|
@@ -362,9 +363,9 @@ npm run prepare-site
 
 This checks every package, adds the new versions to `server/site/`, which Git ignores, and writes the list. It lists the resorts that have a `settings.json` in `resort-data/`.
 
-To stop offering a resort, remove its folder there. That also removes its `ids.json`, so to offer it again later, first restore the whole folder from Git. Otherwise the job starts a new ID list without a warning, and IDs that phones have stored could change. The server's and the resort job's tests expect the first three resorts, so change those tests if you remove one of them.
+To stop offering a resort, remove its folder there. This takes effect at the next [publish](#publish-resorts). Removing the folder also removes its `ids.json`, so to offer it again later, first restore the whole folder from Git. Otherwise the job starts a new ID list without a warning, and IDs that phones have stored could change. The server's and the resort job's tests expect the first three resorts, so change those tests if you remove one of them.
 
-- **Old versions stay in the site**, so that a phone can finish downloading one. **Don't delete the site once it has been published.** It has the only copy of the old versions, and base maps can't be cut again from old Protomaps builds.
+- **Old versions stay in the site**, so that a phone can finish downloading one. You can delete `server/site/` at any time, because publishing doesn't use it.
 - If any check fails, it prints each problem and leaves the site as it was. If it stops halfway, run it again. You can delete any `site.partial-` folder left beside the site.
 - To use folders from another worktree, add `--data`, `--packages` or `--site` with a full path:
 
@@ -389,25 +390,105 @@ curl http://127.0.0.1:8787/v1/packages/arolla/587df9558fe8f92b/manifest.json
 
 `npm start` stops Wrangler, Cloudflare's tool, from reporting usage, fetching sample request details and looking for updates. If you run `npx wrangler` yourself, put `WRANGLER_SEND_METRICS=false` in front, because `wrangler dev` ignores `send_metrics` in `wrangler.jsonc` when it reports that it has started.
 
-### Deploy
+To compare a running site with its folder, use `npm run check-site`. It checks the list, every file, the caching headers and that unknown addresses give 404. It keeps trying for five minutes unless you add `--wait` with a number of seconds:
 
-**Not tried yet.** [Feature 029](features/029-publish-resorts.md) will try these steps and correct them.
+```sh
+npm run check-site -- --wait 0                                                      # server/site/ and npm start
+npm run check-site -- --site /path/to/site --address http://127.0.0.1:8787 --wait 0
+```
 
-1. Create a Cloudflare account on the free plan, with two-factor sign-in.
-2. Sign in, which opens a browser:
+### Publish
+
+**These steps haven't been tried yet.** The first two publishes will check them, including the token's role and the rollback. Remove this note once criteria 7 and 8 of [feature 029](features/029-publish-resorts.md#acceptance-criteria) pass.
+
+The [publish workflow](../.github/workflows/publish.yml) makes the packages from the resort files on `main` and puts them online. It starts only when you start it, and changes nothing until you approve it. You don't need to install or sign in to anything on a computer.
+
+1. **Prepare** checks that no IDs are uncertain, gets back every version published before, makes the packages, and writes a summary for you to read. It cuts a new base map only if a resort has none online, if its area has changed, or if you ask. It never contacts OpenSkiData.
+2. **Publish** waits for your approval. It deploys the new files with the old list, checks them, then deploys the new list and checks the whole site.
+
+Every published version is kept in this repository's `resort-packages` release, because each deployment replaces everything online. **Don't change or delete the release or anything in it**, except to [repair a kept version](#repair-a-kept-version), and don't turn on release immutability in the repository's settings, which would stop new versions being added.
+
+The workflow compares only the resorts. If nothing in the list would change, it doesn't deploy, even if the Worker's own code has changed.
+
+#### Set up publishing
+
+You only do this once. Until it is done, the workflow stops before it changes anything.
+
+In Cloudflare:
+
+1. Check that two-factor sign-in is on for the account.
+2. Check the account's name, because the workflow's logs are public and could show it. Go to **Manage account > Configurations**. By default the name has your email address in it. If **Account Name** has an email address or a personal name, select **Change Name**, enter something neutral such as `SkiMapper` and select **Save**.
+3. Create an empty Worker, so that the token can be limited to it. Go to **Workers & Pages > Create application**, choose the **Hello World** option, name it exactly `skimapper` and select **Deploy**. Don't connect a Git provider. The first publish replaces it.
+4. Copy the account ID from **Workers & Pages > Account Details > Account ID**.
+5. Create the token, which lets the workflow deploy to that Worker. Go to **Manage account > Account API tokens > Create token**, and select **Start from scratch**. Set the scope to **Specified Workers**, choose `skimapper`, and give it the **Editor** role. Under **Token expiration**, choose **1 year**. Then select **Review token** and **Create token**. It can't delete the Worker or reach anything else in the account.
+
+In this repository on GitHub:
+
+6. Go to **Settings > Environments > New environment**, name it `production` and select **Configure environment**.
+7. Select **Required reviewers** and add yourself. Leave **Prevent self-review** off, or you couldn't approve your own runs. Deselect **Allow administrators to bypass configured protection rules**. Select **Save protection rules**.
+8. Under **Deployment branches**, choose **Selected branches and tags**, then add a rule for the branch `main`.
+9. Under **Environment secrets**, add `CLOUDFLARE_API_TOKEN` with the token. Don't add it as a repository secret, because those don't wait for approval.
+10. Add `CLOUDFLARE_ACCOUNT_ID` there too, with the account ID. It isn't a password, but as a secret it is hidden in the public logs.
+
+When the token expires, create another and replace the secret.
+
+#### Publish resorts
+
+1. Go to **Actions > Publish resorts > Run workflow**, on `main`:
+
+   | Input | When to use it |
+   |---|---|
+   | `base_map_date` | A base map has to be cut. Give the date of a recent [Protomaps build](https://maps.protomaps.com/builds/), such as `20261223` |
+   | `recut_all` | You want newer base maps for every resort. It needs a date too |
+   | `first_publish` | Nothing is online yet. The first publish also needs a date |
+
+2. Read the summary on the run's page. If it is right, select **Review deployments**, choose `production` and select **Approve and deploy**. **Reject** publishes nothing. If nothing would change, the run ends without asking.
+
+If a run fails, its summary or log says what to fix:
+
+| Problem | What to do |
+|---|---|
+| Uncertain IDs | [Settle them](#settle-an-uncertain-match). The summary has a link to each place, and the entry to copy |
+| The live list can't be used | Try again. Tick `first_publish` only if nothing has been published |
+| Resorts need a new base map | Start again with a date. If the build is gone, give a newer one |
+| A version in the release is damaged, or is online but not in the release | Nothing can be published until the release has it back. [Repair it](#repair-a-kept-version) |
+| A package fails its checks, such as a name that the font can't draw | Read what to do for its message in [If it fails](#if-it-fails). Fix it on `main`, then start a new run, because running this one again uses the old commit |
+| The Publish job failed | The summary says which step failed and what is live. After fixing the cause, **Re-run failed jobs** is safe. If a later run has published since, it stops and says to start a new one |
+| The first deployment was refused | The old site is still live. If the token has expired, create another and replace the secret. If not, give it the next smallest access that works, and correct step 5 of [the setup](#set-up-publishing) |
+
+#### Repair a kept version
+
+If an archive in the `resort-packages` release is damaged or missing, make it again from the files that are still online. This is the only reason to change the release by hand.
+
+1. On a Mac, set `package` to the resort and version from the archive's name, then run:
 
    ```sh
-   WRANGLER_SEND_METRICS=false npx wrangler login
+   (
+   package=verbier/0123456789abcdef
+   set -e
+   cd "$(mktemp -d)"
+   address="https://skimapper.skimapper-app.workers.dev/v1/packages/$package"
+   curl -fsSL --create-dirs -o "$package/manifest.json" "$address/manifest.json"
+   node -p 'Object.keys(JSON.parse(fs.readFileSync(process.argv[1])).files).join("\n")' "$package/manifest.json" > files.txt
+   while read -r file; do
+     curl -fsSL --create-dirs -o "$package/$file" "$address/$file"
+   done < files.txt
+   find "$package" -type f > files.txt
+   COPYFILE_DISABLE=1 tar --format ustar --uid 0 --gid 0 -czf "${package%/*}-${package#*/}.tar.gz" -T files.txt
+   echo "Made $PWD/${package%/*}-${package#*/}.tar.gz"
+   )
    ```
 
-3. Prepare the site. Check that it still has every version that the published list names, because each deployment replaces everything online.
-4. Deploy, which prints the address:
+   Don't pack the folder in another way. The workflow refuses folders and the extra files that `tar` adds on a Mac.
+2. On GitHub, edit the `resort-packages` release. Delete the damaged archive, if there is one, attach the new one, and select **Update release**.
+3. Start a new run. It checks every file against the version's manifest before it asks for approval.
 
-   ```sh
-   WRANGLER_SEND_METRICS=false npx wrangler deploy
-   ```
+#### Undo a publish
 
-5. Fetch `/v1/resorts.json` and a file from each package at that address.
+1. In Cloudflare, go to **Workers & Pages > skimapper > Deployments**. Find the version from the bad publish whose message ends with "files, old list", such as "Publish 12: files, old list". Open the three-dot menu beside it and select **Rollback**. It has the old list and every version, so downloads under way still work.
+2. Correct the resort on `main` before publishing again, because the next publish uses what is there. If the base map was at fault, the next publish uses the one from before the bad publish.
+
+After a bad first publish, that version has no list, so the site offers no resorts. Tick `first_publish` again next time.
 
 ### Rules for the app
 
