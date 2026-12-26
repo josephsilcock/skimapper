@@ -386,7 +386,7 @@ The font is under the SIL Open Font License, which is in `resorts/trial/fonts/OF
 
 ## Resort server
 
-A Cloudflare Worker serves the [packages](#make-a-package), with a list of the resorts, so that apps can download them. The apps' builds [get their package from it](#get-the-package-for-the-apps), but the apps themselves don't use it yet. You can run it on your computer, and [publish it](#publish) with GitHub Actions. Its address will be `https://skimapper.skimapper-app.workers.dev`, but nothing is online until the first publish.
+A Cloudflare Worker serves the [packages](#make-a-package), with a list of the resorts, so that apps can download them. The apps' builds [get their package from it](#get-the-package-for-the-apps), but the apps themselves don't use it yet. You can run it on your computer, and [publish it](#publish) with GitHub Actions. Its address is `https://skimapper.skimapper-app.workers.dev`.
 
 | Address | Contents |
 |---|---|
@@ -624,7 +624,7 @@ The schemas in `formats/` describe the resort list, the manifest and the resort 
 
 | Change | What to do |
 |---|---|
-| A new optional field | Stay on `v1`. Add it to the schema, an example and, for the manifest or resort file, the core's class (`PackageManifest` or `ResortFile`). The resort job's tests fail until the core has it |
+| A new optional field | Stay on `v1`. Add it to the schema, an example and, for the manifest or resort file, the core's class (`PackageManifest` or `ResortFile`). The resort job's tests fail until the core has it. Once a package with it is published, app builds fail on branches without the core's change, so merge `main` into them |
 | A field removed, renamed, now required or with a new meaning, or a style that needs a newer map library | Publish it under `/v2/` beside `/v1/`. Keep serving `/v1/` while installed apps use it |
 
 The examples in `formats/examples/` keep the TypeScript and Kotlin sides the same. The server's tests check them against the schemas. The resort job's tests check that the core reads and writes back the valid ones, and refuses the invalid ones. The core can't read the resort list yet, so only the server's tests cover that. Give each invalid example one mistake, which the core refuses too.

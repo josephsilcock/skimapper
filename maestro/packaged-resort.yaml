@@ -24,6 +24,20 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: { file: steps/scroll-down-to.yaml, env: { ID: drawn-highlight, TEXT: "Highlight: not drawn" } }
 - runFlow: { file: steps/scroll-down-to.yaml, env: { ID: diagnostic-network, TEXT: "Network requests: 0" } }
 
+# It opens on the whole resort. The trial is much smaller, so it opens closer in, at about zoom 12.
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: diagnostic-zoom, TEXT: ".*" } }
+- assertVisible: { id: diagnostic-zoom, text: "Zoom: (9|10)\\..*" }
+
+# The map pans further east than the trial's edge at 7.282.
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: diagnostic-centre, TEXT: ".*" } }
+- repeat:
+    times: 3
+    commands:
+      - swipe: { from: { id: map }, direction: LEFT }
+- extendedWaitUntil:
+    visible: { id: diagnostic-centre, text: "Centre: .*, 7\\.[3-9]\\d*" }
+    timeout: 10000
+
 # Both ends of a route, from the first result for one letter. Any answer will do, and the two could be the same place.
 - tapOn: { id: search }
 - inputText: a
