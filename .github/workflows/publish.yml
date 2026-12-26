@@ -269,6 +269,13 @@ jobs:
         id: check-list
         run: node server/publish/check-site.ts --site "$RUNNER_TEMP/publish/site" --address "$ADDRESS"
 
+      # Only when the new list is live and right. It deletes only what the summary named before the approval.
+      - name: Delete old versions
+        id: delete
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node server/publish/publish.ts delete-old --folder "$RUNNER_TEMP/publish" --address "$ADDRESS"
+
       - name: Say what is live
         if: ${{ !success() && steps.install.outcome == 'success' }}
         env:

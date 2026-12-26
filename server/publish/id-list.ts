@@ -76,6 +76,11 @@ export function mergeIdLists(base: IdList, others: IdList[]): string {
   return base.start + sorted.map(([, line]) => line).join(",\n") + base.end;
 }
 
+/** Returns the IDs in [other] that [list] lacks. */
+export function idsNotIn(list: IdList, other: IdList): string[] {
+  return [...other.lines.keys()].filter((id) => !list.lines.has(id)).sort();
+}
+
 export interface NamedItem {
   id: string;
   name?: string;

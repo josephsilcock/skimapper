@@ -151,14 +151,14 @@ The resort job makes a resort file for each folder in `resort-data/` from OpenSk
 
 ### Where the files are kept
 
-The [publish workflow](#publish) builds the resorts and keeps the results in two GitHub releases in this repository, so that Git doesn't fill up with old versions. Files that you build on a computer are only for looking at, and are never published.
+The [publish workflow](#publish) builds the resorts and keeps the results in two GitHub releases in this repository, so that Git doesn't fill up with old versions. It also [deletes old versions](#what-is-kept) from them. Files that you build on a computer are only for looking at, and are never published.
 
 | Release | Contents |
 |---|---|
-| `resort-packages` | Every published version of each package, which includes its `resort.json` |
-| `resort-data` | A data archive for each of those versions, with its `ids.json` and `report.txt`, and the `settings.json` that they were built with |
+| `resort-packages` | The latest two versions of each package, which includes its `resort.json` |
+| `resort-data` | The data archives of those versions, and enough others to have the newest five for each resort. Each has a version's `ids.json` and `report.txt`, and the `settings.json` that they were built with |
 
-**Never change or delete anything in either release**, except to [repair a kept version](#repair-a-kept-version) or [a data archive](#repair-a-data-archive). The ID lists can't be made again. If one were lost, an old ID could be given to a different run, and someone's saved place would then point at the wrong one.
+**Never change or delete anything in either release by hand**, except to [repair a kept version](#repair-a-kept-version) or [a data archive](#repair-a-data-archive). The ID lists can't be made again. If one were lost, an old ID could be given to a different run, and someone's saved place would then point at the wrong one.
 
 To get the published files of the resorts, run this in `server/`, after [installing its packages](#install):
 
@@ -261,7 +261,7 @@ Two lines can be joined in more than one place, such as a run that goes from the
 
 Our run and lift IDs stay the same when the source changes, so other features can store them. Walking links' IDs can change, so don't store those. Store the resort's ID with them, because they are unique only within a resort, and allow for an ID that is no longer in use, because a run or lift can be removed, merged or given a new ID. OpenSkiData's own IDs change whenever a run or lift is edited, so each build compares the source with `ids.json` and looks for the same OpenSkiData ID, OpenStreetMap way, or name and line. The tables under [Recognising a run or lift](features/024-stable-resort-ids.md#recognising-a-run-or-lift) give the rules.
 
-Don't edit `ids.json`. IDs are never deleted from it, so that a run that comes back gets its old ID, and no ID is used for something else. The publish workflow [keeps every list](#where-the-files-are-kept), and stops if a new one lacks an ID that an earlier one had. If the job says that the list is missing or damaged, get it again with `npm run get-data`. Without it, the job can't tell which IDs were used before.
+Don't edit `ids.json`. IDs are never deleted from it, so that a run that comes back gets its old ID, and no ID is used for something else. The publish workflow [keeps every ID, though not every list](#what-is-kept), and stops if a new list lacks an ID that a kept one has. If the job says that the list is missing or damaged, get it again with `npm run get-data`. Without it, the job can't tell which IDs were used before.
 
 #### Settle an uncertain match
 
@@ -433,14 +433,25 @@ npm run check-site -- --site /path/to/site --address http://127.0.0.1:8787 --wai
 
 The [publish workflow](../.github/workflows/publish.yml) builds the resorts from the settings on `main`, makes their packages and puts them online. It starts only when you start it, and changes nothing until you approve it. You don't need to install or sign in to anything on a computer.
 
-1. **Prepare** gets back every version published before and its data. It builds the resorts that are new or whose settings have changed, stops if any IDs are uncertain, makes the packages, and writes a summary for you to read. It cuts a new base map only if a resort has none online, if its area has changed, or if you ask. It contacts OpenSkiData only if it has to build something, and never more than once a day.
-2. **Publish** waits for your approval. It keeps the new ID lists and packages, deploys the new files with the old list, checks them, then deploys the new list and checks the whole site.
+1. **Prepare** gets back every version that has been kept and its data. It builds the resorts that are new or whose settings have changed, stops if any IDs are uncertain, makes the packages, and writes a summary for you to read. It cuts a new base map only if a resort has none online, if its area has changed, or if you ask. It contacts OpenSkiData only if it has to build something, and never more than once a day.
+2. **Publish** waits for your approval. It keeps the new ID lists and packages, deploys the new files with the old list, checks them, then deploys the new list and checks the whole site. Last, it deletes the old versions that the summary named.
 
-Every published version is kept in this repository's `resort-packages` release, because each deployment replaces everything online. Its ID list is kept in the `resort-data` release before the version goes online. **Don't change or delete either release or anything in them**, except to [repair](#repair-a-data-archive) them, and don't turn on release immutability in the repository's settings, which would stop new versions being added.
+Packages are kept in this repository's `resort-packages` release, because each deployment replaces everything online. A version's ID list is kept in the `resort-data` release before the version goes online. **Don't change or delete either release or anything in them by hand**, except to [repair](#repair-a-data-archive) them, and don't turn on release immutability in the repository's settings, which would stop new versions being added.
 
 The workflow compares only the resorts. If nothing in the list would change, it doesn't deploy or keep anything, even if a resort was built or the Worker's own code has changed. The new settings aren't kept either in that case, such as when only the wording of a `reason` changed. So each later run builds that resort again, from source files up to 24 hours old, until its package changes.
 
 As a second copy, each run that gets as far as its summary saves every data archive in its `resort-data` artifact for 90 days.
+
+#### What is kept
+
+A release can hold only 1,000 files, so each publish deletes old versions. For each resort, including any that is no longer offered, it keeps:
+
+- **Packages:** the new version and the one that was live before. If those are the same, or there is only one of them, it also keeps the newest other. Any other goes offline too.
+- **Data archives:** every one for those two versions, and the newest five, whichever versions they are for. An older one is deleted only if a newer one that is kept has every ID in it.
+
+The summary names everything that will be deleted, under **Will be deleted after publishing**. It also names any data archive that is kept only because no newer one has all its IDs. Nothing is deleted if you reject the run, or if there is nothing to publish.
+
+The step **Delete old versions** runs only after the whole site has passed its checks. Before it deletes anything, it checks that the new list is still live, that both releases have the new and previous versions, and that a fresh download of the newer data archive has every ID in the one to delete. If anything is wrong, it deletes nothing.
 
 #### Set up publishing
 
@@ -486,17 +497,20 @@ If a run fails, its summary or log says what to fix:
 | A resort can't be built, or fails its checks | The log names every resort that failed and why. Correct its settings on `main`, then start a new run |
 | The `resort-data` release or a data archive is missing or damaged | [Repair it](#repair-a-data-archive) |
 | A new ID list lacks an ID | This is a fault in the code. Fix it. Don't work around it or change the release |
-| There would be over 1,000 data archives or versions | A GitHub release can't hold more. [Feature 037](features/037-keep-two-versions.md) will delete old ones |
+| There would be over 1,000 data archives or versions | A GitHub release can't hold more. Old ones are deleted last, so both old and new have to fit. Ask for help, because fewer have to be kept, or they need somewhere bigger |
 | The live list can't be used | Try again. Tick `first_publish` only if nothing has been published |
 | Resorts need a new base map | Start again with a date. If the build is gone, give a newer one |
 | A version in the release is damaged, or is online but not in the release | Nothing can be published until the release has it back. [Repair it](#repair-a-kept-version) |
 | A package fails its checks, such as a name that the font can't draw | Read what to do for its message in [If it fails](#if-it-fails). Fix it on `main`, then start a new run, because running this one again uses the old commit |
 | The Publish job failed | The summary says which step failed and what is live. After fixing the cause, **Re-run failed jobs** is safe. If a later run has published since, it stops and says to start a new one |
+| **Delete old versions** failed or was cancelled | The new list is live and passed its checks. Some old versions may be left, which does no harm. Choose **Re-run failed jobs**, or leave them for the next publish. If you have undone the publish, start a new run instead, because running this one again would publish it again |
+| The list isn't this run's new list, so no old versions were deleted | The publish was probably undone. Start a new run |
+| A data archive can't be deleted, because a newer one should have all its IDs | Nothing was deleted. The message names both and says what is wrong. If the newer one couldn't be reached, choose **Re-run failed jobs**. If it is damaged or missing, [repair it](#repair-a-data-archive). If it lacks an ID, that is a fault in the code, so fix it and don't delete anything by hand |
 | The first deployment was refused | The old site is still live. If the token has expired, create another and replace the secret. If not, give it the next smallest access that works, and correct step 5 of [the setup](#set-up-publishing) |
 
 #### Repair a kept version
 
-If an archive in the `resort-packages` release is damaged or missing, make it again from the files that are still online. This is the only reason to change the release by hand.
+If an archive in the `resort-packages` release is damaged or missing, make it again from the files that are still online. This is the only reason to change the release by hand. If you have [gone back to an older version](#undo-a-publish), that brings its files back online.
 
 1. On a Mac, set `package` to the resort and version from the archive's name, then run:
 
@@ -525,12 +539,12 @@ If an archive in the `resort-packages` release is damaged or missing, make it ag
 
 If an archive in the `resort-data` release is damaged or missing, put a good copy back:
 
-1. On GitHub, go to **Actions > Publish resorts** and open the newest run that has a `resort-data` artifact under **Artifacts**. Download it and unzip it. The archives are in `kept/` and `new/`. One in `new/` was added to the release only if that run was approved and got as far as keeping it.
+1. On GitHub, go to **Actions > Publish resorts** and open the newest run that has a `resort-data` artifact under **Artifacts**. Download it and unzip it. The archives are in `kept/` and `new/`. One in `new/` was added to the release only if that run was approved and got as far as keeping it. An artifact has every archive from before that run deleted any, so for one that has been deleted since, open older runs until you find it.
 2. Find the archive with the name that the message gives. If a live version has no archive, the message can't give the last 16 digits, so look for the resort and version. Don't unpack it or rename it, because its name has a checksum of its contents.
 3. Edit the `resort-data` release. Delete the damaged archive, if there is one, attach the good one, and select **Update release**. If the whole release is gone, go to **Releases > Draft a new release** and make it again with the tag `resort-data`, and every archive from `kept/`, and from `new/` if that run was published. Attach them in the order given below. The release's title and text are in `DATA` in `server/publish/release.ts`. Clear **Set as the latest release**, then select **Publish release**.
 4. Start a new run. It checks every archive before it builds anything.
 
-The workflow tells which archive is newest by when it was attached. That matters only for a resort that isn't live, or a version with several archives. For those, replace every later one for that resort too, in order: check that you have it from the artifact, then delete it from the release and attach it again.
+The workflow tells which archive is newest by when it was attached. That matters for a resort that isn't live, or a version with several archives. It also affects which old ones are deleted, but never loses an ID. For those two cases, replace every later one for that resort too, in order: check that you have it from the artifact, then delete it from the release and attach it again.
 
 To find the order, open the run that the artifact came from, and the log of its step **Restore the published versions and their data**. After the packages, it lists the data archives from `kept/`, oldest first. Any that were published from `new/` come after them. Attach them one at a time in that order, waiting for each to finish. Do the same when you make the whole release again.
 
@@ -555,7 +569,7 @@ If no artifact has the archive any more:
 
 #### Undo a publish
 
-1. In Cloudflare, go to **Workers & Pages > skimapper > Deployments**. Find the version from the bad publish whose message ends with "files, old list", such as "Publish 12: files, old list". Open the three-dot menu beside it and select **Rollback**. It has the old list and every version, so downloads under way still work.
+1. In Cloudflare, go to **Workers & Pages > skimapper > Deployments**. Find the version from the latest publish whose message ends with "files, old list", such as "Publish 12: files, old list". Open the three-dot menu beside it and select **Rollback**. It has the old list and every version in either list, so downloads under way still work.
 2. If the settings on `main` were at fault, correct them before publishing again. What the next publish starts from depends on the resort:
    - **Live after the rollback:** the files, ID list and base map of the live version, so a bad build or base map isn't used again. The resort is built again only if its settings differ from that version's, or with `build_all`.
    - **Any other**, such as one that the bad publish added: its newest data archive, which is the bad one. Correct its settings or tick `build_all`, or the same build is published again.
@@ -566,13 +580,18 @@ If you had [settled a match](#settle-an-uncertain-match) for the publish that wa
 
 After a bad first publish, that version has no list, so the site offers no resorts. Tick `first_publish` again next time. Every resort then starts from its newest data archive, which is the bad one, so correct the settings or tick `build_all` too.
 
+**Only the latest publish can be undone this way.** Cloudflare can go back to any of its last 100 versions, and phones can use an older one, because each has its own files. But the next publish then stops, because a live version isn't in the release. To put right something older, correct the settings and publish again instead. If you really need an older version, roll back to it, then do both of these before publishing:
+
+- For each resort whose live version isn't in the `resort-packages` release, [repair the package](#repair-a-kept-version) from the files that are online.
+- If that version's data archive has gone too, [put it back](#repair-a-data-archive) from a run's `resort-data` artifact, which lasts 90 days. After that, ask for help.
+
 ### Rules for the app
 
 Installed apps can't be changed when the server is, so features 001, 007 and 008 have to keep to these:
 
 1. **Ignore fields you don't know.** The core refuses them today, which is safe only while it reads the package built into the app. Change that before releasing an app that downloads resorts.
 2. **Resolve `package` against the list's address**, as a browser does with a link. Don't work out the address yourself, because packages may move, even to another host.
-3. **If a package file isn't found, read the list again** and start with the version it gives. For a short time after a publish, some of Cloudflare's servers can have the new list and others not yet have the new files.
+3. **If a package file isn't found, read the list again** and start with the version it gives. For a short time after a publish, some of Cloudflare's servers can have the new list and others not yet have the new files. A version also goes offline for good once it is no longer [one of the two that are kept](#what-is-kept).
 4. **Check every file against the manifest's checksums**, after any decompression.
 5. **Download whole files.** Cloudflare's static assets ignore requests for part of a file, so an interrupted file starts again. The largest is 12 MB today. Files already downloaded, and those whose checksum matches the stored package, needn't be downloaded again.
 

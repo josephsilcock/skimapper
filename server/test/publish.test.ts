@@ -347,10 +347,17 @@ test("a failure says which step it was and what is live", () => {
     [{ live: old, files: passed, "check-files": failed, list: skipped }, "Check the files", "the list hasn't changed"],
     [{ live: old, files: passed, "check-files": passed, list: failed }, "Deploy the new list", "The new list may be too"],
     [{ live: old, files: passed, list: passed, "check-list": failed }, "Check the whole site", "The new list is live"],
+    [{ live: old, list: passed, "check-list": passed, delete: failed }, "Delete old versions", "The new list is live and passed its checks"],
+    [{ live: old, list: passed, "check-list": passed, delete: { outcome: "cancelled" } }, "Delete old versions", "start a new run instead"],
     [{ live: { ...passed, outputs: { list: "new" } }, files: skipped, list: failed }, "Deploy the new list", "The new list is live"],
   ] as const) {
     const text = explainFailure(steps as any);
     assert.ok(text.includes(`The step that failed: ${step}`) && text.includes(live), text);
+    if (step !== "Delete old versions") continue;
+    for (const part of [
+      "The new list is live and passed its checks", "Some old versions may be left", "they do no harm", "**Re-run failed jobs**",
+      "leave them for the next publish", "If the publish has been undone, start a new run instead",
+    ]) assert.ok(text.includes(part), `${part} is missing from: ${text}`);
   }
 });
 
@@ -418,6 +425,8 @@ test("the command gives GitHub Actions its results, and exits with an error if i
   publishing.online.deploy(published.site);
   publishing.online.files.set("v1/resorts.json", readFileSync(published.newList));
   const again = (name: string) => [...address, "--folder", join(publishing.workspace.parent, name), "--base-maps", publishing.baseMaps];
+  assert.equal(await run("delete-old", ...address), 0);
+  assert.match(printed, /There is nothing to delete/);
   assert.equal(await run("restore", ...again("recut"), "--recut-all", "true"), 0);
   assert.ok(!existsSync(publishing.baseMaps));
   assert.equal(await run("restore", ...again("reuse"), "--recut-all", "false"), 0);
