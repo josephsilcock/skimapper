@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -142,3 +142,26 @@ So adding a part means adding its file and one line. Adding a check to a part ne
 - The debug app is kept for 7 days, so that a failed part can be run again without building. A second build in the same run replaces it.
 - The complete test on one device takes about two minutes longer than today, for the extra launches and the repeated route and diagnostics.
 - Feature 027 adds `maestro/packaged-resort.yaml`. Once both are merged, it has to be a line in `resort.yaml`, and CI then gives it its own job. Whichever branch merges second makes that change, and keeps the limits here instead of raising them.
+
+## QA
+
+Checked on 26 December 2026 from `main` at b98d09d, from the logs of the runs on GitHub, the log of the iPhone test on the maintainer's Mac, and the scripts in `ci.yml` run on a computer. No run was started.
+
+**Result: passed.**
+
+| Criterion | Result | What was seen |
+|---|---|---|
+| 1. Every job passes | Pass | In [run 51991463720](https://github.com/josephsilcock/skimapper/actions/runs/51991463720), on the final commit |
+| 2. Time | Pass | The parts took 14.2, 15.9 and 16.7 minutes, with a limit of 45. The run took 20.4 |
+| 3. No check lost | Pass | Every line of the old `resort.yaml` is in a part, and `maestro/steps/` didn't change. Every step in the log of [the old run](https://github.com/josephsilcock/skimapper/actions/runs/51974918403) is also in the new logs, at least as many times and with the same waits |
+| 4. Each part alone, and the whole test on iPhone | Pass | Each part passed on its own new emulator. The iPhone log from 19:57 shows all three parts finishing in 58 minutes, with no failed step. The test wasn't run again for this |
+| 5. Listing the parts | Pass | It gave the three parts, and failed with a clear message for each of the four problems |
+| 6. The final job's script | Pass | Of 240 combinations of results, only the two passing rows passed. `cancelled`, `failure`, `skipped` and an empty output all failed |
+| 7. A failing part blocks a merge | Pass | In [run 51988726172](https://github.com/josephsilcock/skimapper/actions/runs/51988726172), the routes part and "Core and Android app" failed, the other two parts finished, and the evidence was uploaded. The final commit has nothing left of the failure. See below for `blocked` |
+| 8. Nothing else lost | Pass | The final run's logs show the core tests, both lints, both builds, and each part's device version and display crash checks. The single retry is still there, but wasn't needed |
+
+**The `blocked` state** was recorded in pull request 35 and can't be read again. What GitHub shows now agrees with it: the required check failed on that commit, and the rule that requires it has been on since 23 December 2026, with nobody allowed to bypass it. An open pull request whose check hadn't finished was also `BLOCKED`.
+
+**A pull request that changes nothing relevant** has now been seen too. In [run 52011763784](https://github.com/josephsilcock/skimapper/actions/runs/52011763784) and [run 52012009422](https://github.com/josephsilcock/skimapper/actions/runs/52012009422), for pull request 38, the Android jobs were skipped and "Core and Android app" passed.
+
+**Not seen on GitHub:** the final job after a cancelled job. Its script fails correctly when run on a computer.
