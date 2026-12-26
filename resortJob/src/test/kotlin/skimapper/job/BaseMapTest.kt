@@ -116,6 +116,33 @@ class BaseMapTest {
     }
 
     @Test
+    fun cutsOnlyTheBaseMapsThatAreNeeded() {
+        fun cutNeeded(vararg options: String) = workspace.run("base-map", "--if-needed", *options)
+        val withTool = arrayOf("--pmtiles", tool().toString(), "--date", "20261223")
+        workspace.baseMap()
+        assertEquals(0, cutNeeded(), output)
+        assertContains(output, "test: the base map can be used again")
+        assertEquals(0, cutNeeded(*withTool), output)
+        assertFalse(requests.exists())
+
+        workspace.resortInTrialArea("missing")
+        // The base map covers the area that the settings had before.
+        workspace.resortInTrialArea("moved", area = trialArea.copy(west = 7.2))
+        workspace.baseMap("moved")
+        assertEquals(1, cutNeeded())
+        assertContains(output, "missing: needs a new base map, because there isn't one")
+        assertContains(output, "moved: needs a new base map, because it covers a different area")
+        assertContains(output, "These resorts need a new base map: missing, moved. Give the date")
+        assertFalse(requests.exists())
+
+        workspace.resortInTrialArea("moved")
+        workspace.baseMap("moved", "damaged".encodeToByteArray())
+        assertEquals(0, cutNeeded(*withTool), output)
+        assertEquals(2, requests.readLines().size)
+        for (id in listOf("missing", "moved")) assertContentEquals(workspace.trialBaseMap, saved(id).readBytes())
+    }
+
+    @Test
     fun checksTheHeader() {
         val good = workspace.trialBaseMap
         val file = folder.resolve("changed.pmtiles")

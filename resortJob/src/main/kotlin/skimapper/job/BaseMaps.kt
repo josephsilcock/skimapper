@@ -47,7 +47,36 @@ internal class BaseMaps(private val data: Path, private val chosenFolder: Path?,
     }
 
     /** Cuts the base map of one resort, or of all of them if [id] is null, with the go-pmtiles program at [tool]. */
-    fun cut(id: String?, tool: Path, date: String) {
+    fun cut(id: String?, tool: Path, date: String) = cut(chosenResorts(data, id), tool, date)
+
+    /** Cuts only the base maps that are missing or can't be used. If there are none, [tool] and [date] can be null. */
+    fun cutNeeded(id: String?, tool: Path?, date: String?) {
+        val needed = chosenResorts(data, id).filter { resort ->
+            val problem = problemWith(resort)
+            print(if (problem == null) "$resort: the base map can be used again" else "$resort: needs a new base map, because $problem")
+            problem != null
+        }
+        if (needed.isEmpty()) return
+        if (tool == null || date == null) {
+            throw JobException("These resorts need a new base map: ${needed.joinToString()}. Give the date of a recent Protomaps build")
+        }
+        cut(needed, tool, date)
+    }
+
+    private fun problemWith(id: String): String? {
+        val area = readSettings(data, id).area
+        if (!file(id).exists()) return "there isn't one"
+        return try {
+            checkBaseMap(file(id), area)
+            null
+        } catch (error: JobException) {
+            error.message
+        } catch (error: IOException) {
+            throw JobException("The base map can't be read: ${error.message}", error)
+        }
+    }
+
+    private fun cut(resorts: List<String>, tool: Path, date: String) {
         try {
             LocalDate.parse(date, DateTimeFormatter.BASIC_ISO_DATE)
         } catch (error: DateTimeException) {
@@ -57,7 +86,7 @@ internal class BaseMaps(private val data: Path, private val chosenFolder: Path?,
             throw JobException("There is no program that can be run at $tool. $INSTRUCTIONS")
         }
         val failed = mutableListOf<String>()
-        for (resort in chosenResorts(data, id)) {
+        for (resort in resorts) {
             tryResort(resort, failed, print) { cutOne(resort, tool, date) }
         }
         if (failed.isNotEmpty()) throw JobException("Not cut: ${failed.joinToString()}")
