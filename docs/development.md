@@ -541,6 +541,7 @@ If a run fails, its summary or log says what to fix. In an automatic run, the pr
 | The environment needs the secrets | Finish [the setup](#set-up-publishing), or [the one for automatic updates](#turn-automatic-updates-on-or-off) if the message names `production-automatic`. Then choose **Re-run failed jobs** |
 | Uncertain IDs | [Settle them](#settle-an-uncertain-match). The summary has a link to each place, and the entry to copy |
 | The download from OpenSkiData failed | The log says when it can be tried again, which is 24 hours after the last attempt. Until then, runs that don't build anything still work. The next weekly run tries again by itself |
+| `runs.geojson` or `lifts.geojson` isn't as expected, such as a status that isn't known | Nothing was built or changed for any resort, because OpenSkiData's format has probably changed. If the message gives an unknown value, look up what it means in [the format](https://github.com/russellporter/openskidata-format/tree/master/src). Then add it to `resortJob/src/main/kotlin/skimapper/job/Source.kt`, as one that is used or left out, with a test. No setting ignores it. Merge that, then start a hand run with `build_all` ticked. Until the fix is merged, every automatic run stops too |
 | A resort can't be built, or fails its checks | The log names every resort that failed and why. Correct its settings on `main`, then start a new run |
 | The `resort-data` release or a data archive is missing or damaged | [Repair it](#repair-a-data-archive) |
 | A new ID list lacks an ID | This is a fault in the code. Fix it. Don't work around it or change the release |
@@ -578,7 +579,7 @@ Changed settings hold a resort back only if its package or its area has changed 
 
 The checks are the only thing between wrong source data and skiers. Small mistakes can get through, such as one badly drawn new run. After you merge a change to the resort job, start a hand run with `build_all`, or its effect can go live in the next automatic run.
 
-These aren't one resort's problem, so they stop the whole run and change nothing: a live list, release or archive that is missing or damaged, source files that can't be downloaded or read, a new ID list that lacks an ID, too many files or archives, and a tool that crashes.
+These aren't one resort's problem, so they stop the whole run and change nothing: a live list, release or archive that is missing or damaged, source files that can't be downloaded or read, [an unknown value](#publish-resorts) in them in any live resort's area, a new ID list that lacks an ID, too many files or archives, and a tool that crashes.
 
 ##### Let a change through
 

@@ -51,17 +51,18 @@ internal fun sourceRun(
     name: String? = id,
     difficulty: String? = "easy",
     uses: List<String> = listOf("downhill"),
+    status: String? = "operating",
     geometry: JsonObject = line(*places),
     sources: List<String> = listOf(wayFor(id)),
 ) = feature(geometry, "id" to JsonPrimitive(id), "name" to JsonPrimitive(name), "difficulty" to JsonPrimitive(difficulty),
-    "uses" to JsonArray(uses.map(::JsonPrimitive)), "sources" to sourcesOf(sources))
+    "uses" to JsonArray(uses.map(::JsonPrimitive)), "status" to JsonPrimitive(status), "sources" to sourcesOf(sources))
 
 internal fun sourceLift(
     id: String,
     vararg places: At,
     name: String? = id,
     type: String = "chair_lift",
-    status: String = "operating",
+    status: String? = "operating",
     access: String? = null,
     geometry: JsonObject = line(*places),
     sources: List<String> = listOf(wayFor(id)),
@@ -130,8 +131,9 @@ internal class Workspace {
         links: List<HandWrittenLink> = emptyList(),
         limits: LowerLimits? = null,
         sameAs: List<SameAs> = emptyList(),
+        west: Int = -500,
     ) {
-        val corners = At(-500, -500).point to At(1500, 1500).point
+        val corners = At(west, -500).point to At(west + 2000, 1500).point
         val area = Area(corners.first.latitude, corners.first.longitude, corners.second.latitude, corners.second.longitude)
         val settings =
             Settings(id, "Test resort", "CH", area, skimapper.core.RouteEnds(start.point, end.point), links, limits, sameAs)
