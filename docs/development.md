@@ -556,15 +556,17 @@ If an archive in the `resort-data` release is damaged or missing, put a good cop
 
 1. On GitHub, go to **Actions > Publish resorts** and open the newest run that has a `resort-data` artifact under **Artifacts**. Download it and unzip it. The archives are in `kept/` and `new/`. One in `new/` was added to the release only if that run was approved and got as far as keeping it.
 2. Find the archive with the name that the message gives. If a live version has no archive, the message can't give the last 16 digits, so look for the resort and version. Don't unpack it or rename it, because its name has a checksum of its contents.
-3. Edit the `resort-data` release. Delete the damaged archive, if there is one, attach the good one, and select **Update release**. If the whole release is gone, make it again as in step 3 of [Move the existing data](#move-the-existing-data), with every archive from `kept/`, and from `new/` if that run was published.
+3. Edit the `resort-data` release. Delete the damaged archive, if there is one, attach the good one, and select **Update release**. If the whole release is gone, make it again as in step 3 of [Move the existing data](#move-the-existing-data), with every archive from `kept/`, and from `new/` if that run was published. Attach them in the order given below. The release's title and text are in `DATA` in `server/publish/release.ts`.
 4. Start a new run. It checks every archive before it builds anything.
 
-The workflow tells which archive is newest by when it was attached. That matters only for a resort that isn't live, or a version with several archives. For those, attach every later one for that resort again too, in order.
+The workflow tells which archive is newest by when it was attached. That matters only for a resort that isn't live, or a version with several archives. For those, replace every later one for that resort too, in order: check that you have it from the artifact, then delete it from the release and attach it again.
+
+To find the order, open the run that the artifact came from, and the log of its step **Restore the published versions and their data**. After the packages, it lists the data archives from `kept/`, oldest first. Any that were published from `new/` come after them. Attach them one at a time in that order, waiting for each to finish. Do the same when you make the whole release again.
 
 If no artifact has the archive any more:
 
 - A damaged one that isn't for a live version can be deleted, but only if another kept list has all its IDs.
-- For the first three resorts, Git's history has the first lists. `git log --all -- resort-data/verbier/ids.json` finds the commits.
+- For the first three resorts, Git's history has the first lists. `git log --all -- resort-data/verbier/ids.json` finds the commits. If one has the files of the live versions, use it in place of `origin/main` in step 2 of [Move the existing data](#move-the-existing-data), on `main` instead of the feature's branch. That extracts the files with `git archive <commit> resort-data` and runs `npm run pack-data` on them. Then attach only the archive that is missing. The command refuses if any live resort has been published since from newer files. If it does, ask for help, as below.
 - Otherwise, ask for help before publishing again. Don't start a new list.
 
 #### Undo a publish

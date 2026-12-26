@@ -80,6 +80,18 @@ test("OpenSkiData is contacted only if something has to be built, and every atte
   assert.equal(downloads.length, 1);
 });
 
+test("a failed build or uncertain IDs stop the prepare job, and build_all reaches the restore step", () => {
+  const check = prepare.get("Check that no resort has uncertain IDs")!;
+  assert.match(check, /^        run: node server\/publish\/publish\.ts check-ids$/m);
+  assert.doesNotMatch(check, /^ *(if|continue-on-error):/m);
+  const build = prepare.get("Build the resorts that need it")!;
+  assert.doesNotMatch(build, /^ *continue-on-error:/m);
+  assert.match(build.trimEnd(), /\n          exit "\$status"$/);
+  const restore = prepare.get("Restore the published versions and their data")!;
+  assert.equal(setting(restore, "BUILD_ALL"), "${{ inputs.build_all }}");
+  assert.match(restore, / --build-all "\$BUILD_ALL"/);
+});
+
 test("every data archive is also saved for as long as GitHub allows", () => {
   const step = prepare.get("Save every data archive, and the reports of what was built")!;
   assert.equal(setting(step, "path"), "${{ runner.temp }}/publish/data");
