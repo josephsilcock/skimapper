@@ -1,5 +1,6 @@
-# Runs against both apps, in debug builds. Checks the resort that people see, which can change with each publish. So it
-# must not depend on the name, ID or number of any run, lift or place. resort.yaml checks everything else, on the trial.
+# Part of resort.yaml. Checks the resort that people see, which can change with each publish. So it must not depend on
+# the name, ID or number of any run, lift or place. The other parts check everything else, on the trial.
+# Maestro allows every permission unless told otherwise.
 appId: io.github.josephsilcock.skimapper
 ---
 # First launch after installing, with no network.

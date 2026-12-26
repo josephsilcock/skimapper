@@ -1,0 +1,28 @@
+# Part of resort.yaml. Changing the ends of a route, and limiting how hard its runs are.
+# Maestro allows every permission unless told otherwise.
+appId: io.github.josephsilcock.skimapper
+---
+- launchApp:
+    permissions: { all: deny }
+    clearState: true
+    arguments:
+      resort: trial
+      blockNetwork: "true"
+- extendedWaitUntil:
+    visible: { id: route-start }
+    timeout: 30000
+# The steps below compare the map with how it opened.
+- runFlow: steps/copy-view.yaml
+- evalScript: ${output.openingZoom = output.zoom; output.openingCentre = output.centre}
+- runFlow: steps/choose-route.yaml
+- extendedWaitUntil:
+    visible: { id: route-status, text: "8 steps" }
+    timeout: 5000
+- runFlow: steps/check-route-ends.yaml
+- runFlow: steps/check-limit.yaml
+- runFlow: steps/choose-route.yaml
+- runFlow: steps/zoom-in.yaml
+- runFlow:
+    file: steps/check-diagnostics.yaml
+    env:
+      LOADED_FROM: Already stored

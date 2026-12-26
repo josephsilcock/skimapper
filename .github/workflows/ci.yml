@@ -49,13 +49,15 @@ jobs:
           find_changes ios "$shared|$package|^iosApp/"
           find_changes server '^(server|formats|resorts|resort-data|\.github/workflows|resortJob/src/test/made-up-resort)/'
 
-  android:
-    name: Core and Android app
+  android-build:
+    name: Build the Android app
     needs: changes
     # GitHub counts a skipped job as passed, so run it if finding the changes failed.
     if: ${{ !cancelled() && needs.changes.outputs.android != 'false' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 20
+    outputs:
+      parts: ${{ steps.parts.outputs.parts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,11 +78,70 @@ jobs:
           npm ci
           npm run get-package
 
+      # Every part must reach both the whole test and CI, so resort.yaml may hold nothing but the list.
+      - name: List the parts of the app test
+        id: parts
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          parts=()
+          while IFS= read -r line || [ -n "$line" ]; do
+            if [[ "$line" =~ ^(#.*|appId:.*|---)?$ ]]; then continue; fi
+            [[ "$line" =~ ^-\ runFlow:\ ([a-z0-9-]+)\.yaml$ ]] ||
+              fail "maestro/resort.yaml may only have lines like \"- runFlow: <part>.yaml\", but it has: $line"
+            part="${BASH_REMATCH[1]}"
+            [ -f "maestro/$part.yaml" ] || fail "maestro/resort.yaml lists $part.yaml, which doesn't exist."
+            [[ " ${parts[*]} " != *" $part "* ]] || fail "maestro/resort.yaml lists $part.yaml twice."
+            parts+=("$part")
+          done < maestro/resort.yaml
+          [ "${#parts[@]}" != 0 ] || fail "maestro/resort.yaml has no parts."
+          for file in maestro/*.yaml; do
+            part=$(basename "$file" .yaml)
+            [[ "$part" == resort || " ${parts[*]} " == *" $part "* ]] || fail "maestro/resort.yaml doesn't list $part.yaml."
+          done
+          echo "parts=$(jq --compact-output --null-input '$ARGS.positional' --args "${parts[@]}")" | tee -a "$GITHUB_OUTPUT"
+
       - name: Test the core on the JVM
         run: ./gradlew :core:jvmTest
 
       - name: Build and lint the Android app
         run: ./gradlew :core:lintAndroidMain :androidApp:lintDebug :androidApp:assembleDebug :androidApp:assembleRelease
+
+      - name: Give the debug app to the next jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-app
+          path: androidApp/build/outputs/apk/debug/androidApp-debug.apk
+          if-no-files-found: error
+          # Long enough to run a failed part again without building.
+          retention-days: 7
+          overwrite: true
+
+      - name: Keep the evidence of a failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-failure-build
+          path: core/build/reports
+
+  android-test:
+    name: Test the Android app (${{ matrix.part }})
+    needs: [changes, android-build]
+    # Without this, the parts would be skipped if finding the changes failed.
+    if: ${{ !cancelled() && needs.android-build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    # If a part takes more than 25 minutes, split it instead of raising this: docs/development.md
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.android-build.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use Java 25
+        run: echo "JAVA_HOME=$JAVA_HOME_25_X64" >> "$GITHUB_ENV"
 
       - name: Install Maestro
         run: |
@@ -131,15 +192,19 @@ jobs:
           # Installing while Android is still busy starting up can overload the emulator and crash it.
           timeout 300 "$ANDROID_HOME/platform-tools/adb" shell am wait-for-broadcast-idle
 
+      - name: Get the debug app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-app
+          path: ${{ runner.temp }}/app
+
       - name: Test the Android app
         id: app
+        env:
+          PART: ${{ matrix.part }}
         run: |
-          "$ANDROID_HOME/platform-tools/adb" install androidApp/build/outputs/apk/debug/androidApp-debug.apk
-          test_app() {
-            for flow in packaged-resort resort; do
-              maestro test "maestro/$flow.yaml" --test-output-dir "$RUNNER_TEMP/maestro-output/$1/$flow" || return 1
-            done
-          }
+          "$ANDROID_HOME/platform-tools/adb" install "$RUNNER_TEMP/app/androidApp-debug.apk"
+          test_app() { maestro test "maestro/$PART.yaml" --test-output-dir "$RUNNER_TEMP/maestro-output/$1"; }
           if ! test_app first; then
             # Maestro doesn't print every error itself.
             grep -rhE --include=maestro.log '\[ERROR\]|^Caused by' "$RUNNER_TEMP/maestro-output/first" || true
@@ -174,13 +239,38 @@ jobs:
         if: ${{ failure() || steps.app.outputs.retried == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: android-failure
+          name: android-failure-${{ matrix.part }}
           path: |
-            core/build/reports
             ${{ runner.temp }}/maestro-output
             ${{ runner.temp }}/adb.*.log
             ${{ runner.temp }}/emulator.log
             ${{ runner.temp }}/logcat.txt
+
+  # The Protect main ruleset requires a check with exactly this name.
+  android:
+    name: Core and Android app
+    needs: [changes, android-build, android-test]
+    # GitHub counts a skipped check as passed, so this must always run.
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check the result of every job
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          RELEVANT: ${{ needs.changes.outputs.android }}
+          BUILD: ${{ needs.android-build.result }}
+          PARTS: ${{ needs.android-test.result }}
+        run: |
+          echo "Finding what changed: $CHANGES"
+          echo "Something relevant changed: $RELEVANT"
+          echo "Build the Android app: $BUILD"
+          echo "Every part of the app test: $PARTS"
+          case "$CHANGES,$RELEVANT,$BUILD,$PARTS" in
+            success,true,success,success) echo "Everything passed." ;;
+            success,false,*) echo "Nothing relevant changed, so there was nothing to test." ;;
+            *) echo "::error::A job above failed, was cancelled or was skipped."; exit 1 ;;
+          esac
 
   ios:
     name: Core and iPhone app
@@ -240,9 +330,7 @@ jobs:
         run: |
           xcrun simctl bootstatus "$SIMULATOR" -b
           xcrun simctl install "$SIMULATOR" iosApp/build/Build/Products/Debug-iphonesimulator/SkiMapper.app
-          for flow in packaged-resort resort; do
-            maestro test "maestro/$flow.yaml" --test-output-dir "$RUNNER_TEMP/maestro-output/$flow"
-          done
+          maestro test maestro/resort.yaml --test-output-dir "$RUNNER_TEMP/maestro-output"
 
       - name: Keep the evidence of a failure
         if: failure()
