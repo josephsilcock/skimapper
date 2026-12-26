@@ -309,6 +309,11 @@ suite("a resort is held back", () => {
     }, "It has uncertain IDs: 1", "Runs became easier");
     assert.ok(summary.includes('{ "old": "run-88dd5137088d", "new": "run-4076da3137a3", "same": TRUE_OR_FALSE, "reason": "WHY" }'), summary);
 
+    await assertHeldBack(uncertain, () => {
+      uncertain.workspace.build("one", "later");
+      uncertain.packageFailures.one = "The map can't draw every character";
+    }, "It has uncertain IDs: 1", "Its package couldn't be made", "Runs became easier");
+
     const unpackaged = await published("one", "two");
     await assertHeldBack(unpackaged, () => {
       rename(unpackaged, "one");
