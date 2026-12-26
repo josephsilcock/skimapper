@@ -66,7 +66,8 @@ export class PretendGitHub {
         }
         if (kept.release !== null && route === `GET /${kept.release.id}/assets`) {
           const page = Number(url.searchParams.get("page"));
-          return answer(200, kept.assets.slice((page - 1) * 100, page * 100).map(describe));
+          // GitHub doesn't promise an order, so this isn't by date.
+          return answer(200, kept.assets.toReversed().slice((page - 1) * 100, page * 100).map(describe));
         }
         const asset = kept.assets.find(({ id }) => route.endsWith(`/${id}`));
         if (/^GET \/(assets|download)\//.test(route) && asset !== undefined) return response.writeHead(200).end(asset.bytes);
@@ -187,10 +188,11 @@ export class Publishing {
     return publish;
   }
 
-  /** Builds a resort from the later source, packages it and publishes it. */
-  async publishLater(id: string): Promise<Publish> {
+  /** Builds a resort from the later source, packages it and publishes it. [ids] is the list that the build makes. */
+  async publishLater(id: string, ids = madeUp("later", "ids.json")): Promise<Publish> {
     const publish = await this.start({ buildAll: true });
     this.workspace.build(id, "later");
+    write(this.file(id, "ids.json"), ids);
     this.workspace.package(id);
     await this.finish(publish);
     await this.approve(publish);

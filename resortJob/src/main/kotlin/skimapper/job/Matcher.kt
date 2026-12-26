@@ -39,8 +39,11 @@ internal fun updateIds(
     version: SourceVersion,
     sameAs: List<SameAs>,
 ): IdList {
-    val known = saved?.entries.orEmpty().map { it.id }.toSet()
-    val (settled, waiting) = sameAs.partition { it.old in known && it.new in known }
+    val states = saved?.entries.orEmpty().associate { it.id to it.state }
+    // After a publish is undone, the list has the old ID in use and the new one gone. The pair can't be applied until the
+    // run or lift has been matched to its new ID, which frees the old one.
+    fun isUndone(pair: SameAs) = pair.same && states[pair.old] == IdState.IN_USE && states[pair.new] == IdState.GONE
+    val (settled, waiting) = sameAs.partition { it.old in states && it.new in states && !isUndone(it) }
     val first = updateOnce(saved, found, version, settled)
     return if (waiting.isEmpty()) first else updateOnce(first, found, version, sameAs)
 }

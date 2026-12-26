@@ -440,7 +440,7 @@ The [publish workflow](../.github/workflows/publish.yml) builds the resorts from
 
 Every published version is kept in this repository's `resort-packages` release, because each deployment replaces everything online. Its ID list is kept in the `resort-data` release before the version goes online. **Don't change or delete either release or anything in them**, except to [repair](#repair-a-data-archive) them, and don't turn on release immutability in the repository's settings, which would stop new versions being added.
 
-The workflow compares only the resorts. If nothing in the list would change, it doesn't deploy or keep anything, even if a resort was built or the Worker's own code has changed.
+The workflow compares only the resorts. If nothing in the list would change, it doesn't deploy or keep anything, even if a resort was built or the Worker's own code has changed. The new settings aren't kept either in that case, such as when only the wording of a `reason` changed. So each later run builds that resort again, from source files up to 24 hours old, until its package changes.
 
 As a second copy, each run that gets as far as its summary saves every data archive in its `resort-data` artifact for 90 days.
 
@@ -570,11 +570,15 @@ If no artifact has the archive any more:
 #### Undo a publish
 
 1. In Cloudflare, go to **Workers & Pages > skimapper > Deployments**. Find the version from the bad publish whose message ends with "files, old list", such as "Publish 12: files, old list". Open the three-dot menu beside it and select **Rollback**. It has the old list and every version, so downloads under way still work.
-2. If the settings on `main` were at fault, correct them before publishing again. The next publish starts from the files, ID list and base map of the version that is live after the rollback, so a bad build or base map isn't used again. It builds a resort again only if its settings differ from that version's, or with `build_all`.
+2. If the settings on `main` were at fault, correct them before publishing again. What the next publish starts from depends on the resort:
+   - **Live after the rollback:** the files, ID list and base map of the live version, so a bad build or base map isn't used again. The resort is built again only if its settings differ from that version's, or with `build_all`.
+   - **Any other**, such as one that the bad publish added: its newest data archive, which is the bad one. Correct its settings or tick `build_all`, or the same build is published again.
 
 IDs that were first given out by the bad publish stay reserved. The same run or lift can get its ID back, but nothing else can.
 
-After a bad first publish, that version has no list, so the site offers no resorts. Tick `first_publish` again next time.
+If you had [settled a match](#settle-an-uncertain-match) for the publish that was undone, you may have to settle it again, because the run or lift can get a different new ID. The workflow then stops, and its summary gives the entry to add. Keep the old entry too.
+
+After a bad first publish, that version has no list, so the site offers no resorts. Tick `first_publish` again next time. Every resort then starts from its newest data archive, which is the bad one, so correct the settings or tick `build_all` too.
 
 ### Rules for the app
 

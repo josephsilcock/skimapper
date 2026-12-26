@@ -13,11 +13,26 @@ function read(name: string): string {
   return readFileSync(join(repository, ".github/workflows", name), "utf8");
 }
 
-test("the publish job has every step that a failure message looks for", () => {
-  const [, job] = publish.split(/^  publish:$/m);
-  assert.ok(job !== undefined);
-  const ids = [...job.matchAll(/^        id: (\S+)$/gm)].map(([, id]) => id);
-  for (const id of Object.keys(STEPS)) assert.ok(ids.includes(id), id);
+const [prepareJob, publishJob] = publish.split(/^  publish:$/m) as [string, string];
+
+function stepsIn(job: string): string[] {
+  return job.split(/^      - /m).slice(1);
+}
+
+test("the publish job has every step that a failure message looks for, in order", () => {
+  const ids = [...publishJob.matchAll(/^        id: (\S+)$/gm)].map(([, id]) => id!);
+  assert.deepEqual(ids.filter((id) => id in STEPS), Object.keys(STEPS));
+});
+
+test("nothing is deployed unless the new versions were kept first", () => {
+  const steps = stepsIn(publishJob);
+  const keep = steps.findIndex((step) => step.includes("publish.ts keep "));
+  assert.match(steps[keep]!, /^        id: keep$/m);
+  assert.doesNotMatch(steps[keep]!, /^ *(if|continue-on-error):/m);
+  const deploys = [...steps.keys()].filter((index) => steps[index]!.includes("wrangler deploy"));
+  assert.equal(deploys.length, 2);
+  for (const index of deploys) assert.ok(index > keep);
+  assert.doesNotMatch(prepareJob, /wrangler deploy/);
 });
 
 test("the workflows use the same Gradle wrapper and Node.js", () => {
@@ -30,8 +45,13 @@ test("the workflows use the same Gradle wrapper and Node.js", () => {
 });
 
 /** The steps of the prepare job, by name. */
-const prepare = new Map(publish.split(/^  publish:$/m)[0]!.split(/^      - /m).slice(1)
-  .map((step) => [/name: (.*)/.exec(step)?.[1] ?? step.split("\n")[0]!, step]));
+const prepare = new Map(stepsIn(prepareJob).map((step) => [/name: (.*)/.exec(step)?.[1] ?? step.split("\n")[0]!, step]));
+
+function setting(step: string, name: string): string {
+  const [, value] = new RegExp(`^          ${name}: (.*)$`, "m").exec(step) ?? [];
+  assert.ok(value !== undefined, name);
+  return value;
+}
 
 test("OpenSkiData is contacted only if something has to be built, and every attempt is remembered", () => {
   const names = [...prepare.keys()];
@@ -52,12 +72,21 @@ test("OpenSkiData is contacted only if something has to be built, and every atte
   }
   assert.match(prepare.get(steps[2]!)!, /--args="download --if-needed"/);
   assert.match(prepare.get(steps[3]!)!, /if: \$\{\{ always\(\) && steps\.download\.outcome != 'skipped'/);
+  // Otherwise the next run wouldn't find what this one saved, and would download again.
+  const [restored, saved] = [prepare.get(steps[1]!)!, prepare.get(steps[3]!)!];
+  assert.equal(setting(restored, "path"), setting(saved, "path"));
+  assert.ok(setting(saved, "key").startsWith(setting(restored, "restore-keys")));
   const downloads = [...prepare.values()].filter((step) => step.includes("download --if-needed") || step.includes('args="download'));
   assert.equal(downloads.length, 1);
 });
 
+test("every data archive is also saved for as long as GitHub allows", () => {
+  const step = prepare.get("Save every data archive, and the reports of what was built")!;
+  assert.equal(setting(step, "path"), "${{ runner.temp }}/publish/data");
+  assert.equal(setting(step, "retention-days"), "90");
+});
+
 test("only the step that writes to the releases gets a token that can", () => {
-  const [before, after] = publish.split(/^  publish:$/m);
-  assert.doesNotMatch(before!, /contents: write|secrets\./);
-  assert.equal(after!.match(/github\.token/g)!.length, 1);
+  assert.doesNotMatch(prepareJob, /contents: write|secrets\./);
+  assert.equal(publishJob.match(/github\.token/g)!.length, 1);
 });

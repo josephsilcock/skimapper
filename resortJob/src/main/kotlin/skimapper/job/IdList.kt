@@ -44,7 +44,10 @@ internal data class IdList(
     fun idOf(kind: String, source: String): String =
         entries.first { it.state == IdState.IN_USE && it.kind == kind && it.source == source }.id
 
-    /** One entry per line, so that a pull request shows only what changed. */
+    /**
+     * `server/publish/id-list.ts` reads this exact layout, including in lists that were kept earlier. Change both
+     * together, and keep the old layout readable.
+     */
     fun encode(): String = Json.encodeToJsonElement(serializer(), this).jsonObject.map { (name, value) ->
         "\"$name\":" + if (name == "entries") value.jsonArray.joinToString(",\n", "[\n", "\n]") else value.toString()
     }.joinToString(",\n", "{\n", "\n}\n")

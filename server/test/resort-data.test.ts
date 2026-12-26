@@ -152,6 +152,18 @@ suite("a run starts from", () => {
     assert.equal(publishing.read("two", "resort.json"), JSON.stringify({ ...JSON.parse(madeUp("later", "resort.json")), name: "Test Mountain" }));
   });
 
+  test("the newest details of an ID that is only in archives of other versions", async () => {
+    const publishing = await published();
+    const [live] = publishing.github.data.assets;
+    for (const [version, name] of [["0000000000000001", "Older"], ["0000000000000002", "Newer"]] as const) {
+      const files = new Map(readData(live!.name, live!.bytes).files);
+      const other = packData("one", version, files.set("ids.json", Buffer.from(LATER.replace('"name":"Blue Run"', `"name":"${name}"`))));
+      publishing.github.data.keep(other.name, other.bytes);
+    }
+    await publishing.start();
+    assert.equal(publishing.read("one", "ids.json"), madeUp("undone", "ids.json").replace('"name":"Blue Run"', '"name":"Newer"'));
+  });
+
   test("a build if an earlier publish kept the data and not the package", async () => {
     const publishing = await Publishing.start("one");
     const publish = await publishing.restore({ firstPublish: true });
@@ -382,12 +394,14 @@ test("after a publish is undone, the next one starts from the earlier list and k
   assert.deepEqual(JSON.parse(publishing.read("one", "resort.json")).runs, JSON.parse(madeUp("earlier", "resort.json")).runs);
   assert.deepEqual(publishing.builds, []);
 
-  // The same version can be published again, with a list that has more in it.
-  const again = await publishing.publishLater("one");
+  // The same version can be published again, with another list. The runs that came back were gone before.
+  const again = NEW_IN_LATER.reduce((text, id) => text.replace(`{"id":"${id}","state":"in use",`, '$&"before":"gone",'), LATER);
+  assert.equal(again.match(/"before":"gone"/g)!.length, NEW_IN_LATER.length);
+  await publishing.publishLater("one", again);
   assert.equal(publishing.github.packages.assets.length, 2);
-  assert.ok(existsSync(again.keptData));
+  assert.equal(publishing.github.data.assets.length, 3);
   await publishing.start();
-  assert.equal(publishing.read("one", "ids.json"), LATER);
+  assert.equal(publishing.read("one", "ids.json"), again);
 });
 
 suite("the summary of what was built", () => {

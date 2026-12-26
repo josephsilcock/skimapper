@@ -54,14 +54,28 @@ class MadeUpResortTest {
         assertEquals(0, workspace.run("build", ID), workspace.output.joinToString("\n"))
     }
 
-    private fun startFrom(version: String) {
+    private fun startFrom(version: String) = startFrom(list(version))
+
+    private fun startFrom(list: IdList) {
         for (name in results) folder.resolve(name).toFile().delete()
-        example.resolve("$version/$IDS_FILE").copyTo(folder.resolve(IDS_FILE))
+        folder.resolve(IDS_FILE).writeText(list.encode())
     }
 
-    private fun settle(pair: Pair<IdEntry, IdEntry>, same: Boolean) {
-        val (old, new) = pair
-        val entry = """"sameAs": [{ "old": "${old.id}", "new": "${new.id}", "same": $same, "reason": "Compared on a map" }],"""
+    /** The list that the server starts from once [published] was published after `earlier` and undone. */
+    private fun undo(published: IdList): IdList {
+        val before = list("earlier")
+        val ids = before.entries.map { it.id }
+        val added = published.entries.filter { it.id !in ids }.map {
+            it.copy(state = if (it.state == IdState.REPLACED) it.state else IdState.GONE, before = null)
+        }
+        return before.copy(entries = (before.entries + added).sortedBy { it.id })
+    }
+
+    private fun settle(vararg pairs: Pair<IdEntry, IdEntry>, same: Boolean) {
+        val entries = pairs.joinToString { (old, new) ->
+            """{ "old": "${old.id}", "new": "${new.id}", "same": $same, "reason": "Compared on a map" }"""
+        }
+        val entry = """"sameAs": [$entries],"""
         folder.resolve("settings.json").writeText(example.resolve("settings.json").readText().replaceFirst("{", "{ $entry"))
     }
 
@@ -149,13 +163,55 @@ class MadeUpResortTest {
         val pair = laterIds.uncertain.single()
         for (same in listOf(true, false)) {
             startFrom("earlier")
-            settle(pair, same)
+            settle(pair, same = same)
             build("later")
             assertContains(workspace.report(ID), "Uncertain, so given a new ID: 0\n")
             val ids = workspace.resort(ID).runs.map { it.id }
             assertEquals(same, pair.first.id in ids)
             assertEquals(!same, pair.second.id in ids)
         }
+    }
+
+    @Test
+    fun aWrongMatchCanBeCorrectedOnceItsPublishIsUndone() {
+        assertEquals(list("undone"), undo(laterIds))
+        val pair = laterIds.uncertain.single()
+        startFrom("earlier")
+        settle(pair, same = false)
+        build("later")
+
+        startFrom(undo(workspace.ids(ID)))
+        settle(pair, same = true)
+        build("later")
+        assertGotItsOldIdBack(pair)
+        assertEquals(IdState.REPLACED, workspace.ids(ID).entries.single { it.id == pair.second.id }.state)
+    }
+
+    @Test
+    fun aRightMatchCanBeSettledAgainOnceItsPublishIsUndone() {
+        val pair = laterIds.uncertain.single()
+        startFrom("earlier")
+        settle(pair, same = true)
+        build("later")
+        val undone = undo(workspace.ids(ID))
+
+        startFrom(undone)
+        build("later")
+        val nextPair = workspace.ids(ID).uncertain.single()
+        assertEquals(pair.first.id, nextPair.first.id)
+        assertNotEquals(pair.second.id, nextPair.second.id)
+
+        startFrom(undone)
+        settle(pair, nextPair, same = true)
+        build("later")
+        assertGotItsOldIdBack(pair)
+    }
+
+    private fun assertGotItsOldIdBack(pair: Pair<IdEntry, IdEntry>) {
+        val ids = workspace.ids(ID)
+        assertEquals(pair.first.id, ids.idOf("run", pair.second.source))
+        assertEquals(emptyList(), ids.uncertain)
+        assertContains(workspace.report(ID), "Uncertain, so given a new ID: 0\n")
     }
 
     @Test

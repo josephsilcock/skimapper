@@ -603,6 +603,18 @@ class IdsTest {
     }
 
     @Test
+    fun sameAsCannotGiveAwayAnIdThatIsStillInUseToARunThatIsGone() {
+        build(23, listOf(run, west("w1")))
+        val gone = runId("West")
+        build(24, listOf(run))
+        val inUse = runId("Run")
+        assertFails(
+            "sameAs for $inUse and $gone: $inUse is in use by something else",
+            sameAs = listOf(SameAs(inUse, gone, same = true, "x")),
+        )
+    }
+
+    @Test
     fun aMissingListIsMadeOnlyIfNoIdWouldChange() {
         build(23, listOf(run, west("w1")))
         val ids = files().getValue(IDS_FILE)
