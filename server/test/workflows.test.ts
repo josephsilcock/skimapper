@@ -103,6 +103,13 @@ test("only the steps that write to the releases get a token that can", () => {
   const steps = stepsIn(publishJob).filter((step) => step.includes("github.token"));
   assert.deepEqual(steps.map((step) => /publish\.ts (\S+)/.exec(step)?.[1]), ["keep", "delete-old"]);
   for (const step of steps) assert.doesNotMatch(step, /secrets\./);
+  // Every step would get anything that is set here.
+  const [forAllJobs] = publish.split(/^jobs:$/m);
+  const [forAllSteps] = publishJob.split(/^    steps:$/m);
+  for (const text of [forAllJobs!, forAllSteps!]) {
+    assert.match(text, /^ *env:$/m);
+    assert.doesNotMatch(text, /github\.token|secrets\./);
+  }
 });
 
 test("old versions are deleted last, and only if the whole site was right", () => {

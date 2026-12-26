@@ -17,6 +17,14 @@ function withExtra(ids: string): string {
   return ids.replace('"entries":[\n', `$&${JSON.stringify({ ...entry, id: EXTRA, state: "gone" })},\n`);
 }
 
+/** The same data archive without one of its IDs, and with the right name for its contents. */
+function withoutAnId({ name, bytes }: { name: string; bytes: Buffer }): { name: string; bytes: Buffer } {
+  const { resort, version, files } = readData(name, bytes);
+  const lines = files.get("ids.json")!.toString().split("\n");
+  lines.splice(lines.findIndex((text) => text.startsWith('{"id":')), 1);
+  return packData(resort, version, files.set("ids.json", Buffer.from(lines.join("\n"))));
+}
+
 /** Adds a data archive that is older than any published one, with an ID that none of those has. */
 function addOldData(publishing: Publishing, id: string, version: string, day: number): string {
   const newest = publishing.github.data.assets.filter(({ name }) => name.startsWith(`${id}-`)).at(-1)!;
@@ -322,26 +330,42 @@ suite("the delete step", () => {
     write(job.deletions, JSON.stringify(deletions));
   }
 
-  /** [change] gets the publish job's copy of what was approved, after the new list has gone live. */
-  async function assertDeletesNothing(change: (publishing: Publishing, job: Publish) => void, ...messages: RegExp[]): Promise<void> {
+  /**
+   * [change] gets the publish job's copy of what was approved, after the new list has gone live, and what the prepare job
+   * made. Returns the error's message.
+   */
+  async function assertDeletesNothing(
+    change: (publishing: Publishing, job: Publish, prepared: Publish) => void, ...messages: RegExp[]
+  ): Promise<string> {
     const { publishing, publish } = await ready();
     let before: string[] = [];
+    let text = "";
     await assert.rejects(publishing.approve(publish, "old", (job) => {
-      change(publishing, job);
+      change(publishing, job, publish);
       before = snapshot(publishing);
       publishing.github.changes = [];
     }), (error: Error) => {
       for (const message of messages) assert.match(error.message, message);
+      text = error.message;
       return true;
     });
     assert.deepEqual(snapshot(publishing), before);
     assert.deepEqual(publishing.github.changes, []);
+    return text;
   }
 
   test("deletes nothing if the live list isn't the run's new one", async () => {
+    const messages = [/isn't this run's new list, so no old versions were deleted/, /start a new run/];
     await assertDeletesNothing(({ online }) => {
       online.files.set("v1/resorts.json", Buffer.from('{"formatVersion":1,"resorts":[]}'));
-    }, /isn't this run's new list, so no old versions were deleted/, /start a new run/);
+    }, ...messages);
+    // As when the publish has been undone: the same resorts, with their earlier versions.
+    await assertDeletesNothing((publishing, _, prepared) => {
+      const version = liveVersion(publishing, "one");
+      publishing.online.files.set("v1/resorts.json", readFileSync(prepared.oldList));
+      const undone = liveVersion(publishing, "one");
+      assert.ok(undone !== undefined && undone !== version);
+    }, ...messages);
   });
 
   test("deletes nothing if the newer list can't be downloaded, is damaged or lacks an ID", async () => {
@@ -355,13 +379,28 @@ suite("the delete step", () => {
       publishing.github.data.assets.pop();
     }, both, /it isn't in the resort-data release/, /has no data archive in the resort-data release, but it is needed/);
     await assertDeletesNothing(({ github }, job) => {
-      const { resort, version, files } = readData(newest({ github }).name, newest({ github }).bytes);
-      const lines = files.get("ids.json")!.toString().split("\n");
-      lines.splice(lines.findIndex((text) => text.startsWith('{"id":')), 1);
-      const short = packData(resort, version, files.set("ids.json", Buffer.from(lines.join("\n"))));
+      const short = withoutAnId(newest({ github }));
       github.data.keep(short.name, short.bytes);
       changeDeletions(job, (deletions) => (deletions.data[0].coveredBy = short.name));
     }, both, /it lacks (run|lift)-[0-9a-f]{12}/);
+  });
+
+  test("deletes nothing if only the second of two newer lists lacks an ID", async () => {
+    let names: string[] = [];
+    const message = await assertDeletesNothing(({ github }, job) => {
+      // The first is on the list already. None of these three is for a version that is needed.
+      const [, second, third] = github.data.assets;
+      const short = withoutAnId(third!);
+      Object.assign(third!, short);
+      changeDeletions(job, ({ data }) => {
+        assert.equal(data.length, 1);
+        data.push({ resort: "one", name: second!.name, coveredBy: short.name });
+      });
+      names = [second!.name, short.name];
+    });
+    const [problem, ...others] = message.split("\n");
+    assert.ok(problem!.startsWith(`${names[0]} can't be deleted, because ${names[1]} should have all its IDs: it lacks `), message);
+    assert.deepEqual(others, ["No old versions were deleted"]);
   });
 
   test("deletes nothing if a version that is needed has no package or data", async () => {

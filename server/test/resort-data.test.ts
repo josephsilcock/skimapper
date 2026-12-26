@@ -355,6 +355,21 @@ suite("a publish", () => {
     await assert.rejects(publishing.finish(publish), new RegExp(`^Error: one: the new ID list for one lacks ${NEW_IN_LATER.toSorted().join(", ")}`));
   });
 
+  test("stops before approval if there would be too many versions, even though the old ones would be deleted", async () => {
+    const publishing = await published();
+    const publish = await publishing.start({ buildAll: true });
+    const order = JSON.parse(readFileSync(publish.order, "utf8"));
+    for (let number = 1; number < 1000; number++) {
+      const version = `${number}`.padStart(16, "0");
+      write(join(publish.site, "v1/packages/one", version, "resort.json"), "{}");
+      order.packages.unshift(`one-${version}.tar.gz`);
+    }
+    write(publish.order, JSON.stringify(order));
+    publishing.workspace.build("one", "later");
+    publishing.workspace.package("one");
+    await assert.rejects(publishing.finish(publish), /There would be 1001 versions. A GitHub release can keep 1000/);
+  });
+
   test("stops before approval if there would be too many data archives", async () => {
     const publishing = await published();
     const publish = await publishing.start({ buildAll: true });
