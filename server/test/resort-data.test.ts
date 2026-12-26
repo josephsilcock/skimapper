@@ -340,7 +340,7 @@ suite("a publish", () => {
     publishing.workspace.build("one", "later");
     write(publishing.file("one", "ids.json"), EARLIER);
     publishing.workspace.package("one");
-    await assert.rejects(publishing.finish(publish), new RegExp(`one: the new ID list lacks ${NEW_IN_LATER.toSorted().join(", ")}`));
+    await assert.rejects(publishing.finish(publish), new RegExp(`^one: the new ID list for one lacks ${NEW_IN_LATER.toSorted().join(", ")}`));
   });
 
   test("stops before approval if there would be too many data archives", async () => {
@@ -491,7 +491,7 @@ suite("packing the live data", () => {
       [(publishing: Publishing) => {
         const lines = EARLIER.split("\n").filter((line) => !line.startsWith('{"id":"lift-510282b3ec0b"'));
         write(publishing.file("one", "ids.json"), lines.join("\n"));
-      }, /one: the new ID list lacks lift-510282b3ec0b/],
+      }, /^one: the new ID list for one lacks lift-510282b3ec0b/],
     ] as const) {
       const { output, names } = await packed(change);
       await assert.rejects(names, message);

@@ -137,7 +137,7 @@ export function checkNothingIsLost(added: DataArchive, resort: Uint8Array, kept:
   const missing = missingIds(added.ids, resort, kept.filter((archive) => archive.resort === added.resort).map((archive) => archive.ids));
   if (missing.length === 0) return;
   throw new SiteError([
-    `${added.resort}: the new ID list lacks ${missing.join(", ")}. This is a fault in the code, so don't work around it. ` +
+    `the new ID list for ${added.resort} lacks ${missing.join(", ")}. This is a fault in the code, so don't work around it. ` +
       "An ID that isn't in the list could be given to a different run or lift",
   ]);
 }
