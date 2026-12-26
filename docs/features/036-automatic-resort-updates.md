@@ -195,3 +195,41 @@ The implementer writes these steps in `docs/development.md`, but doesn't do any 
 - **The first hand run proves only that packages are deleted.** A data archive is first deleted when a resort gets its sixth version, and each has two now. That will probably be in an automatic run. Feature 037's checks still apply, and that run is worth looking at.
 - **GitHub emails the right person.** Its documents say that it tells whoever last changed the schedule or turned the workflow back on. That is the maintainer, whose account merges the pull requests.
 - **Names** of steps, commands and files are up to the implementer, apart from the variable, the environment and the input.
+
+## QA
+
+Checked on 26 December 2026 from `main` at b98d09d, by running the resort job and the publish commands on made-up resorts, up to 27 in one run, with a pretend GitHub and site. The server's 223 tests and the resort job's 198 also passed. Nothing was published, and no setting was changed.
+
+**Result: criteria 1 to 8 passed, but the feature isn't finished.** The new workflow has never run on GitHub, by schedule or by hand. The status stays `built` until the maintainer has done the [setup](#what-the-maintainer-sets-up) and seen the runs listed below.
+
+| Criterion | Result | What was seen |
+|---|---|---|
+| 1. Off by default | Pass | The variable isn't set, so both jobs would be skipped. Both jobs' own check accepts only `on`. With `ON`, the run would fail with a message and do nothing. With `off`, it would be skipped |
+| 2. Hand runs wait | Pass | Read from the workflow. Only the schedule uses `production-automatic`. The prepare job can only read, and gets no secrets |
+| 3. One problem doesn't stop the others | Pass | In one run, 5 resorts with small changes were published, 21 were held back and 1 was unchanged. The other entries in the list stayed the same, and the releases got files only for the 5 |
+| 4. Every check | Pass | Each row held back a resort with the right reason. Two runs added, removed or renamed, a harder run and a line moved by 8 metres went through. The tests cover the 2% and 80% limits |
+| 5. Faults that stop the run | Pass | Source files that were missing, cut short, a web page or had an unknown difficulty, a missing or damaged list, and missing or damaged archives. A failed download, tried without a network, also stopped. The tests cover the lost ID and the limits on files and archives |
+| 6. The maintainer is told | Pass | The summary gave every reason and what to do. A name with Markdown, HTML and workflow commands appeared as plain text. The last job's script fails, and its condition runs it after publishing. The email can't be checked yet |
+| 7. Letting a change through | Pass | A hand run that named the resort explained it and published it, and the next automatic run found it unchanged. Eight unknown or badly formed IDs stopped the run before anything was built |
+| 8. Documents | Pass | `docs/development.md` matches the workflow and the code. CI passed on the final commit, 453d322 |
+| After merging: the first automatic run, and one that holds something back and sends an email | Not tested | Only the maintainer can do these |
+
+Also tried:
+
+- **Failures part-way:** GitHub failing at each upload and each deletion. Running the publish job again always finished correctly, and running a finished one again changed nothing.
+- **A late automatic run:** after a hand run had published something else, it stopped without changing anything. The next one caught up.
+- **Eight updates in a row:** two packages and five data archives were left. A run that was closed for seven of them got its old ID back.
+- **A rollback with updates still on:** the next run would publish the same data again, as the guide warns.
+
+**What only the maintainer can confirm, after the setup:**
+
+1. GitHub starts the workflow on a Wednesday, and skips it while the variable isn't set.
+2. `production-automatic` publishes without asking, and a hand run still asks.
+3. The second Cloudflare token works.
+4. An automatic run and a hand run wait for each other.
+5. A run that holds something back sends an email.
+
+**Found, but not a failure of these criteria:**
+
+1. **Low:** if a resort is held back both because it couldn't be built and because its data looks wrong, the summary also suggests a hand run that would fail. This is in [feature 080](080-held-back-advice.md).
+2. **Low, now fixed:** the job ignored a run's status, which was already in [feature 044](044-check-source-status.md). In a made-up resort, a new run marked `abandoned` was published automatically. Feature 044 has since been merged, and leaves these runs out.
