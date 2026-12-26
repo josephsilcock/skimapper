@@ -39,6 +39,9 @@ enum class MapPart(
     companion object {
         /** Every layer that the apps have to ask the map about. */
         val allLayers: List<String> = entries.flatMap { it.layers }
+
+        /** The layers to look for behind the location button. */
+        val routeLayers: List<String> = ROUTE.layers + ROUTE_ENDS.layers
     }
 }
 
@@ -65,12 +68,14 @@ object LaunchOption {
 
 /**
  * The rows of the diagnostics section. [drawnLayers] are those of [MapPart.allLayers] that the map says it is showing
- * in the current view. [camera] is null until the map has first been placed.
+ * in the current view. [isRouteBehindButton] is whether any of [MapPart.routeLayers] is drawn in the corner of the map
+ * that holds the location button. [camera] is null until the map has first been placed.
  */
 fun diagnosticRows(
     loadedFrom: String,
     state: MapState,
     drawnLayers: Set<String>,
+    isRouteBehindButton: Boolean,
     camera: MapCamera?,
     networkRequests: Int,
 ): List<ListRow> =
@@ -80,6 +85,11 @@ fun diagnosticRows(
     ) + MapPart.entries.map { part ->
         ListRow(part.id, "${part.label}: ${if (part.isDrawn(drawnLayers)) "drawn" else "not drawn"}", detail = null)
     } + listOf(
+        ListRow(
+            "diagnostic-route-behind-button",
+            "Route behind button: ${if (isRouteBehindButton) "yes" else "no"}",
+            detail = null,
+        ),
         ListRow("diagnostic-network", "Network requests: $networkRequests", detail = null),
         ListRow("diagnostic-zoom", "Zoom: ${camera?.run { rounded(zoom, 100) } ?: "unknown"}", detail = null),
         ListRow(

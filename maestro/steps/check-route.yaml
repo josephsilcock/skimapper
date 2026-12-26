@@ -17,3 +17,4 @@ appId: io.github.josephsilcock.skimapper
 # The markers go out of view when the map is zoomed in, so check-diagnostics.yaml can't look for them.
 - scrollUntilVisible: { element: { id: drawn-route-ends, text: "Route ends: drawn" }, timeout: 60000, speed: 80 }
 - scrollUntilVisible: { element: { id: drawn-route, text: "Route: drawn" }, direction: UP, speed: 15 }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: diagnostic-route-behind-button, TEXT: "Route behind button: no" } }
