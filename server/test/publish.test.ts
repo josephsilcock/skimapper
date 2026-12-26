@@ -353,6 +353,10 @@ test("a failure says which step it was and what is live", () => {
   ] as const) {
     const text = explainFailure(steps as any);
     assert.ok(text.includes(`The step that failed: ${step}`) && text.includes(live), text);
+    if (live === "The new list is live") {
+      const off = text.indexOf("If automatic updates are on, first set the variable `AUTOMATIC_UPDATES` to `off`");
+      assert.ok(off !== -1 && off < text.indexOf("in Cloudflare"), text);
+    }
     if (step !== "Delete old versions") continue;
     for (const part of [
       "The new list is live and passed its checks", "Some old versions may be left", "they do no harm", "**Re-run failed jobs**",

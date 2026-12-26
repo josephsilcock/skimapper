@@ -614,7 +614,8 @@ export function explainFailure(steps: Record<string, { outcome: string; outputs?
       "Choose **Re-run failed jobs** to finish deleting them, or leave them for the next publish. **If the publish has been " +
       "undone, start a new run instead**, because running this one again would publish it again.";
   } else if (outcome("list") === "success" || steps.live?.outputs?.list === "new") {
-    live = "**The new list is live.** If the site is wrong, undo it: in Cloudflare, go to **Workers & Pages > skimapper > " +
+    live = "**The new list is live.** If the site is wrong, undo it. If automatic updates are on, first set the variable " +
+      "`AUTOMATIC_UPDATES` to `off`, or the next one could publish the same data again. Then, in Cloudflare, go to **Workers & Pages > skimapper > " +
       "Deployments**, and roll back to the last version whose message ends with \"files, old list\". " +
       `If Cloudflare was only slow to update, choose **Re-run failed jobs** to check again.`;
   } else if (isBad("list")) {

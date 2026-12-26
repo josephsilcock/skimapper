@@ -440,7 +440,7 @@ Only one run goes at a time, and the others wait. So an automatic run waits whil
 
 Both kinds have the same two jobs. In a hand run:
 
-1. **Prepare** gets back every version that has been kept and its data. It builds the resorts that are new or whose settings have changed, stops if any IDs are uncertain, makes the packages, and writes a summary for you to read. It cuts a new base map only if a resort has none online, if its area has changed, or if you ask. It contacts OpenSkiData only if it has to build something, and never more than once a day.
+1. **Prepare** gets back every version that has been kept and its data. It builds the resorts that are new, whose settings have changed or that you named in `resorts`, stops if any IDs are uncertain, makes the packages, and writes a summary for you to read. It cuts a new base map only if a resort has none online, if its area has changed, or if you ask. It contacts OpenSkiData only if it has to build something, and never more than once a day.
 2. **Publish** waits for your approval. It keeps the new ID lists and packages, deploys the new files with the old list, checks them, then deploys the new list and checks the whole site. Last, it deletes the old versions that the summary named.
 
 Packages are kept in this repository's `resort-packages` release, because each deployment replaces everything online. A version's ID list is kept in the `resort-data` release before the version goes online. **Don't change or delete either release or anything in them by hand**, except to [repair](#repair-a-data-archive) them, and don't turn on release immutability in the repository's settings, which would stop new versions being added.
@@ -494,7 +494,7 @@ This is a hand run.
    |---|---|
    | `base_map_date` | A base map has to be cut. Give the date of a recent [Protomaps build](https://maps.protomaps.com/builds/), such as `20261223` |
    | `recut_all` | You want newer base maps for every resort. It needs a date too |
-   | `build_all` | You want newer data from OpenSkiData for every resort, or the resort job has changed. Without it, only resorts that are new or whose settings have changed are built |
+   | `build_all` | You want newer data from OpenSkiData for every resort, or the resort job has changed. Without it, only resorts that are new, whose settings have changed or that are named in `resorts` are built |
    | `resorts` | You want newer data for only some resorts, or to [let through one that was held back](#let-a-change-through). Give their IDs with spaces between them, such as `arolla verbier`. They are built as well as any that are new or have changed settings |
    | `first_publish` | Nothing is online yet. The first publish also needs a date |
 
@@ -641,14 +641,14 @@ If automatic updates are on, [turn them off](#turn-automatic-updates-on-or-off) 
 
 1. In Cloudflare, go to **Workers & Pages > skimapper > Deployments**. Find the version from the latest publish whose message ends with "files, old list", such as "Publish 12: files, old list". Open the three-dot menu beside it and select **Rollback**. It has the old list and every version in either list, so downloads under way still work.
 2. If the settings on `main` were at fault, correct them before publishing again. What the next publish starts from depends on the resort:
-   - **Live after the rollback:** the files, ID list and base map of the live version, so a bad build or base map isn't used again. The resort is built again only if its settings differ from that version's, or with `build_all`.
-   - **Any other**, such as one that the bad publish added: its newest data archive, which is the bad one. Correct its settings or tick `build_all`, or the same build is published again.
+   - **Live after the rollback:** the files, ID list and base map of the live version, so a bad build or base map isn't used again. The resort is built again only if its settings differ from that version's, or if you name it in `resorts` or tick `build_all`.
+   - **Any other**, such as one that the bad publish added: its newest data archive, which is the bad one. Correct its settings, name it in `resorts` or tick `build_all`, or the same build is published again.
 
 IDs that were first given out by the bad publish stay reserved. The same run or lift can get its ID back, but nothing else can.
 
 If you had [settled a match](#settle-an-uncertain-match) for the publish that was undone, you may have to settle it again, because the run or lift can get a different new ID. The workflow then stops, and its summary gives the entry to add. Keep the old entry too.
 
-After a bad first publish, that version has no list, so the site offers no resorts. Tick `first_publish` again next time. Every resort then starts from its newest data archive, which is the bad one, so correct the settings or tick `build_all` too.
+After a bad first publish, that version has no list, so the site offers no resorts. Tick `first_publish` again next time. Every resort then starts from its newest data archive, which is the bad one, so correct the settings, name the resorts in `resorts` or tick `build_all` too.
 
 **Only the latest publish can be undone this way.** Cloudflare can go back to any of its last 100 versions, and phones can use an older one, because each has its own files. But the next publish then stops, because a live version isn't in the release. To put right something older, correct the settings and publish again instead. If you really need an older version, roll back to it, then do both of these before publishing:
 

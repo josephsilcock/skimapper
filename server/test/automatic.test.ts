@@ -107,6 +107,22 @@ suite("an automatic run", () => {
     assert.ok(added.length === 2 && added.every((name) => name.startsWith(`safe-${now[2].version}`)), `${added}`);
   });
 
+  test("holds back a resort whose build failed before it made a report, and publishes the others", async () => {
+    const publishing = await published("broken", "safe");
+    const { publish, summary, heldBack } = await prepare(publishing, () => {
+      publishing.outcomes.broken = { failure: { message: "There are no lifts in its area" }, report: null };
+      rename(publishing, "safe");
+    });
+    assert.deepEqual(heldBack, ["broken"]);
+    assert.ok(summary.includes("### broken\n\n- **It couldn't be built**\n  - `There are no lifts in its area`\n"), summary);
+    const reports = readdirSync(publish.reports);
+    assert.ok(reports.includes("safe.txt"), `${reports}`);
+    assert.ok(!reports.includes("broken.txt") && !reports.includes("broken-changes.txt"), `${reports}`);
+
+    await publishing.approve(publish);
+    assert.deepEqual(listed(publishing.liveList).map(({ name }) => name === "Renamed"), [false, true]);
+  });
+
   test("changes nothing if no resort has changed, or all of those that have are held back", async () => {
     const publishing = await published("one", "two");
     const same = await prepare(publishing);

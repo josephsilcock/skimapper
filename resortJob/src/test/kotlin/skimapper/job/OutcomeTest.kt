@@ -140,6 +140,22 @@ class OutcomeTest {
     }
 
     @Test
+    fun aResortThatHasNotBeenPublishedYetDoesNotStopTheOthers() {
+        workspace.resortInTrialArea("good")
+        workspace.baseMap("good")
+        workspace.settings("only-settings", bottom, middle)
+        workspace.resortInTrialArea("no-base-map")
+        assertEquals(0, workspace.run("package", "--results", "$file", "--hold-back"), workspace.output.joinToString("\n"))
+        assertNull(outcomes().getValue("good").failure)
+        assertTrue(workspace.packaged("good").exists())
+        for ((id, message) in mapOf("only-settings" to RESORT_FILE, "no-base-map" to "There is no base map")) {
+            val failure = assertNotNull(outcomes().getValue(id).failure)
+            assertContains(failure.message, message)
+            assertFalse(failure.isFault)
+        }
+    }
+
+    @Test
     fun holdingBackNeedsSomewhereToSaySo() {
         goodAndBad()
         assertEquals(1, workspace.run("build", "--hold-back"))
