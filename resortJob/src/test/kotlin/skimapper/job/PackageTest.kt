@@ -204,9 +204,9 @@ class PackageTest {
     fun stopsAtAMissingOrDamagedResortFile() {
         val file = workspace.data.resolve("test/resort.json")
         val good = file.readBytes()
-        assertStops("restore it from Git") { file.writeBytes(good.copyOf(good.size / 2)) }
+        assertStops("resort.json can't be used", "npm run get-data") { file.writeBytes(good.copyOf(good.size / 2)) }
         file.writeBytes(good)
-        assertStops("There is no", "resort.json", "restore it from Git") { file.deleteExisting() }
+        assertStops("There is no", "resort.json", "npm run get-data") { file.deleteExisting() }
     }
 
     @Test

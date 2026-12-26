@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { suite, test } from "node:test";
-import { type Format, formatProblems } from "../src/formats.ts";
-import { examples, repository } from "./support.ts";
+import { type Format, formatProblems } from "../publish/formats.ts";
+import { examples, madeUp, repository } from "./support.ts";
 
 function read(file: string): any {
   return JSON.parse(readFileSync(file, "utf8"));
@@ -91,10 +91,9 @@ test("a manifest's version must be safe in an address", () => {
 });
 
 test("the committed files match the schemas", () => {
-  const data = join(repository, "resort-data");
-  const resorts = readdirSync(data).filter((id) => existsSync(join(data, id, "settings.json")));
-  assert.ok(resorts.length >= 3);
-  for (const id of resorts) assert.deepEqual(formatProblems("resort", read(join(data, id, "resort.json"))), [], id);
+  for (const version of ["earlier", "later"] as const) {
+    assert.deepEqual(formatProblems("resort", JSON.parse(madeUp(version, "resort.json"))), [], version);
+  }
   assert.deepEqual(formatProblems("resort", read(join(repository, "resorts/verbier/resort.json"))), []);
   assert.deepEqual(formatProblems("manifest", read(join(repository, "resorts/verbier/manifest.json"))), []);
 });

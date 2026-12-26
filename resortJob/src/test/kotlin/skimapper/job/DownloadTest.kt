@@ -128,7 +128,8 @@ class DownloadTest {
             testIsOver.countDown()
         }
         assertEquals(
-            "The download failed: it took longer than 1s. The earlier files are still there and can be used.",
+            "The download failed: it took longer than 1s. The earlier files are still there and can be used. " +
+                "Try again after 2026-12-26T08:00:00Z.",
             error.message,
         )
         assertEquals("first /geojson/runs.geojson", file(RUNS_FILE))
@@ -149,6 +150,34 @@ class DownloadTest {
         assertContains(workspace.output.last(), "The download failed")
         assertEquals(1, workspace.run("download"))
         assertContains(workspace.output.last(), "try again after")
+    }
+
+    @Test
+    fun usesFilesLessThan24HoursOldAgainIfAskedTo() {
+        assertEquals(0, workspace.run("download", "--if-needed"))
+        assertEquals(2, requests.size)
+        requests.clear()
+        workspace.clock.now += Duration.ofHours(24) - Duration.ofSeconds(1)
+        assertEquals(0, workspace.run("download", "--if-needed"))
+        assertEquals(listOf("Using the files that were downloaded at 2026-12-24T08:00:00Z"), workspace.output)
+        assertEquals(emptyList(), requests)
+
+        workspace.clock.now += Duration.ofSeconds(1)
+        assertEquals(0, workspace.run("download", "--if-needed"))
+        assertEquals(2, requests.size)
+    }
+
+    @Test
+    fun doesNotUseOlderFilesAfterAFailureEvenIfAskedTo() {
+        workspace.run("download")
+        waitADay()
+        answer = { it.sendResponseHeaders(503, -1) }
+        assertEquals(1, workspace.run("download", "--if-needed"))
+        assertContains(workspace.output.last(), "Try again after 2026-12-26T08:00:00Z")
+        requests.clear()
+        assertEquals(1, workspace.run("download", "--if-needed"))
+        assertEquals(emptyList(), requests)
+        assertContains(workspace.output.last(), "try again after 2026-12-26T08:00:00Z")
     }
 
     @Test

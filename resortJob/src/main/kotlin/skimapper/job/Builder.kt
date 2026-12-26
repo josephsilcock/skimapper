@@ -21,6 +21,9 @@ import kotlin.io.path.writeText
 internal const val RESORT_FILE = "resort.json"
 internal const val REPORT_FILE = "report.txt"
 
+/** What to do if a resort's files are missing or damaged. */
+internal const val GET_AGAIN = "Get the published files again with \"npm run get-data\" in server/"
+
 /** How far the wrong way round a line's heights must be before it is reversed, in metres. */
 private const val DIRECTION_LIMIT = 2.0
 
@@ -38,9 +41,9 @@ internal class Directions {
 
 /** Turns the downloaded files into resort files. */
 internal class Builder(private val data: Path, private val downloads: Downloads, private val print: (String) -> Unit) {
-    /** Builds one resort, or all of them if [id] is null. */
-    fun build(id: String?) {
-        val chosen = chosenResorts(data, id)
+    /** Builds the resorts with these [ids], or all of them if there are none. */
+    fun build(ids: List<String>) {
+        val chosen = if (ids.isEmpty()) chosenResorts(data, null) else ids.distinct().flatMap { chosenResorts(data, it) }
         val record = downloads.existing()
         val failed = mutableListOf<String>()
         val settings = chosen.mapNotNull { resort ->
@@ -110,7 +113,7 @@ internal class Builder(private val data: Path, private val downloads: Downloads,
         fun check(list: IdList, problem: String) {
             val missing = inFile - list.entries.map { it.id }.toSet()
             if (missing.isNotEmpty()) {
-                throw JobException("$problem: ${missing.sorted().joinToString()}. Restore $IDS_FILE from Git")
+                throw JobException("$problem: ${missing.sorted().joinToString()}. $GET_AGAIN")
             }
         }
 
@@ -128,7 +131,7 @@ internal class Builder(private val data: Path, private val downloads: Downloads,
         val resort = try {
             ResortFile.decode(file.readBytes())
         } catch (error: ResortFormatException) {
-            throw JobException("$file is damaged, so its IDs can't be checked. Restore it from Git", error)
+            throw JobException("$file is damaged, so its IDs can't be checked. $GET_AGAIN", error)
         } catch (error: IOException) {
             throw JobException("$file can't be read, so its IDs can't be checked", error)
         }

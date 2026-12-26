@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { join } from "node:path";
 import { after, before, suite, test } from "node:test";
-import { checkSite } from "../src/check-site.ts";
+import { checkSite } from "../publish/check-site.ts";
 import { filesIn, repository, sha256, Workspace } from "./support.ts";
 
 let proxy: Server;

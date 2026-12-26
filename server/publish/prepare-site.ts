@@ -92,11 +92,11 @@ async function checkPackage(folders: Folders, id: string): Promise<CheckedPackag
     if (!sizes.has(path)) throw new SiteError([`${path} is missing. ${again}`]);
   }
 
-  const committed = join(folders.data, id, "resort.json");
-  if (!existsSync(committed)) throw new SiteError([`there is no ${committed}. Build it, or restore it from Git`]);
+  const built = join(folders.data, id, "resort.json");
+  if (!existsSync(built)) throw new SiteError([`there is no ${built}. Build it, or get the published one with "npm run get-data"`]);
   const resortBytes = await readFile(join(folder, "resort.json"));
-  if (!resortBytes.equals(await readFile(committed))) {
-    throw new SiteError([`resort.json isn't the same as ${committed}. ${again}`]);
+  if (!resortBytes.equals(await readFile(built))) {
+    throw new SiteError([`resort.json isn't the same as ${built}. ${again}`]);
   }
 
   const manifest = parse("manifest.json", "manifest", await readFile(join(folder, "manifest.json"))) as Manifest;

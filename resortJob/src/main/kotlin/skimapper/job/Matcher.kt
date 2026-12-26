@@ -28,13 +28,27 @@ internal class FoundLine(
     val line: List<Point>,
 )
 
-/** Finds the ID of every run and lift in [found], and returns the list to save. [saved] is null if there is none yet. */
+/**
+ * Finds the ID of every run and lift in [found], and returns the list to save. [saved] is null if there is none yet.
+ * [sameAs] can name an ID that is first given out here. The result is the same as building once without that entry and
+ * again with it.
+ */
 internal fun updateIds(
     saved: IdList?,
     found: List<FoundLine>,
     version: SourceVersion,
     sameAs: List<SameAs>,
 ): IdList {
+    val states = saved?.entries.orEmpty().associate { it.id to it.state }
+    // After a publish is undone, the list has the old ID in use and the new one gone. The pair can't be applied until the
+    // run or lift has been matched to its new ID, which frees the old one.
+    fun isUndone(pair: SameAs) = pair.same && states[pair.old] == IdState.IN_USE && states[pair.new] == IdState.GONE
+    val (settled, waiting) = sameAs.partition { it.old in states && it.new in states && !isUndone(it) }
+    val first = updateOnce(saved, found, version, settled)
+    return if (waiting.isEmpty()) first else updateOnce(first, found, version, sameAs)
+}
+
+private fun updateOnce(saved: IdList?, found: List<FoundLine>, version: SourceVersion, sameAs: List<SameAs>): IdList {
     val isSameVersion = saved == null || saved.source == version
     val old = settle(saved?.entries.orEmpty(), sameAs).map {
         if (isSameVersion || it.state == IdState.REPLACED) it else it.copy(before = it.state)
@@ -78,7 +92,7 @@ private fun settle(entries: List<IdEntry>, sameAs: List<SameAs>): List<IdEntry> 
     val byId = entries.associateBy { it.id }.toMutableMap()
     for (pair in sameAs) {
         fun fail(problem: String): Nothing = throw JobException("sameAs for ${pair.old} and ${pair.new}: $problem")
-        fun entry(id: String) = byId[id] ?: fail("$id isn't in $IDS_FILE")
+        fun entry(id: String) = byId[id] ?: fail("$id isn't in $IDS_FILE, and this build didn't give it out")
         val old = entry(pair.old)
         val new = entry(pair.new)
         if (old.kind != new.kind) fail("one is a run and the other a lift")

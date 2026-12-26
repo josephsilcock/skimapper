@@ -11,8 +11,8 @@ Both apps show one small resort, to [prove the stack](features/017-prove-the-sta
 | `iosApp/` | The iPhone app. `project.yml` describes the Xcode project, which isn't committed |
 | `resorts/verbier/` | The resort package. Both apps include this one copy |
 | `resortJob/` | The job that turns OpenSkiData into resort files, and makes a package for each resort. See [Resort data](#resort-data) |
-| `resort-data/` | Each resort's settings, and the resort file, ID list and report that the job makes. The apps don't use these yet |
-| `server/` | The Cloudflare Worker that serves the packages, and the commands that prepare, publish and check them. See [Resort server](#resort-server) |
+| `resort-data/` | Each resort's settings. The job puts the resort file, ID list and report that it makes here too, but Git ignores them. See [Where the files are kept](#where-the-files-are-kept) |
+| `server/` | The Cloudflare Worker that serves the packages, in `worker/`, and the commands that prepare, publish and check them, in `publish/`. See [Resort server](#resort-server) |
 | `formats/` | JSON Schemas for the files that the server gives to apps, with examples. See [Change a format](#change-a-format) |
 | `maestro/` | The test that runs against both apps |
 | `tools/` | The script that updates a resort package's checksums, and the source of the lift icon |
@@ -59,7 +59,7 @@ If macOS asks to let Xcode use a saved github.com password, you can refuse. The 
 ```sh
 ./gradlew :core:jvmTest                                  # The core
 ./gradlew :core:iosSimulatorArm64Test                    # The core on an iOS simulator
-./gradlew :resortJob:test                                # The resort job, and the resort files it made
+./gradlew :resortJob:test                                # The resort job, and every resort's settings
 ./gradlew :core:lintAndroidMain :androidApp:lintDebug    # Android lint, for the core and the app
 maestro test maestro/resort.yaml                         # Either app. Install a debug build first
 ```
@@ -75,7 +75,9 @@ If both an emulator and a simulator are running, choose one with `maestro --devi
 
 Maestro allows every permission unless told otherwise, so launch the app with `permissions: { all: deny }` in a flow that isn't about location.
 
-When a pull request changes the Android app or something both apps use, CI tests the core on the JVM, then builds, lints and tests the Android app. The `changes` job in `.github/workflows/ci.yml` lists the paths, so update it when you add code somewhere new. Another job checks the server in the same way, when `server/`, `formats/`, `resorts/`, `resort-data/` or a workflow changes. A separate job tests the resort job on every pull request.
+When a pull request changes the Android app or something both apps use, CI tests the core on the JVM, then builds, lints and tests the Android app. The `changes` job in `.github/workflows/ci.yml` lists the paths, so update it when you add code somewhere new. Another job checks the server in the same way, when `server/`, `formats/`, `resorts/`, `resort-data/`, the made-up resort or a workflow changes. A separate job tests the resort job on every pull request.
+
+No test needs a real resort's files. `resortJob/src/test/made-up-resort/` has a small made-up one, with its source and what the job makes from it. The resort job's tests build it and compare every byte, and the server's tests read the same files. After a change to the job that is meant to change its files, run the tests, check the new files in `resortJob/build/made-up-resort/`, and copy them over the old ones. If `ids.json` changes, update `undone/ids.json` too. It is the list that the server's tests expect after `later` is published and undone.
 
 The iPhone job is [skipped for now](features/019-iphone-job-in-ci.md). If a pull request changes the iPhone app or something both apps use, run the iPhone checks on a Mac before merging, on the commit to be merged. They stop at the first failure:
 
@@ -142,10 +144,30 @@ The resort job makes a resort file for each folder in `resort-data/` from OpenSk
 
 | File | Contents |
 |---|---|
-| `settings.json` | What to include. Written by hand |
+| `settings.json` | What to include. Written by hand, and the only one in Git |
 | `resort.json` | The resort file, in the format that the core reads. Published under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `ids.json` | Every run and lift ID the resort has ever had. See [Keep IDs the same](#keep-ids-the-same). Published under the ODbL too |
 | `report.txt` | What the job did, for you to read |
+
+### Where the files are kept
+
+The [publish workflow](#publish) builds the resorts and keeps the results in two GitHub releases in this repository, so that Git doesn't fill up with old versions. Files that you build on a computer are only for looking at, and are never published.
+
+| Release | Contents |
+|---|---|
+| `resort-packages` | Every published version of each package, which includes its `resort.json` |
+| `resort-data` | A data archive for each of those versions, with its `ids.json` and `report.txt`, and the `settings.json` that they were built with |
+
+**Never change or delete anything in either release**, except to [repair a kept version](#repair-a-kept-version) or [a data archive](#repair-a-data-archive). The ID lists can't be made again. If one were lost, an old ID could be given to a different run, and someone's saved place would then point at the wrong one.
+
+To get the published files of the resorts, run this in `server/`, after [installing its packages](#install):
+
+```sh
+npm run get-data               # Every resort
+npm run get-data -- verbier    # One resort
+```
+
+It replaces the `resort.json`, `ids.json` and `report.txt` in `resort-data/`, needs no sign-in, and changes nothing online. The ID list is the one that the workflow would start from, so it can have more IDs than the live version's.
 
 ### Download the source files
 
@@ -153,7 +175,7 @@ The resort job makes a resort file for each folder in `resort-data/` from OpenSk
 ./gradlew :resortJob:run --args="download"
 ```
 
-This gets OpenSkiData's `runs.geojson` and `lifts.geojson`, a 300 MB download that takes up 1 GB. OpenSkiData allows one automated download a day, so the job refuses to try again within 24 hours, even after a failure. CI never downloads them.
+This gets OpenSkiData's `runs.geojson` and `lifts.geojson`, a 300 MB download that takes up 1 GB. OpenSkiData allows one automated download a day, so the job refuses to try again within 24 hours, even after a failure. With `--if-needed`, it uses files that are less than 24 hours old again, and still refuses after a failure. CI never downloads them. The publish workflow does when it has to build a resort, and remembers its last download in GitHub's Actions cache.
 
 The files go in `resort-data/.source/`, which Git ignores. To share one copy between worktrees, add `--source <folder>` to the `download` and `build` commands, with a full path:
 
@@ -165,8 +187,10 @@ The files go in `resort-data/.source/`, which Git ignores. To share one copy bet
 
 ```sh
 ./gradlew :resortJob:run --args="build"            # Every resort
-./gradlew :resortJob:run --args="build verbier"    # One resort
+./gradlew :resortJob:run --args="build verbier"    # One resort, or several with spaces between them
 ```
+
+For a resort that has been published, [get its files](#where-the-files-are-kept) first. Without its ID list, the job would treat it as new.
 
 This doesn't use the network. If a check fails, the job prints the problem and the report, and leaves that resort's files as they were. The same source files, settings and `ids.json` always give the same resort files.
 
@@ -180,7 +204,7 @@ Some runs and lifts are left out on purpose. The report counts them, and the tab
 - **Runs that can only be joined part way along** have a start that no lift or run leads to.
 - **Runs with no way back to a lift** may be right, such as a run down to a village with a bus.
 - **New, back and gone** runs and lifts are compared with the last build from a different version of the source files. **Back** means that something returned after being gone, and got its old ID again. The first version has nothing to compare with.
-- **Uncertain** ones may be an old run or lift that was redrawn. [Settle them](#settle-an-uncertain-match) before publishing the resort. A publish stops if there are any.
+- **Uncertain** ones may be an old run or lift that was redrawn. [Settle them](#settle-an-uncertain-match), because a publish stops if there are any.
 - **Lines that cross the area's edge** aren't in the file. If one belongs to the resort, make the area bigger.
 
 Each line gives a place as latitude and longitude, so that you can find it on a map such as [OpenSkiMap](https://openskimap.org).
@@ -201,9 +225,9 @@ Each line gives a place as latitude and longitude, so that you can find it on a 
    ```
 
    `country` is a two-letter ISO 3166-1 code. `route` is an example that must work, using at least one lift and one run. Each end must be within 10 metres of either end of a lift, or of any point on a run.
-3. Build it, and read the report.
-4. [Make its package](#make-a-package).
-5. Once it is on `main`, [publish it](#publish-resorts), because phones can't get it before then. Give a `base_map_date`, because it has no base map online yet.
+3. Build it on a computer, and read the report. This is optional, but it is quicker than using the workflow for each attempt.
+4. Merge the settings through a pull request. CI checks that they can be read.
+5. [Publish it](#publish-resorts), because phones can't get it before then. Give a `base_map_date`, because it has no base map online yet.
 
 If the resort doesn't join up, look at the gap on OpenSkiMap. The missing connection may be a run that was left out on purpose, such as a freeride route or one with no difficulty. That needs `lowerLimits`, not a link. There are two optional corrections, and both need a reason:
 
@@ -214,6 +238,14 @@ If the resort doesn't join up, look at the gap on OpenSkiMap. The missing connec
 
 - `links` adds walking links of up to 300 metres. Each end must be within 10 metres of either end of a lift, or of any point on a run. The link can't climb more than 15 metres.
 - `lowerLimits` replaces the 90% for lifts and runs.
+
+### Correct a resort
+
+1. Change its `settings.json`. To try it first, [get its published files](#where-the-files-are-kept) and build it on a computer.
+2. Merge it through a pull request.
+3. [Publish it](#publish-resorts). The workflow sees that the settings have changed and builds the resort. It uses source files up to 24 hours old, so it can bring in newer data too. The summary shows everything that changed.
+
+To bring in newer data without changing any settings, tick `build_all`.
 
 ### How lines are joined
 
@@ -229,11 +261,11 @@ Two lines can be joined in more than one place, such as a run that goes from the
 
 Our run and lift IDs stay the same when the source changes, so other features can store them. Walking links' IDs can change, so don't store those. Store the resort's ID with them, because they are unique only within a resort, and allow for an ID that is no longer in use, because a run or lift can be removed, merged or given a new ID. OpenSkiData's own IDs change whenever a run or lift is edited, so each build compares the source with `ids.json` and looks for the same OpenSkiData ID, OpenStreetMap way, or name and line. The tables under [Recognising a run or lift](features/024-stable-resort-ids.md#recognising-a-run-or-lift) give the rules.
 
-Commit `ids.json` with the resort file, and don't edit it. IDs are never deleted from it, so that a run that comes back gets its old ID, and no ID is used for something else. If the job says the list is missing or damaged, restore it from Git. Without it, the job can't tell which IDs were used before.
+Don't edit `ids.json`. IDs are never deleted from it, so that a run that comes back gets its old ID, and no ID is used for something else. The publish workflow [keeps every list](#where-the-files-are-kept), and stops if a new one lacks an ID that an earlier one had. If the job says that the list is missing or damaged, get it again with `npm run get-data`. Without it, the job can't tell which IDs were used before.
 
 #### Settle an uncertain match
 
-If a run or lift might be an old one but the job can't be sure, it gets a new ID, and every report lists the pair until you settle it. Compare the two on a map, then add the pair to the resort's `settings.json` and build again:
+If a run or lift might be an old one but the job can't be sure, it gets a new ID, and every report lists the pair until you settle it. Compare the two on a map, then add the pair to the resort's `settings.json`. If the publish workflow stopped, its summary has the entry to copy. Merge that, then start a new run:
 
 ```json
 "sameAs": [
@@ -241,10 +273,10 @@ If a run or lift might be an old one but the job can't be sure, it gets a new ID
 ]
 ```
 
-- `"same": true` gives the run its `old` ID back, and the `new` ID is never used again. To undo this, remove the entry and restore the resort's files from Git.
+- `"same": true` gives the run its `old` ID back, and the `new` ID is never used again. Once it is published, this can be undone only by [undoing the publish](#undo-a-publish) and removing the entry. The run then gets another new ID.
 - `"same": false` keeps both IDs, and the report stops listing the pair.
 
-The pair doesn't have to be one that the report lists as uncertain. A run that moved a long way is listed only as new and gone. Both IDs must be in `ids.json`, so build once before adding the entry. Entries can stay in the file afterwards.
+The pair doesn't have to be one that the report lists as uncertain. A run that moved a long way is listed only as new and gone. Each ID must be in `ids.json` or be given out in the same build. If the source has changed since the ID was reported, the new run can have another ID, so the build fails. Remove the entry, build again and use the new one. Entries can stay in the file afterwards.
 
 ### Make a package
 
@@ -294,7 +326,7 @@ The last good base map or package is left as it was.
 | There is no program that can be run, or it can't be run | Check the path, and that you have the download for your computer. If macOS blocks the program, allow it in System Settings > Privacy & Security |
 | The base map couldn't be cut | Read go-pmtiles' own message below it. For "HTTP error: 404", use a newer date. Otherwise check your connection |
 | There is no base map, or it can't be used | Cut it again with the command that the job prints |
-| There is no `resort.json`, or it can't be used | [Build it](#build), or restore it from Git |
+| There is no `resort.json`, or it can't be used | [Build it](#build), or [get the published one](#where-the-files-are-kept) |
 | A file is over the limit | Cloudflare can't publish a file over 25 MiB (26,214,400 bytes). For a base map, make the resort's area smaller |
 | A file is missing, or the style is wrong | Fix it in `resorts/verbier/`, where every package gets its style, fonts, icons and licences |
 | The map can't draw every character in the names | [Add the font file](#add-a-font-file) that the job names. If the font has no drawing for a character, or font files don't go that far, ask the maintainer what to do |
@@ -340,7 +372,7 @@ A Cloudflare Worker serves the [packages](#make-a-package), with a list of the r
 | `/v1/resorts.json` | The resort list: each resort's name, area, latest version, size and package address |
 | `/v1/packages/<resort>/<version>/<path>` | One file of a package. It never changes, so it can be kept for good |
 
-Cloudflare serves these files itself. The code in `server/src/worker.ts` only answers requests that match no file.
+Cloudflare serves these files itself. The code in `server/worker/worker.ts` only answers requests that match no file.
 
 ### Install
 
@@ -363,7 +395,7 @@ npm run prepare-site
 
 This checks every package, adds the new versions to `server/site/`, which Git ignores, and writes the list. It lists the resorts that have a `settings.json` in `resort-data/`.
 
-To stop offering a resort, remove its folder there. This takes effect at the next [publish](#publish-resorts). Removing the folder also removes its `ids.json`, so to offer it again later, first restore the whole folder from Git. Otherwise the job starts a new ID list without a warning, and IDs that phones have stored could change. The server's and the resort job's tests expect the first three resorts, so change those tests if you remove one of them.
+To stop offering a resort, remove its folder there. This takes effect at the next [publish](#publish-resorts). To offer it again later, put its `settings.json` back. Its IDs stay the same, because the workflow starts from the newest list that it kept.
 
 - **Old versions stay in the site**, so that a phone can finish downloading one. You can delete `server/site/` at any time, because publishing doesn't use it.
 - If any check fails, it prints each problem and leaves the site as it was. If it stops halfway, run it again. You can delete any `site.partial-` folder left beside the site.
@@ -401,14 +433,43 @@ npm run check-site -- --site /path/to/site --address http://127.0.0.1:8787 --wai
 
 **These steps haven't been tried yet.** The first two publishes will check them, including the token's role and the rollback. Remove this note once criteria 7 and 8 of [feature 029](features/029-publish-resorts.md#acceptance-criteria) pass.
 
-The [publish workflow](../.github/workflows/publish.yml) makes the packages from the resort files on `main` and puts them online. It starts only when you start it, and changes nothing until you approve it. You don't need to install or sign in to anything on a computer.
+The [publish workflow](../.github/workflows/publish.yml) builds the resorts from the settings on `main`, makes their packages and puts them online. It starts only when you start it, and changes nothing until you approve it. You don't need to install or sign in to anything on a computer.
 
-1. **Prepare** checks that no IDs are uncertain, gets back every version published before, makes the packages, and writes a summary for you to read. It cuts a new base map only if a resort has none online, if its area has changed, or if you ask. It never contacts OpenSkiData.
-2. **Publish** waits for your approval. It deploys the new files with the old list, checks them, then deploys the new list and checks the whole site.
+1. **Prepare** gets back every version published before and its data. It builds the resorts that are new or whose settings have changed, stops if any IDs are uncertain, makes the packages, and writes a summary for you to read. It cuts a new base map only if a resort has none online, if its area has changed, or if you ask. It contacts OpenSkiData only if it has to build something, and never more than once a day.
+2. **Publish** waits for your approval. It keeps the new ID lists and packages, deploys the new files with the old list, checks them, then deploys the new list and checks the whole site.
 
-Every published version is kept in this repository's `resort-packages` release, because each deployment replaces everything online. **Don't change or delete the release or anything in it**, except to [repair a kept version](#repair-a-kept-version), and don't turn on release immutability in the repository's settings, which would stop new versions being added.
+Every published version is kept in this repository's `resort-packages` release, because each deployment replaces everything online. Its ID list is kept in the `resort-data` release before the version goes online. **Don't change or delete either release or anything in them**, except to [repair](#repair-a-data-archive) them, and don't turn on release immutability in the repository's settings, which would stop new versions being added.
 
-The workflow compares only the resorts. If nothing in the list would change, it doesn't deploy, even if the Worker's own code has changed.
+The workflow compares only the resorts. If nothing in the list would change, it doesn't deploy or keep anything, even if a resort was built or the Worker's own code has changed. The new settings aren't kept either in that case, such as when only the wording of a `reason` changed. So each later run builds that resort again, from source files up to 24 hours old, until its package changes.
+
+As a second copy, each run that gets as far as its summary saves every data archive in its `resort-data` artifact for 90 days.
+
+#### Move the existing data
+
+**You do this once, just before merging [feature 035](features/035-resort-data-out-of-git.md).** It moves the ID lists that were in Git into the `resort-data` release.
+
+1. Check that feature 029's second publish and rollback test are finished, and that the version you want is live.
+2. On a computer, with Node.js 26, check out the branch `feature/035`, then run this at the top of the repository:
+
+   ```sh
+   (
+   set -e
+   git fetch origin main
+   folder=$(mktemp -d)
+   mkdir "$folder/old"
+   git archive origin/main resort-data | tar -x -C "$folder/old"
+   cd server
+   npm ci
+   npm run pack-data -- --data "$folder/old/resort-data" --output "$folder/archives"
+   )
+   ```
+
+   It only reads what is online, and prints where it put the three archives and the text for step 3. It refuses if a `resort.json` isn't identical to the live one, or if an ID list lacks any of its IDs. If the live version was built from an older commit, use that commit in place of `origin/main`.
+3. On GitHub, go to **Releases > Draft a new release**. Create the tag `resort-data` on `main`, enter the title `Resort data`, attach the three archives, and paste in the text that the command printed. Clear **Set as the latest release**, then select **Publish release**.
+4. Merge the pull request.
+5. Start the publish workflow with no options. It should restore everything, build nothing and say that there is nothing to publish.
+
+If someone publishes with the old workflow between steps 2 and 4, delete the archives from the new release and repeat steps 2 and 3. If you forget these steps, the first run stops and changes nothing, because the live versions have no data archives. Don't run old workflow runs again after merging, because they use the old code.
 
 #### Set up publishing
 
@@ -440,15 +501,21 @@ When the token expires, create another and replace the secret.
    |---|---|
    | `base_map_date` | A base map has to be cut. Give the date of a recent [Protomaps build](https://maps.protomaps.com/builds/), such as `20261223` |
    | `recut_all` | You want newer base maps for every resort. It needs a date too |
+   | `build_all` | You want newer data from OpenSkiData for every resort, or the resort job has changed. Without it, only resorts that are new or whose settings have changed are built |
    | `first_publish` | Nothing is online yet. The first publish also needs a date |
 
-2. Read the summary on the run's page. If it is right, select **Review deployments**, choose `production` and select **Approve and deploy**. **Reject** publishes nothing. If nothing would change, the run ends without asking.
+2. Read the summary on the run's page. This is the review: nobody sees the built files before it. For each resort that was built, it says why, lists the runs and lifts that were added or removed, and has the full [report](#read-the-report). If it is right, select **Review deployments**, choose `production` and select **Approve and deploy**. **Reject** publishes and keeps nothing. If nothing would change, the run ends without asking.
 
 If a run fails, its summary or log says what to fix:
 
 | Problem | What to do |
 |---|---|
 | Uncertain IDs | [Settle them](#settle-an-uncertain-match). The summary has a link to each place, and the entry to copy |
+| The download from OpenSkiData failed | The log says when it can be tried again, which is 24 hours after the last attempt. Until then, runs that don't build anything still work |
+| A resort can't be built, or fails its checks | The log names every resort that failed and why. Correct its settings on `main`, then start a new run |
+| The `resort-data` release or a data archive is missing or damaged | [Repair it](#repair-a-data-archive) |
+| A new ID list lacks an ID | This is a fault in the code. Fix it. Don't work around it or change the release |
+| There would be over 1,000 data archives or versions | A GitHub release can't hold more. [Feature 037](features/037-keep-two-versions.md) will delete old ones |
 | The live list can't be used | Try again. Tick `first_publish` only if nothing has been published |
 | Resorts need a new base map | Start again with a date. If the build is gone, give a newer one |
 | A version in the release is damaged, or is online but not in the release | Nothing can be published until the release has it back. [Repair it](#repair-a-kept-version) |
@@ -483,12 +550,37 @@ If an archive in the `resort-packages` release is damaged or missing, make it ag
 2. On GitHub, edit the `resort-packages` release. Delete the damaged archive, if there is one, attach the new one, and select **Update release**.
 3. Start a new run. It checks every file against the version's manifest before it asks for approval.
 
+#### Repair a data archive
+
+If an archive in the `resort-data` release is damaged or missing, put a good copy back:
+
+1. On GitHub, go to **Actions > Publish resorts** and open the newest run that has a `resort-data` artifact under **Artifacts**. Download it and unzip it. The archives are in `kept/` and `new/`. One in `new/` was added to the release only if that run was approved and got as far as keeping it.
+2. Find the archive with the name that the message gives. If a live version has no archive, the message can't give the last 16 digits, so look for the resort and version. Don't unpack it or rename it, because its name has a checksum of its contents.
+3. Edit the `resort-data` release. Delete the damaged archive, if there is one, attach the good one, and select **Update release**. If the whole release is gone, make it again as in step 3 of [Move the existing data](#move-the-existing-data), with every archive from `kept/`, and from `new/` if that run was published. Attach them in the order given below. The release's title and text are in `DATA` in `server/publish/release.ts`.
+4. Start a new run. It checks every archive before it builds anything.
+
+The workflow tells which archive is newest by when it was attached. That matters only for a resort that isn't live, or a version with several archives. For those, replace every later one for that resort too, in order: check that you have it from the artifact, then delete it from the release and attach it again.
+
+To find the order, open the run that the artifact came from, and the log of its step **Restore the published versions and their data**. After the packages, it lists the data archives from `kept/`, oldest first. Any that were published from `new/` come after them. Attach them one at a time in that order, waiting for each to finish. Do the same when you make the whole release again.
+
+If no artifact has the archive any more:
+
+- A damaged one that isn't for a live version can be deleted, but only if another kept list has all its IDs.
+- For the first three resorts, Git's history has the first lists. `git log --all -- resort-data/verbier/ids.json` finds the commits. If one has the files of the live versions, use it in place of `origin/main` in step 2 of [Move the existing data](#move-the-existing-data), on `main` instead of the feature's branch. That extracts the files with `git archive <commit> resort-data` and runs `npm run pack-data` on them. Then attach only the archive that is missing. The command refuses if any live resort has been published since from newer files. If it does, ask for help, as below.
+- Otherwise, ask for help before publishing again. Don't start a new list.
+
 #### Undo a publish
 
 1. In Cloudflare, go to **Workers & Pages > skimapper > Deployments**. Find the version from the bad publish whose message ends with "files, old list", such as "Publish 12: files, old list". Open the three-dot menu beside it and select **Rollback**. It has the old list and every version, so downloads under way still work.
-2. Correct the resort on `main` before publishing again, because the next publish uses what is there. If the base map was at fault, the next publish uses the one from before the bad publish.
+2. If the settings on `main` were at fault, correct them before publishing again. What the next publish starts from depends on the resort:
+   - **Live after the rollback:** the files, ID list and base map of the live version, so a bad build or base map isn't used again. The resort is built again only if its settings differ from that version's, or with `build_all`.
+   - **Any other**, such as one that the bad publish added: its newest data archive, which is the bad one. Correct its settings or tick `build_all`, or the same build is published again.
 
-After a bad first publish, that version has no list, so the site offers no resorts. Tick `first_publish` again next time.
+IDs that were first given out by the bad publish stay reserved. The same run or lift can get its ID back, but nothing else can.
+
+If you had [settled a match](#settle-an-uncertain-match) for the publish that was undone, you may have to settle it again, because the run or lift can get a different new ID. The workflow then stops, and its summary gives the entry to add. Keep the old entry too.
+
+After a bad first publish, that version has no list, so the site offers no resorts. Tick `first_publish` again next time. Every resort then starts from its newest data archive, which is the bad one, so correct the settings or tick `build_all` too.
 
 ### Rules for the app
 

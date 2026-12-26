@@ -3,9 +3,15 @@ import { appendFile, copyFile, mkdir, readFile, rename, writeFile } from "node:f
 import { dirname, join, resolve } from "node:path";
 import { parseArgs, stripVTControlCharacters } from "node:util";
 import { pack, unpack } from "./archive.ts";
+import { type BuiltResort, describeBuilt, describeChanges } from "./built-summary.ts";
+import {
+  type Build, checkLiveData, checkNothingIsLost, type DataArchive, downloadData, filesToKeep, packData, prepareData,
+  readData, REPAIR,
+} from "./data-archives.ts";
+import { type NamedItem, readResort } from "./id-list.ts";
 import { parseList, readLiveList } from "./live-list.ts";
 import { prepareSite, resortIds } from "./prepare-site.ts";
-import { ARCHIVE_LIMIT, Release, type Repository } from "./release.ts";
+import { ARCHIVE_LIMIT, DATA, PACKAGES, Release, type Repository } from "./release.ts";
 import {
   FILE_COUNT_LIMIT, filesIn, HEADERS_FILE, LIST_PATH, type ListedResort, type Manifest, manifestProblems, parse, quote,
   SiteError,
@@ -13,6 +19,9 @@ import {
 import { describePair, uncertainPairs } from "./uncertain-ids.ts";
 
 /** The steps of .github/workflows/publish.yml that need more than one command. */
+
+/** GitHub's limit is 1,048,576 bytes for the summary of a step. */
+const SUMMARY_LIMIT = 1_000_000;
 
 type Print = (line: string) => void;
 
@@ -22,8 +31,20 @@ export class Publish {
   readonly site: string;
   /** The list to deploy second. */
   readonly newList: string;
+  /** Every data archive that was in the release. */
+  readonly keptData: string;
+  /** The data archives to add to it. */
+  readonly newData: string;
+  /** The reports of the resorts that were built, and what changed in them. */
+  readonly reports: string;
+  /** The resorts to build, and why. */
+  readonly builds: string;
 
   constructor(folder: string) {
+    this.keptData = join(folder, "data/kept");
+    this.newData = join(folder, "data/new");
+    this.reports = join(folder, "data/reports");
+    this.builds = join(folder, "builds.json");
     this.site = join(folder, "site");
     this.newList = join(folder, "resorts.json");
   }
@@ -44,7 +65,7 @@ export async function checkIds(data: string): Promise<void> {
       problems.push([
         `${id}: ${pairs.length} uncertain. Each new run or lift may be an old one redrawn. Compare the two places. Then add ` +
           `each entry to \`sameAs\` in \`resort-data/${id}/settings.json\`, with \`true\` if they are the same or \`false\` ` +
-          "if not, and why. Then build the resort again",
+          "if not, and why. Merge that, then start a new run",
         ...pairs.map(describePair),
       ].join("\n\n"));
     }
@@ -60,10 +81,17 @@ export interface RestoreOptions {
   firstPublish: boolean;
   /** Don't use the published base maps again. */
   recutAll: boolean;
+  /** Build every resort, even if its settings are the same. */
+  buildAll: boolean;
 }
 
-/** Puts every kept version and the list that is online into an empty site, and the base maps that are online in their folder. */
-export async function restore(publish: Publish, release: Release, options: RestoreOptions, print: Print): Promise<void> {
+/**
+ * Puts every kept version and the list that is online into an empty site, the base maps that are online in their folder,
+ * and the files that each resort starts from in its own. Returns the resorts to build.
+ */
+export async function restore(
+  publish: Publish, packages: Release, data: Release, options: RestoreOptions, print: Print,
+): Promise<Build[]> {
   if (existsSync(publish.site)) throw new SiteError([`${publish.site} is already there. Delete it, or choose another folder`]);
   const live = await readLiveList(options.address);
   if (options.firstPublish && live.bytes !== null) {
@@ -74,10 +102,10 @@ export async function restore(publish: Publish, release: Release, options: Resto
   }
 
   const problems: string[] = [];
-  for (const archive of release.archives) {
+  for (const archive of packages.archives) {
     try {
       const { resort, version } = readName(archive.name);
-      const files = await checkArchive(resort, version, await release.download(archive));
+      const files = await checkArchive(resort, version, await packages.download(archive));
       for (const [path, bytes] of files) await writeNew(join(publish.site, "v1/packages", resort, version, path), bytes);
       print(`${archive.name}: restored`);
     } catch (error) {
@@ -93,13 +121,39 @@ export async function restore(publish: Publish, release: Release, options: Resto
   }
   if (problems.length > 0) throw new SiteError(problems);
 
-  if (live.bytes !== null) await writeNew(publish.oldList, live.bytes);
-  if (options.recutAll) return;
+  const kept = await downloadData(data, undefined, async (name, bytes) => {
+    await writeNew(join(publish.keptData, name), bytes);
+    print(`${name}: restored`);
+  });
+  checkLiveData(listed, kept, data);
   const ids = await resortIds(options.data);
+  const builds = await prepareData({
+    data: options.data,
+    ids,
+    listed,
+    kept,
+    packaged: new Set(packages.archives.map(({ name }) => readName(name).resort)),
+    resortFile: async (id, version) => {
+      const file = join(publish.site, "v1/packages", id, version, "resort.json");
+      return existsSync(file) ? readFile(file) : null;
+    },
+    buildAll: options.buildAll,
+  });
+  await writeNew(publish.builds, Buffer.from(JSON.stringify(builds)));
+
+  if (live.bytes !== null) await writeNew(publish.oldList, live.bytes);
+  if (options.recutAll) return builds;
   for (const { id, version } of listed.filter((resort) => ids.includes(resort.id))) {
     await mkdir(options.baseMaps, { recursive: true });
     await copyFile(join(publish.site, "v1/packages", id, version, "basemap.pmtiles"), join(options.baseMaps, `${id}.pmtiles`));
   }
+  return builds;
+}
+
+/** Reads the data archives in a folder, which may be missing if there are none. */
+async function readDataIn(folder: string): Promise<DataArchive[]> {
+  if (!existsSync(folder)) return [];
+  return Promise.all([...(await filesIn(folder)).keys()].map(async (name) => readData(name, await readFile(join(folder, name)))));
 }
 
 function archiveName(resort: string, version: string): string {
@@ -138,11 +192,9 @@ async function writeNew(file: string, bytes: Uint8Array): Promise<void> {
 export interface FinishOptions {
   data: string;
   packages: string;
-  /** Where the reports can be read on the web, ending with a slash. */
-  reports: string;
 }
 
-/** Adds the packages to the site, and returns a summary in Markdown and whether there is anything to publish. */
+/** Adds the packages to the site, makes the data archives, and returns a summary in Markdown and whether there is anything to publish. */
 export async function finish(publish: Publish, options: FinishOptions, print: Print): Promise<{ summary: string; changed: boolean }> {
   const oldBytes = existsSync(publish.oldList) ? await readFile(publish.oldList) : null;
   await prepareSite({ data: options.data, packages: options.packages, site: publish.site }, print);
@@ -157,26 +209,68 @@ export async function finish(publish: Publish, options: FinishOptions, print: Pr
   if (versions.size > ARCHIVE_LIMIT) {
     throw new SiteError([`There would be ${versions.size} versions. A GitHub release can keep ${ARCHIVE_LIMIT}`]);
   }
+  const kept = await readDataIn(publish.keptData);
   const old = new Map((oldBytes === null ? [] : parseList(oldBytes).resorts).map((resort) => [resort.id, resort]));
   const next = parseList(newBytes).resorts;
+  const newData = await makeData(publish, next.filter(({ id, version }) => old.get(id)?.version !== version), kept, options.data);
+  if (kept.length + newData.length > ARCHIVE_LIMIT) {
+    throw new SiteError([`There would be ${kept.length + newData.length} data archives. A GitHub release can keep ${ARCHIVE_LIMIT}`]);
+  }
   const leaving = [...old.keys()].filter((id) => !next.some((resort) => resort.id === id));
-  const rows = await Promise.all(next.map((resort) => summaryRow(resort, old.get(resort.id), options)));
-  const summary = [
+  const rows = await Promise.all(next.map((resort) => summaryRow(resort, old.get(resort.id), options.data)));
+  const start = [
     changed ? "## Ready to publish" : "## Nothing to publish\n\nWhat is online already matches this commit, so this run doesn't ask for approval.",
     "| Resort | Live version | New version | Change | Size | Uncertain IDs |\n|---|---|---|---|---|---|\n" + rows.join("\n"),
     ...(leaving.length > 0 ? [`**No longer offered:** ${leaving.join(", ")}. Their files stay online.`] : []),
     `- Versions kept, with any new ones: ${versions.size} of at most ${ARCHIVE_LIMIT}\n` +
+      `- Data archives kept, with any new ones: ${kept.length + newData.length} of at most ${ARCHIVE_LIMIT}\n` +
       `- Files in the site: ${files.size} of at most ${FILE_COUNT_LIMIT}`,
   ].join("\n\n");
-  return { summary, changed };
+  const built = await readBuilt(publish, old, options.data);
+  for (const resort of built) {
+    await writeNew(join(publish.reports, `${resort.id}.txt`), Buffer.from(resort.report));
+    await writeNew(join(publish.reports, `${resort.id}-changes.txt`), Buffer.from(describeChanges(resort)));
+  }
+  return { summary: `${start}\n\n${describeBuilt(built, SUMMARY_LIMIT - Buffer.byteLength(start))}`, changed };
 }
 
-async function summaryRow(resort: ListedResort, old: ListedResort | undefined, { data, reports }: FinishOptions): Promise<string> {
+/** Makes a data archive for each of these versions, unless the same one has been kept, and returns the names of the new ones. */
+async function makeData(publish: Publish, resorts: ListedResort[], kept: DataArchive[], data: string): Promise<string[]> {
+  const made: { name: string; bytes: Buffer }[] = [];
+  const problems: string[] = [];
+  for (const { id, version } of resorts) {
+    try {
+      const archive = packData(id, version, await filesToKeep(join(data, id)));
+      checkNothingIsLost(readData(archive.name, archive.bytes), await readFile(join(data, id, "resort.json")), kept);
+      if (!kept.some(({ name }) => name === archive.name)) made.push(archive);
+    } catch (error) {
+      if (!(error instanceof SiteError)) throw error;
+      problems.push(...error.problems.map((problem) => `${id}: ${problem}`));
+    }
+  }
+  if (problems.length > 0) throw new SiteError(problems);
+  for (const { name, bytes } of made) await writeNew(join(publish.newData, name), bytes);
+  return made.map(({ name }) => name);
+}
+
+async function readBuilt(publish: Publish, old: Map<string, ListedResort>, data: string): Promise<BuiltResort[]> {
+  const builds: Build[] = JSON.parse(await readFile(publish.builds, "utf8"));
+  return Promise.all(builds.map(async ({ id, reason }) => {
+    const { runs, lifts } = readResort(await readFile(join(data, id, "resort.json")));
+    let live: NamedItem[] | null = null;
+    if (old.has(id)) {
+      const before = readResort(await readFile(join(publish.site, "v1/packages", id, old.get(id)!.version, "resort.json")));
+      live = [...before.runs, ...before.lifts];
+    }
+    return { id, reason, runs, lifts, live, report: await readFile(join(data, id, "report.txt"), "utf8") };
+  }));
+}
+
+async function summaryRow(resort: ListedResort, old: ListedResort | undefined, data: string): Promise<string> {
   const change = old === undefined ? "New" : old.version === resort.version ? "None" : "Changed";
   const uncertain = (await uncertainPairs(data, resort.id))?.length ?? "Unknown";
   const size = `${(resort.size / 1_000_000).toFixed(1)} MB`;
-  return `| ${resort.id} | ${old?.version ?? "None"} | ${resort.version} | ${change} | ${size} | ` +
-    `${uncertain} ([report](${reports}${resort.id}/report.txt)) |`;
+  return `| ${resort.id} | ${old?.version ?? "None"} | ${resort.version} | ${change} | ${size} | ${uncertain} |`;
 }
 
 /** Says whether the old or the new list is online, and stops if it is neither, because the site has changed since. */
@@ -189,33 +283,76 @@ export async function whichListIsLive(publish: Publish, address: string): Promis
 }
 
 /**
- * Keeps each version in the new list in the release. One that is already there must be the same, and is left alone.
- * Stops if the release has a version that isn't in the site, because deploying the site would take it offline.
+ * Keeps the new data archives, then each version in the new list. One that is already in its release must be the same, and
+ * is left alone. Stops if a release has something that this run didn't see when it was prepared. For a package, deploying
+ * the site would take it offline. For a data archive, IDs could be lost.
  */
-export async function keep(publish: Publish, release: Release, print: Print): Promise<void> {
+export async function keep(publish: Publish, packages: Release, data: Release, print: Print): Promise<void> {
   const prepared = new Set([...(await filesIn(join(publish.site, "v1/packages"))).keys()].map((path) => {
     const [resort, version] = path.split("/");
     return archiveName(resort!, version!);
   }));
-  const missing = release.archives.map(({ name }) => name).filter((name) => !prepared.has(name));
+  const missing = packages.archives.map(({ name }) => name).filter((name) => !prepared.has(name));
   if (missing.length > 0) {
     throw new SiteError([`The release has versions that this run was prepared without: ${missing.join(", ")}. Start a new run`]);
   }
-  for (const { id, version } of parseList(await readFile(publish.newList)).resorts) {
+  const listed = parseList(await readFile(publish.newList)).resorts;
+  await keepData(publish, data, listed, print);
+  for (const { id, version } of listed) {
     const name = archiveName(id, version);
     const folder = join(publish.site, "v1/packages", id, version);
     const files = new Map<string, Buffer>();
     for (const path of [...(await filesIn(folder)).keys()].sort()) files.set(path, await readFile(join(folder, path)));
-    const kept = release.archives.find((archive) => archive.name === name);
+    const kept = packages.archives.find((archive) => archive.name === name);
     if (kept === undefined) {
-      await release.add(name, pack(new Map([...files].map(([path, bytes]) => [`${id}/${version}/${path}`, bytes]))));
+      await packages.add(name, pack(new Map([...files].map(([path, bytes]) => [`${id}/${version}/${path}`, bytes]))));
       print(`${name}: added to the release`);
       continue;
     }
-    const keptFiles = await checkArchive(id, version, await release.download(kept));
+    const keptFiles = await checkArchive(id, version, await packages.download(kept));
     const isSame = keptFiles.size === files.size && [...files].every(([path, bytes]) => keptFiles.get(path)?.equals(bytes));
     if (!isSame) throw new SiteError([`${name} in the release has different contents. A version can't change`]);
     print(`${name}: already in the release`);
+  }
+}
+
+/** Adds the new data archives to their release, and checks each one there. Everything is checked before anything is added. */
+async function keepData(publish: Publish, release: Release, listed: ListedResort[], print: Print): Promise<void> {
+  const kept = await readDataIn(publish.keptData);
+  const added = await readDataIn(publish.newData);
+  const seen = new Set([...kept, ...added].map(({ name }) => name));
+  const online = release.archives.map(({ name }) => name);
+  const unseen = online.filter((name) => !seen.has(name));
+  if (unseen.length > 0) {
+    throw new SiteError([`The ${DATA.tag} release has archives that this run was prepared without: ${unseen.join(", ")}. Start a new run`]);
+  }
+  const lost = kept.filter(({ name }) => !online.includes(name));
+  if (lost.length > 0) {
+    throw new SiteError([
+      `The ${DATA.tag} release no longer has ${lost.map(({ name }) => name).join(", ")}. Put it back, then start a new run`,
+      `To repair it: ${REPAIR}`,
+    ]);
+  }
+  for (const { id, version } of listed) {
+    if (![...kept, ...added].some((archive) => archive.resort === id && archive.version === version)) {
+      throw new SiteError([`${id}-${version} has no data archive. Start a new run`]);
+    }
+  }
+  for (const archive of added) {
+    const resort = await readFile(join(publish.site, "v1/packages", archive.resort, archive.version, "resort.json"));
+    const names = new Set(kept.filter((other) => other.resort === archive.resort).map(({ name }) => name).concat(archive.name));
+    checkNothingIsLost(archive, resort, await downloadData(release, (name) => names.has(name)));
+  }
+  for (const { name } of added) {
+    if (online.includes(name)) {
+      print(`${name}: already in the release`);
+      continue;
+    }
+    const bytes = await readFile(join(publish.newData, name));
+    if (!(await release.download(await release.add(name, bytes))).equals(bytes)) {
+      throw new SiteError([`${name} isn't the same in the ${DATA.tag} release as what was uploaded. To repair it: ${REPAIR}`]);
+    }
+    print(`${name}: added to the release`);
   }
 }
 
@@ -232,7 +369,7 @@ export function deployErrors(output: string): string[] {
 export const STEPS: Record<string, string> = {
   setup: "Check the Cloudflare settings",
   live: "Read the live list again",
-  keep: "Keep the new versions in the release",
+  keep: "Keep the new versions in the releases",
   files: "Deploy the files with the old list",
   "check-files": "Check the files at the real address",
   list: "Deploy the new list",
@@ -295,6 +432,7 @@ async function main(): Promise<void> {
       address: { type: "string", default: "http://127.0.0.1:8787" },
       "first-publish": { type: "string", default: "false" },
       "recut-all": { type: "string", default: "false" },
+      "build-all": { type: "string", default: "false" },
       "deploy-output": { type: "string" },
     },
   });
@@ -312,20 +450,23 @@ async function main(): Promise<void> {
   if (values.folder === undefined) throw new SiteError(["Give the folder to work in with --folder"]);
   const publish = new Publish(resolve(values.folder));
   switch (step) {
-    case "restore":
-      return restore(publish, await Release.read(repository()), {
+    case "restore": {
+      const builds = await restore(publish, await Release.read(PACKAGES, repository()), await Release.read(DATA, repository()), {
         data,
         baseMaps: resolve(values["base-maps"] ?? join(data, ".base-maps")),
         address: values.address,
         firstPublish: values["first-publish"] === "true",
         recutAll: values["recut-all"] === "true",
+        buildAll: values["build-all"] === "true",
       }, console.log);
+      for (const { id, reason } of builds) console.log(`${id} has to be built. ${reason}`);
+      if (builds.length === 0) console.log("No resort has to be built");
+      return give("GITHUB_OUTPUT", `build=${builds.map(({ id }) => id).join(" ")}`);
+    }
     case "finish": {
-      const { GITHUB_SERVER_URL: server, GITHUB_REPOSITORY: name, GITHUB_SHA: commit } = process.env;
       const { summary, changed } = await finish(publish, {
         data,
         packages: resolve(values.packages ?? join(data, ".packages")),
-        reports: commit === undefined ? "resort-data/" : `${server}/${name}/blob/${commit}/resort-data/`,
       }, console.log);
       await give("GITHUB_STEP_SUMMARY", summary);
       return give("GITHUB_OUTPUT", `changed=${changed}`);
@@ -333,7 +474,7 @@ async function main(): Promise<void> {
     case "check-live":
       return give("GITHUB_OUTPUT", `list=${await whichListIsLive(publish, values.address)}`);
     case "keep":
-      return keep(publish, await Release.read(repository()), console.log);
+      return keep(publish, await Release.read(PACKAGES, repository()), await Release.read(DATA, repository()), console.log);
     default:
       throw new SiteError(["Give a step: check-ids, restore, finish, check-live, keep, deploy-errors or explain-failure"]);
   }

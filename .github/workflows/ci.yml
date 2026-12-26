@@ -45,7 +45,7 @@ jobs:
           }
           find_changes android "$shared|^androidApp/"
           find_changes ios "$shared|^iosApp/"
-          find_changes server '^(server|formats|resorts|resort-data|\.github/workflows)/'
+          find_changes server '^(server|formats|resorts|resort-data|\.github/workflows|resortJob/src/test/made-up-resort)/'
 
   android:
     name: Core and Android app
@@ -239,7 +239,7 @@ jobs:
           echo "$GRADLE_WRAPPER_SHA256  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
           echo "JAVA_HOME=$JAVA_HOME_25_X64" >> "$GITHUB_ENV"
 
-      # The tests use made-up data and the committed resort files. CI never downloads from OpenSkiData.
+      # The tests use made-up data, and check that every settings.json can be read. CI never downloads from OpenSkiData.
       - name: Test the resort job
         run: ./gradlew :resortJob:test
 

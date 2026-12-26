@@ -7,8 +7,10 @@ import kotlin.io.path.Path
 import kotlin.system.exitProcess
 
 private const val USAGE = """Usage:
-  download            Download OpenSkiData's files, at most once every 24 hours
-  build [resort ID]   Build one resort, or all of them, from the downloaded files
+  download            Download OpenSkiData's files, at most once every 24 hours.
+                      With --if-needed, use files that are less than 24 hours old again
+  build [resort ID]...
+                      Build these resorts, or all of them, from the downloaded files
   base-map [resort ID] --pmtiles <path> --date <YYYYMMDD>
                       Cut the base map of one resort, or all of them, from the Protomaps build of that date.
                       <path> is where the go-pmtiles tool is.
@@ -51,11 +53,11 @@ internal fun runJob(
         val baseMaps = BaseMaps(data, option("--base-maps")?.let(::Path), print)
         val downloads = Downloads(source, server, clock, print = print)
         when {
-            words == listOf("download") -> downloads.download()
-            words.firstOrNull() == "build" && words.size <= 2 -> Builder(data, downloads, print).build(words.getOrNull(1))
+            words == listOf("download") -> downloads.download(ifNeeded)
             words.firstOrNull() == "base-map" && words.size <= 2 && ifNeeded ->
                 baseMaps.cutNeeded(words.getOrNull(1), tool?.let(::Path), date)
             ifNeeded -> throw JobException(USAGE)
+            words.firstOrNull() == "build" -> Builder(data, downloads, print).build(words.drop(1))
             words.firstOrNull() == "base-map" && words.size <= 2 && tool != null && date != null ->
                 baseMaps.cut(words.getOrNull(1), Path(tool), date)
             words.firstOrNull() == "package" && words.size <= 2 ->

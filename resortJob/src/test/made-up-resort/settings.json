@@ -1,0 +1,7 @@
+{
+  "id": "made-up",
+  "name": "Made-up Resort",
+  "country": "CH",
+  "area": { "south": 45.9955, "west": 6.98, "north": 46.0135, "east": 7.02 },
+  "route": { "start": [7.0, 46.0], "end": [7.0051785, 46.0044966] }
+}

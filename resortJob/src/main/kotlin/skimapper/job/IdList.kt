@@ -44,7 +44,10 @@ internal data class IdList(
     fun idOf(kind: String, source: String): String =
         entries.first { it.state == IdState.IN_USE && it.kind == kind && it.source == source }.id
 
-    /** One entry per line, so that a pull request shows only what changed. */
+    /**
+     * `server/publish/id-list.ts` reads this exact layout, including in lists that were kept earlier. Change both
+     * together, and keep the old layout readable.
+     */
     fun encode(): String = Json.encodeToJsonElement(serializer(), this).jsonObject.map { (name, value) ->
         "\"$name\":" + if (name == "entries") value.jsonArray.joinToString(",\n", "[\n", "\n]") else value.toString()
     }.joinToString(",\n", "{\n", "\n}\n")
@@ -55,19 +58,18 @@ internal data class IdList(
         /** Returns null if there is no list. */
         fun read(file: Path): IdList? {
             if (!file.exists()) return null
-            val advice = "Restore it from Git"
             return try {
                 val text = file.readBytes().decodeToString(throwOnInvalidSequence = true)
                 // Checked first, because a later format may not fit the classes below.
                 val version = Json.parseToJsonElement(text).jsonObject.getValue("formatVersion").jsonPrimitive.int
-                if (version != FORMAT_VERSION) throw JobException("$file has an unknown format version, $version. $advice")
+                if (version != FORMAT_VERSION) throw JobException("$file has an unknown format version, $version. $GET_AGAIN")
                 Json.decodeFromString<IdList>(text).also(::validate)
             } catch (error: IllegalArgumentException) { // Includes SerializationException.
-                throw JobException("$file is damaged. $advice", error)
+                throw JobException("$file is damaged. $GET_AGAIN", error)
             } catch (error: NoSuchElementException) {
-                throw JobException("$file is damaged. $advice", error)
+                throw JobException("$file is damaged. $GET_AGAIN", error)
             } catch (error: IOException) { // Includes CharacterCodingException.
-                throw JobException("$file can't be read. $advice", error)
+                throw JobException("$file can't be read. $GET_AGAIN", error)
             }
         }
 

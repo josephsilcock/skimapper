@@ -550,6 +550,43 @@ class IdsTest {
     }
 
     @Test
+    fun sameAsCanNameAnIdFromTheSameBuildWithTheSameResultAsBuildingTwice() {
+        for (same in listOf(true, false)) {
+            folder.toFile().deleteRecursively()
+            build(23, listOf(run, west("w1", null)))
+            val before = files()
+            val old = runId(null)
+            val runs = listOf(run, west("w2", null, way = 2))
+            build(24, runs)
+            val new = runId(null)
+            val sameAs = listOf(SameAs(old, new, same, "Compared on a map"))
+            build(24, runs, sameAs = sameAs)
+            val builtTwice = files()
+
+            for ((name, text) in before) folder.resolve(name).writeText(checkNotNull(text))
+            build(24, runs, sameAs = sameAs)
+            assertEquals(builtTwice, files())
+            assertEquals(if (same) old else new, runId(null))
+            assertEquals(emptyList(), section("Uncertain, so given a new ID"))
+        }
+    }
+
+    @Test
+    fun sameAsCannotNameAnIdThatIsNeitherInTheListNorInTheBuild() {
+        build(23, listOf(run, west("w1", null)))
+        val old = runId(null)
+        build(24, listOf(run, west("w2", null, way = 2)))
+        val new = runId(null)
+        folder.toFile().deleteRecursively()
+        build(23, listOf(run, west("w1", null)))
+        // The source has changed again, so the new run has another ID.
+        assertFails(
+            "$new isn't in ids.json, and this build didn't give it out",
+            25, listOf(run, west("w3", null, way = 2)), sameAs = listOf(SameAs(old, new, true, "x")),
+        )
+    }
+
+    @Test
     fun explainsMistakesInSameAs() {
         val (old, new) = uncertainPair()
         val runs = listOf(run, west("w2", null, way = 2))
@@ -566,6 +603,18 @@ class IdsTest {
     }
 
     @Test
+    fun sameAsCannotGiveAwayAnIdThatIsStillInUseToARunThatIsGone() {
+        build(23, listOf(run, west("w1")))
+        val gone = runId("West")
+        build(24, listOf(run))
+        val inUse = runId("Run")
+        assertFails(
+            "sameAs for $inUse and $gone: $inUse is in use by something else",
+            sameAs = listOf(SameAs(inUse, gone, same = true, "x")),
+        )
+    }
+
+    @Test
     fun aMissingListIsMadeOnlyIfNoIdWouldChange() {
         build(23, listOf(run, west("w1")))
         val ids = files().getValue(IDS_FILE)
@@ -575,7 +624,7 @@ class IdsTest {
         assertEquals(ids, list.readText())
 
         list.deleteExisting()
-        assertFails("Restore ids.json from Git", runs = listOf(run, west("w2")))
+        assertFails("npm run get-data", runs = listOf(run, west("w2")))
         assertFalse(list.exists())
     }
 

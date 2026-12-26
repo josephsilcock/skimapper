@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { suite, test } from "node:test";
-import { checkSite } from "../src/check-site.ts";
+import { checkSite } from "../publish/check-site.ts";
 import { type PretendAnswer, PretendSite, repository, Workspace } from "./support.ts";
 
 const workspace = new Workspace();
@@ -54,7 +54,8 @@ suite("checking a site", () => {
   });
 
   test("fails if an unknown address doesn't give 404", async () => {
-    for (const path of ["v1/nothing-here.json", `v1/packages/one/${old.version}/nothing-here.json`]) {
+    const [first] = [old.version, listed.version].sort();
+    for (const path of ["v1/nothing-here.json", `v1/packages/one/${first}/nothing-here.json`]) {
       await assertFails(path, "gives status 200, not 404", (answer) => (answer.status = 200));
     }
   });
@@ -91,7 +92,7 @@ suite("checking a site", () => {
 
   test("the command exits with an error and says what is wrong", async () => {
     async function run(): Promise<{ code: number; output: string }> {
-      const command = ["src/check-site.ts", "--site", workspace.folders.site, "--address", online.address, "--wait", "0"];
+      const command = ["publish/check-site.ts", "--site", workspace.folders.site, "--address", online.address, "--wait", "0"];
       const child = spawn(process.execPath, command, { cwd: join(repository, "server") });
       let output = "";
       for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => (output += chunk));

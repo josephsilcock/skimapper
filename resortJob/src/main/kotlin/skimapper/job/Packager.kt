@@ -60,7 +60,7 @@ internal class Packager(
     private fun makeOne(id: String) {
         val settings = readSettings(data, id)
         val resortFile = data.resolve(id).resolve(RESORT_FILE)
-        if (!resortFile.exists()) throw JobException("There is no $resortFile. Build it, or restore it from Git")
+        if (!resortFile.exists()) throw JobException("There is no $resortFile. $GET_AGAIN, or build the resort")
         val baseMap = baseMaps.file(id)
         if (!baseMap.exists()) throw JobException("There is no base map at $baseMap. Cut one with:\n${baseMaps.command(id)}")
 
@@ -140,7 +140,7 @@ internal class Packager(
         val resort = try {
             ResortFile.decode(store.read(RESORT_FILE))
         } catch (error: ResortFormatException) {
-            throw JobException("$RESORT_FILE can't be used: ${error.message}. Build it again, or restore it from Git", error)
+            throw JobException("$RESORT_FILE can't be used: ${error.message}. $GET_AGAIN, or build the resort", error)
         }
         if (RouteFinder(resort).find(resort.route).isNullOrEmpty()) {
             throw JobException("$RESORT_FILE can't be used: the core finds no example route. Build it again")

@@ -12,6 +12,10 @@ on:
         description: Cut every resort's base map again
         type: boolean
         default: false
+      build_all:
+        description: Build every resort again, for newer source data or a change to the resort job
+        type: boolean
+        default: false
       first_publish:
         description: Nothing has been published yet
         type: boolean
@@ -38,7 +42,8 @@ jobs:
     name: Prepare
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Downloading OpenSkiData's files may take 30 minutes.
+    timeout-minutes: 60
     outputs:
       changed: ${{ steps.finish.outputs.changed }}
     env:
@@ -47,6 +52,7 @@ jobs:
       PMTILES_VERSION: 1.31.2
       PMTILES_SHA256: 3ed7dbf4ec2e6dfe5e25b6f70d1ffc932729f93c86db353bf514dd71010a312f
       BASE_MAP_DATE: ${{ inputs.base_map_date }}
+      SOURCE: resort-data/.source
     steps:
       - name: Check the date
         run: |
@@ -72,17 +78,55 @@ jobs:
         working-directory: server
         run: npm ci
 
-      - name: Check that no resort has uncertain IDs
-        run: node server/src/publish.ts check-ids
-
-      - name: Restore the published versions
+      - name: Restore the published versions and their data
+        id: restore
         env:
+          BUILD_ALL: ${{ inputs.build_all }}
           FIRST_PUBLISH: ${{ inputs.first_publish }}
           RECUT_ALL: ${{ inputs.recut_all }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          node server/src/publish.ts restore --folder "$RUNNER_TEMP/publish" --address "$ADDRESS" \
-            --first-publish "$FIRST_PUBLISH" --recut-all "$RECUT_ALL"
+          node server/publish/publish.ts restore --folder "$RUNNER_TEMP/publish" --address "$ADDRESS" \
+            --first-publish "$FIRST_PUBLISH" --recut-all "$RECUT_ALL" --build-all "$BUILD_ALL"
+
+      # OpenSkiData allows one automated download a day. The cache holds its files and when the last attempt was made.
+      - name: Get the last download of OpenSkiData's files
+        if: steps.restore.outputs.build != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.SOURCE }}
+          # No cache has this key, so this finds the newest one that starts with the other.
+          key: openskidata-newest
+          restore-keys: openskidata-
+
+      - name: Download OpenSkiData's files, unless they are less than 24 hours old
+        id: download
+        if: steps.restore.outputs.build != ''
+        run: ./gradlew :resortJob:run --args="download --if-needed"
+
+      # After a failure too, so that running this again can't download twice in a day.
+      - name: Keep the download and when it was tried
+        if: ${{ always() && steps.download.outcome != 'skipped' && hashFiles(format('{0}/downloads.json', env.SOURCE)) != '' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.SOURCE }}
+          key: openskidata-${{ hashFiles(format('{0}/downloads.json', env.SOURCE)) }}
+
+      # The log can have names from OpenSkiData in it, so GitHub is told not to read commands from it.
+      - name: Build the resorts that need it
+        if: steps.restore.outputs.build != ''
+        env:
+          BUILD: ${{ steps.restore.outputs.build }}
+        run: |
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
+          status=0
+          ./gradlew :resortJob:run --args="build $BUILD" || status=$?
+          echo "::$token::"
+          exit "$status"
+
+      - name: Check that no resort has uncertain IDs
+        run: node server/publish/publish.ts check-ids
 
       - name: Cut the base maps that are needed
         run: |
@@ -100,9 +144,20 @@ jobs:
       - name: Make the packages
         run: ./gradlew :resortJob:run --args="package"
 
-      - name: Prepare the site
+      - name: Prepare the site and the data archives
         id: finish
-        run: node server/src/publish.ts finish --folder "$RUNNER_TEMP/publish"
+        run: node server/publish/publish.ts finish --folder "$RUNNER_TEMP/publish"
+
+      # A second copy of the ID lists, in case the release is ever lost.
+      - name: Save every data archive, and the reports of what was built
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: resort-data
+          path: ${{ runner.temp }}/publish/data
+          if-no-files-found: error
+          # The longest that GitHub allows.
+          retention-days: 90
+          overwrite: true
 
       - name: Give the result to the next job
         if: steps.finish.outputs.changed == 'true'
@@ -166,13 +221,13 @@ jobs:
       # If this job is run again after the new list went live, the old one must not come back.
       - name: Read the live list again
         id: live
-        run: node server/src/publish.ts check-live --folder "$RUNNER_TEMP/publish" --address "$ADDRESS"
+        run: node server/publish/publish.ts check-live --folder "$RUNNER_TEMP/publish" --address "$ADDRESS"
 
-      - name: Keep the new versions in the release
+      - name: Keep the new versions in the releases
         id: keep
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node server/src/publish.ts keep --folder "$RUNNER_TEMP/publish"
+        run: node server/publish/publish.ts keep --folder "$RUNNER_TEMP/publish"
 
       # Wrangler can print the account's name, and this log is public, so only its error lines are shown.
       - name: Deploy the files with the old list
@@ -185,14 +240,14 @@ jobs:
         run: |
           if ! npx --no-install wrangler deploy --assets "$RUNNER_TEMP/publish/site" \
             --message "Publish $GITHUB_RUN_NUMBER: files, old list" > "$RUNNER_TEMP/deploy.txt" 2>&1; then
-            node src/publish.ts deploy-errors --deploy-output "$RUNNER_TEMP/deploy.txt"
+            node publish/publish.ts deploy-errors --deploy-output "$RUNNER_TEMP/deploy.txt"
             exit 1
           fi
 
       - name: Check the files at the real address
         id: check-files
         if: steps.live.outputs.list == 'old'
-        run: node server/src/check-site.ts --site "$RUNNER_TEMP/publish/site" --address "$ADDRESS"
+        run: node server/publish/check-site.ts --site "$RUNNER_TEMP/publish/site" --address "$ADDRESS"
 
       - name: Add the new list
         run: cp "$RUNNER_TEMP/publish/resorts.json" "$RUNNER_TEMP/publish/site/v1/resorts.json"
@@ -206,16 +261,16 @@ jobs:
         run: |
           if ! npx --no-install wrangler deploy --assets "$RUNNER_TEMP/publish/site" \
             --message "Publish $GITHUB_RUN_NUMBER: new list" > "$RUNNER_TEMP/deploy.txt" 2>&1; then
-            node src/publish.ts deploy-errors --deploy-output "$RUNNER_TEMP/deploy.txt"
+            node publish/publish.ts deploy-errors --deploy-output "$RUNNER_TEMP/deploy.txt"
             exit 1
           fi
 
       - name: Check the whole site at the real address
         id: check-list
-        run: node server/src/check-site.ts --site "$RUNNER_TEMP/publish/site" --address "$ADDRESS"
+        run: node server/publish/check-site.ts --site "$RUNNER_TEMP/publish/site" --address "$ADDRESS"
 
       - name: Say what is live
         if: ${{ !success() && steps.install.outcome == 'success' }}
         env:
           STEPS: ${{ toJSON(steps) }}
-        run: node server/src/publish.ts explain-failure
+        run: node server/publish/publish.ts explain-failure
