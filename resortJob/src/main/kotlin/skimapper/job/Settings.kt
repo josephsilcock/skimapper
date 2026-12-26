@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import skimapper.core.Point
 import skimapper.core.RouteEnds
+import java.io.IOException
 import java.nio.file.Path
 import kotlin.io.path.exists
 import kotlin.io.path.isDirectory
@@ -44,6 +45,9 @@ internal data class SameAs(val old: String, val new: String, val same: Boolean, 
 
 private const val SETTINGS_FILE = "settings.json"
 
+/** The same as in `formats/resort-list.schema.json`. */
+private val idPattern = Regex("^[a-z0-9]+(-[a-z0-9]+)*$")
+
 internal fun resortIds(data: Path): List<String> =
     if (!data.isDirectory()) emptyList()
     else data.listDirectoryEntries().filter { it.resolve(SETTINGS_FILE).exists() }.map { it.name }.sorted()
@@ -76,7 +80,13 @@ internal fun readSettings(data: Path, id: String): Settings {
         Json.decodeFromString<Settings>(file.readText())
     } catch (error: IllegalArgumentException) { // Includes SerializationException.
         throw JobException("$file can't be read: ${error.message}", error)
+    } catch (error: IOException) {
+        throw FaultException("$file can't be read: ${error::class.simpleName}, ${error.message}", error)
     }
+    check(
+        idPattern.matches(settings.id),
+        "the ID must be lower-case letters a to z and digits, with single hyphens between words, such as crans-montana",
+    )
     check(settings.id == id, "the ID must be the same as the folder's name")
     check(settings.name.isNotBlank(), "the name is empty")
     check(Regex("[A-Z]{2}").matches(settings.country), "the country must be a two-letter code in capitals")

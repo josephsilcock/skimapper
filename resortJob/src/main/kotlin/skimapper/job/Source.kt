@@ -247,9 +247,14 @@ private class FeatureSplitter(stream: InputStream) {
             // Only the end of the collection may follow, or some features would be missed without anyone knowing.
             while (true) {
                 val rest = input.read()
-                if (rest == '}'.code) return null
+                if (rest == '}'.code) break
                 if (rest < 0) throw EOFException()
                 if (!isSpace(rest)) throw SourceException("something follows the list of features")
+            }
+            while (true) {
+                val rest = input.read()
+                if (rest < 0) return null
+                if (!isSpace(rest)) throw SourceException("something follows the end of the feature collection")
             }
         }
         if (byte != '{'.code) throw SourceException("the list of features holds something else")

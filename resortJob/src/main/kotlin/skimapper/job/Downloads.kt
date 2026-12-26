@@ -18,6 +18,7 @@ import java.nio.file.StandardOpenOption.WRITE
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
@@ -54,10 +55,19 @@ internal class Downloads(
     private val recordFile = folder.resolve("downloads.json")
 
     fun record(): DownloadRecord? = try {
-        if (recordFile.exists()) Json.decodeFromString<DownloadRecord>(recordFile.readText()) else null
+        if (recordFile.exists()) {
+            Json.decodeFromString<DownloadRecord>(recordFile.readText()).also { Instant.parse(it.lastAttempt) }
+        } else {
+            null
+        }
     } catch (error: SerializationException) {
-        throw JobException("$recordFile is damaged, so the time of the last download isn't known", error)
+        throw damaged(error)
+    } catch (error: DateTimeParseException) {
+        throw damaged(error)
     }
+
+    private fun damaged(error: Exception) =
+        JobException("$recordFile is damaged, so the time of the last download isn't known", error)
 
     /** Checks that both files are there, and returns the record of their download. */
     fun existing(): DownloadRecord {
