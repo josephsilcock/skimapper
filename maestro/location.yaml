@@ -1,0 +1,6 @@
+# Part of resort.yaml. The user's location, and routes from it. The steps launch the app themselves.
+appId: io.github.josephsilcock.skimapper
+---
+- clearState
+- runFlow: steps/check-location.yaml
+- runFlow: steps/check-route-from-location.yaml

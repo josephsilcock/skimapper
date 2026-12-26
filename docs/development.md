@@ -75,7 +75,7 @@ If both an emulator and a simulator are running, choose one with `maestro --devi
 
 Maestro allows every permission unless told otherwise, so launch the app with `permissions: { all: deny }` in a flow that isn't about location.
 
-When a pull request changes the Android app or something both apps use, CI tests the core on the JVM, then builds, lints and tests the Android app. The `changes` job in `.github/workflows/ci.yml` lists the paths, so update it when you add code somewhere new. Another job checks the server in the same way, when `server/`, `formats/`, `resorts/`, `resort-data/`, the made-up resort or a workflow changes. A separate job tests the resort job on every pull request.
+When a pull request changes the Android app or something both apps use, CI tests the core on the JVM, then builds and lints the Android app, then runs each [part of the app test](#parts-of-the-app-test) on its own emulator. The `changes` job in `.github/workflows/ci.yml` lists the paths, so update it when you add code somewhere new. Another job checks the server in the same way, when `server/`, `formats/`, `resorts/`, `resort-data/`, the made-up resort or a workflow changes. A separate job tests the resort job on every pull request.
 
 No test needs a real resort's files. `resortJob/src/test/made-up-resort/` has a small made-up one, with its source and what the job makes from it. The resort job's tests build it and compare every byte, and the server's tests read the same files. After a change to the job that is meant to change its files, run the tests, check the new files in `resortJob/build/made-up-resort/`, and copy them over the old ones. If `ids.json` changes, update `undone/ids.json` too. It is the list that the server's tests expect after `later` is published and undone.
 
@@ -97,6 +97,18 @@ xcrun simctl install "iPhone 18 Pro" iosApp/build/Build/Products/Debug-iphonesim
 maestro test maestro/resort.yaml
 )
 ```
+
+### Parts of the app test
+
+`maestro/resort.yaml` is the whole test, and lists its parts. CI reads that list and runs the parts at the same time, so that a pull request doesn't wait for one after another. To run one part, install a debug build and name its file, such as `maestro test maestro/routes.yaml`. On an iPhone simulator that has never shown its keyboard, run `opening.yaml` or `routes.yaml` before `location.yaml`, because they close the keyboard's introduction.
+
+- **To add a check,** put it in the part it fits, or in a file in `maestro/steps/` that the part runs. CI needs no change.
+- **To add a part,** put its file directly in `maestro/` and add a `- runFlow: <part>.yaml` line to `resort.yaml`. CI fails if the file isn't listed, or if `resort.yaml` has anything else in it. Start the part by clearing the app's stored data, and don't rely on what another part did.
+- **When a part's job passes 25 minutes in CI,** split the part or move checks to another. Its limit is 45 minutes, but don't raise it, because every pull request waits for the slowest part.
+
+If a part fails, the run's `android-failure-<part>` artifact has its screenshots and logs. If the build job fails, `android-failure-build` has the core's test and lint reports.
+
+### Workflow actions
 
 GitHub won't start a workflow whose actions aren't in `.github/workflows/actions.lock`. After changing which actions a workflow uses, update it with GitHub's [`gh actions-lock`](https://github.com/github/gh-actions-lock) extension. `--no-narrow` keeps the full commit SHAs in the workflow:
 
