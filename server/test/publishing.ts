@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { copyFileSync, cpSync, readFileSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { Build } from "../publish/data-archives.ts";
-import { finish, keep, Publish, restore, whichListIsLive } from "../publish/publish.ts";
+import { deleteOld, finish, keep, Publish, restore, whichListIsLive } from "../publish/publish.ts";
 import { DATA, PACKAGES, Release, type Repository } from "../publish/release.ts";
 import { listen, madeUp, PretendSite, Workspace, write } from "./support.ts";
 
@@ -99,6 +99,8 @@ export class Publishing {
   /** The resorts that the last run had to build. */
   builds: Build[] = [];
   runs = 0;
+  /** What the last delete step printed. */
+  deleted: string[] = [];
 
   static async start(...ids: string[]): Promise<Publishing> {
     const publishing = new Publishing();
@@ -169,12 +171,21 @@ export class Publishing {
     return finish(publish, { data, packages }, () => {});
   }
 
-  /** Does what the publish job does after it is approved. */
-  async approve(publish: Publish): Promise<void> {
-    assert.equal(await whichListIsLive(publish, this.online.address), "old");
-    await this.keep(publish);
-    this.online.deploy(publish.site);
-    this.online.files.set("v1/resorts.json", readFileSync(publish.newList));
+  /**
+   * Does what the publish job does after it is approved, on its own copy of what was approved. It can be run again.
+   * [beforeDeleting] is called with that copy once the new list is live.
+   */
+  async approve(publish: Publish, live: "old" | "new" = "old", beforeDeleting: (job: Publish) => void = () => {}): Promise<void> {
+    const job = this.newFolder();
+    cpSync(dirname(publish.site), dirname(job.site), { recursive: true });
+    assert.equal(await whichListIsLive(job, this.online.address), live);
+    await this.keep(job);
+    if (live === "old") this.online.deploy(job.site);
+    copyFileSync(job.newList, job.oldList);
+    this.online.deploy(job.site);
+    beforeDeleting(job);
+    this.deleted = [];
+    await deleteOld(job, ...await this.releases(), this.online.address, (line) => this.deleted.push(line));
   }
 
   async keep(publish: Publish): Promise<void> {

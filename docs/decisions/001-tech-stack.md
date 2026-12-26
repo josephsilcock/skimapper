@@ -14,8 +14,8 @@ Decided December 2026, when this file was merged.
 | Resort data | A Kotlin build job turns OpenSkiData into one versioned file per resort, plus a manifest listing them |
 | Base map | Protomaps extracts, stored with our own files |
 | Backend | One Cloudflare Worker in TypeScript. It serves the resort files and a small API for live lift data |
-| Published packages | The Worker serves them. One GitHub release in this repository, `resort-packages`, keeps every version, because each deployment replaces everything online |
-| Resort IDs and reports | Another GitHub release, `resort-data`, keeps an archive for each published version, with the list of every ID the resort has had. Git has only each resort's settings |
+| Published packages | The Worker serves them. One GitHub release in this repository, `resort-packages`, keeps the latest two versions of each resort, because each deployment replaces everything online |
+| Resort IDs and reports | Another GitHub release, `resort-data`, keeps an archive for each of the latest published versions, with the list of every ID the resort has had. Git has only each resort's settings |
 | Large files | Cloudflare R2, only if a file exceeds the Worker's 25 MiB limit |
 | Analytics | PostHog, EU region |
 | Error reporting | Sentry, EU region |

@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { appendFile, copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { appendFile, copyFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs, stripVTControlCharacters } from "node:util";
 import { pack, unpack } from "./archive.ts";
@@ -8,8 +8,9 @@ import {
   type Build, checkLiveData, checkNothingIsLost, type DataArchive, downloadData, filesToKeep, packData, prepareData,
   readData, REPAIR,
 } from "./data-archives.ts";
-import { type NamedItem, readResort } from "./id-list.ts";
+import { idsNotIn, type NamedItem, readResort } from "./id-list.ts";
 import { parseList, readLiveList } from "./live-list.ts";
+import { chooseDeletions, type Deletions } from "./old-versions.ts";
 import { prepareSite, resortIds } from "./prepare-site.ts";
 import { ARCHIVE_LIMIT, DATA, PACKAGES, Release, type Repository } from "./release.ts";
 import {
@@ -39,12 +40,18 @@ export class Publish {
   readonly reports: string;
   /** The resorts to build, and why. */
   readonly builds: string;
+  /** The names of everything that was in each release, oldest first. */
+  readonly order: string;
+  /** What to delete once the new list is live. */
+  readonly deletions: string;
 
   constructor(folder: string) {
     this.keptData = join(folder, "data/kept");
     this.newData = join(folder, "data/new");
     this.reports = join(folder, "data/reports");
     this.builds = join(folder, "builds.json");
+    this.order = join(folder, "order.json");
+    this.deletions = join(folder, "deletions.json");
     this.site = join(folder, "site");
     this.newList = join(folder, "resorts.json");
   }
@@ -140,6 +147,8 @@ export async function restore(
     buildAll: options.buildAll,
   });
   await writeNew(publish.builds, Buffer.from(JSON.stringify(builds)));
+  const order: Order = { packages: packages.archives.map(({ name }) => name), data: kept.map(({ name }) => name) };
+  await writeNew(publish.order, Buffer.from(JSON.stringify(order)));
 
   if (live.bytes !== null) await writeNew(publish.oldList, live.bytes);
   if (options.recutAll) return builds;
@@ -148,6 +157,11 @@ export async function restore(
     await copyFile(join(publish.site, "v1/packages", id, version, "basemap.pmtiles"), join(options.baseMaps, `${id}.pmtiles`));
   }
   return builds;
+}
+
+interface Order {
+  packages: string[];
+  data: string[];
 }
 
 /** Reads the data archives in a folder, which may be missing if there are none. */
@@ -216,15 +230,22 @@ export async function finish(publish: Publish, options: FinishOptions, print: Pr
   if (kept.length + newData.length > ARCHIVE_LIMIT) {
     throw new SiteError([`There would be ${kept.length + newData.length} data archives. A GitHub release can keep ${ARCHIVE_LIMIT}`]);
   }
+  const { deletions, onlyCopies } = changed
+    ? await dropOldVersions(publish, kept, newData, [...old.values()], next)
+    : { deletions: { previous: [], packages: [], data: [] }, onlyCopies: [] };
+  await writeNew(publish.deletions, Buffer.from(JSON.stringify(deletions)));
+  const dropped = deletions.packages.map(({ resort, version }) => `v1/packages/${resort}/${version}/`);
+  const fileCount = [...files.keys()].filter((path) => !dropped.some((folder) => path.startsWith(folder))).length;
   const leaving = [...old.keys()].filter((id) => !next.some((resort) => resort.id === id));
   const rows = await Promise.all(next.map((resort) => summaryRow(resort, old.get(resort.id), options.data)));
   const start = [
     changed ? "## Ready to publish" : "## Nothing to publish\n\nWhat is online already matches this commit, so this run doesn't ask for approval.",
     "| Resort | Live version | New version | Change | Size | Uncertain IDs |\n|---|---|---|---|---|---|\n" + rows.join("\n"),
-    ...(leaving.length > 0 ? [`**No longer offered:** ${leaving.join(", ")}. Their files stay online.`] : []),
-    `- Versions kept, with any new ones: ${versions.size} of at most ${ARCHIVE_LIMIT}\n` +
-      `- Data archives kept, with any new ones: ${kept.length + newData.length} of at most ${ARCHIVE_LIMIT}\n` +
-      `- Files in the site: ${files.size} of at most ${FILE_COUNT_LIMIT}`,
+    ...(leaving.length > 0 ? [`**No longer offered:** ${leaving.join(", ")}. The versions of them that are kept stay online.`] : []),
+    describeDeletions(deletions, onlyCopies),
+    `- Versions kept, with any new ones: ${versions.size - dropped.length} of at most ${ARCHIVE_LIMIT}\n` +
+      `- Data archives kept, with any new ones: ${kept.length + newData.length - deletions.data.length} of at most ${ARCHIVE_LIMIT}\n` +
+      `- Files in the site: ${fileCount} of at most ${FILE_COUNT_LIMIT}`,
   ].join("\n\n");
   const built = await readBuilt(publish, old, options.data);
   for (const resort of built) {
@@ -234,23 +255,56 @@ export async function finish(publish: Publish, options: FinishOptions, print: Pr
   return { summary: `${start}\n\n${describeBuilt(built, SUMMARY_LIMIT - Buffer.byteLength(start))}`, changed };
 }
 
-/** Makes a data archive for each of these versions, unless the same one has been kept, and returns the names of the new ones. */
-async function makeData(publish: Publish, resorts: ListedResort[], kept: DataArchive[], data: string): Promise<string[]> {
-  const made: { name: string; bytes: Buffer }[] = [];
+/** Chooses what to delete after publishing, and takes the packages out of the site. */
+async function dropOldVersions(
+  publish: Publish, kept: DataArchive[], newData: DataArchive[], old: ListedResort[], next: ListedResort[],
+): Promise<ReturnType<typeof chooseDeletions>> {
+  const order: Order = JSON.parse(await readFile(publish.order, "utf8"));
+  const added = next.map(({ id, version }) => ({ resort: id, version }))
+    .filter(({ resort, version }) => !order.packages.includes(archiveName(resort, version)));
+  const data = order.data.map((name) => kept.find((archive) => archive.name === name)!);
+  const chosen = chooseDeletions([...order.packages.map(readName), ...added], [...data, ...newData], old, next);
+  for (const { resort, version } of chosen.deletions.packages) {
+    await rm(join(publish.site, "v1/packages", resort, version), { recursive: true });
+  }
+  return chosen;
+}
+
+/** In Markdown. Every name has been checked, so none can have any in it. */
+function describeDeletions({ packages, data }: Deletions, onlyCopies: string[]): string {
+  const names = new Map<string, string[]>();
+  const add = (resort: string, line: string) => names.set(resort, [...(names.get(resort) ?? []), line]);
+  for (const { resort, version } of packages) add(resort, `  - Package \`${archiveName(resort, version)}\``);
+  // Its name is a resort, a version and a checksum.
+  for (const { name } of data) add(name.replace(/(-[0-9a-f]{16}){2}\.tar\.gz$/, ""), `  - Data archive \`${name}\``);
+  const lines = [...names].sort(([a], [b]) => (a < b ? -1 : 1)).map(([resort, items]) => [`- ${resort}`, ...items].join("\n"));
+  return [
+    "### Will be deleted after publishing",
+    lines.length === 0 ? "Nothing" : lines.join("\n"),
+    ...(onlyCopies.length === 0 ? [] : [
+      `**Kept only because no newer data archive has all their IDs:** ${onlyCopies.map((name) => `\`${name}\``).join(", ")}`,
+    ]),
+  ].join("\n\n");
+}
+
+/** Makes a data archive for each of these versions, unless the same one has been kept, and returns the new ones. */
+async function makeData(publish: Publish, resorts: ListedResort[], kept: DataArchive[], data: string): Promise<DataArchive[]> {
+  const made: { archive: DataArchive; bytes: Buffer }[] = [];
   const problems: string[] = [];
   for (const { id, version } of resorts) {
     try {
-      const archive = packData(id, version, await filesToKeep(join(data, id)));
-      checkNothingIsLost(readData(archive.name, archive.bytes), await readFile(join(data, id, "resort.json")), kept);
-      if (!kept.some(({ name }) => name === archive.name)) made.push(archive);
+      const { name, bytes } = packData(id, version, await filesToKeep(join(data, id)));
+      const archive = readData(name, bytes);
+      checkNothingIsLost(archive, await readFile(join(data, id, "resort.json")), kept);
+      if (!kept.some((other) => other.name === name)) made.push({ archive, bytes });
     } catch (error) {
       if (!(error instanceof SiteError)) throw error;
       problems.push(...error.problems.map((problem) => `${id}: ${problem}`));
     }
   }
   if (problems.length > 0) throw new SiteError(problems);
-  for (const { name, bytes } of made) await writeNew(join(publish.newData, name), bytes);
-  return made.map(({ name }) => name);
+  for (const { archive, bytes } of made) await writeNew(join(publish.newData, archive.name), bytes);
+  return made.map(({ archive }) => archive);
 }
 
 async function readBuilt(publish: Publish, old: Map<string, ListedResort>, data: string): Promise<BuiltResort[]> {
@@ -285,19 +339,22 @@ export async function whichListIsLive(publish: Publish, address: string): Promis
 /**
  * Keeps the new data archives, then each version in the new list. One that is already in its release must be the same, and
  * is left alone. Stops if a release has something that this run didn't see when it was prepared. For a package, deploying
- * the site would take it offline. For a data archive, IDs could be lost.
+ * the site would take it offline. For a data archive, IDs could be lost. If this job has run before, some of what it deletes
+ * may have gone already.
  */
 export async function keep(publish: Publish, packages: Release, data: Release, print: Print): Promise<void> {
   const prepared = new Set([...(await filesIn(join(publish.site, "v1/packages"))).keys()].map((path) => {
     const [resort, version] = path.split("/");
     return archiveName(resort!, version!);
   }));
+  const deletions = await readDeletions(publish);
+  for (const { resort, version } of deletions.packages) prepared.add(archiveName(resort, version));
   const missing = packages.archives.map(({ name }) => name).filter((name) => !prepared.has(name));
   if (missing.length > 0) {
     throw new SiteError([`The release has versions that this run was prepared without: ${missing.join(", ")}. Start a new run`]);
   }
   const listed = parseList(await readFile(publish.newList)).resorts;
-  await keepData(publish, data, listed, print);
+  await keepData(publish, data, listed, new Set(deletions.data.map(({ name }) => name)), print);
   for (const { id, version } of listed) {
     const name = archiveName(id, version);
     const folder = join(publish.site, "v1/packages", id, version);
@@ -317,7 +374,7 @@ export async function keep(publish: Publish, packages: Release, data: Release, p
 }
 
 /** Adds the new data archives to their release, and checks each one there. Everything is checked before anything is added. */
-async function keepData(publish: Publish, release: Release, listed: ListedResort[], print: Print): Promise<void> {
+async function keepData(publish: Publish, release: Release, listed: ListedResort[], toDelete: Set<string>, print: Print): Promise<void> {
   const kept = await readDataIn(publish.keptData);
   const added = await readDataIn(publish.newData);
   const seen = new Set([...kept, ...added].map(({ name }) => name));
@@ -326,7 +383,7 @@ async function keepData(publish: Publish, release: Release, listed: ListedResort
   if (unseen.length > 0) {
     throw new SiteError([`The ${DATA.tag} release has archives that this run was prepared without: ${unseen.join(", ")}. Start a new run`]);
   }
-  const lost = kept.filter(({ name }) => !online.includes(name));
+  const lost = kept.filter(({ name }) => !online.includes(name) && !toDelete.has(name));
   if (lost.length > 0) {
     throw new SiteError([
       `The ${DATA.tag} release no longer has ${lost.map(({ name }) => name).join(", ")}. Put it back, then start a new run`,
@@ -356,6 +413,64 @@ async function keepData(publish: Publish, release: Release, listed: ListedResort
   }
 }
 
+async function readDeletions(publish: Publish): Promise<Deletions> {
+  return JSON.parse(await readFile(publish.deletions, "utf8"));
+}
+
+/** Deletes the old versions that the summary named. Everything is checked before anything is deleted. */
+export async function deleteOld(publish: Publish, packages: Release, data: Release, address: string, print: Print): Promise<void> {
+  const deletions = await readDeletions(publish);
+  const newList = await readFile(publish.newList);
+  if (!(await readLiveList(address)).bytes?.equals(newList)) {
+    throw new SiteError([
+      `The list at ${address} isn't this run's new list, so no old versions were deleted. If the publish has been undone, ` +
+        "start a new run. Running this one again would publish it again",
+    ]);
+  }
+
+  const oldPackages = deletions.packages.map(({ resort, version }) => archiveName(resort, version));
+  const oldData = deletions.data.map(({ name }) => name);
+  const isIn = (release: Release, name: string) => release.archives.some((archive) => archive.name === name);
+  const problems: string[] = [];
+  const needed = [...parseList(newList).resorts.map(({ id, version }) => ({ resort: id, version })), ...deletions.previous];
+  for (const { resort, version } of needed) {
+    const name = archiveName(resort, version);
+    const isItsData = (other: string) => other.startsWith(`${resort}-${version}-`);
+    if (!isIn(packages, name)) problems.push(`${name} isn't in the ${PACKAGES.tag} release, but it is needed`);
+    if (!data.archives.some((archive) => isItsData(archive.name))) {
+      problems.push(`${resort}-${version} has no data archive in the ${DATA.tag} release, but it is needed`);
+    }
+    for (const old of [...oldPackages.filter((other) => other === name), ...oldData.filter(isItsData)]) {
+      problems.push(`${old} was to be deleted, but it is needed. This is a fault in the code`);
+    }
+  }
+  for (const { name, coveredBy } of deletions.data.filter((archive) => isIn(data, archive.name))) {
+    try {
+      if (oldData.includes(coveredBy)) throw new SiteError(["it was to be deleted too. This is a fault in the code"]);
+      const [newer] = await downloadData(data, (other) => other === coveredBy);
+      if (newer === undefined) throw new SiteError([`it isn't in the ${DATA.tag} release`]);
+      const lost = idsNotIn(newer.ids, readData(name, await readFile(join(publish.keptData, name))).ids);
+      if (lost.length > 0) throw new SiteError([`it lacks ${lost.join(", ")}`]);
+    } catch (error) {
+      if (!(error instanceof SiteError)) throw error;
+      problems.push(`${name} can't be deleted, because ${coveredBy} should have all its IDs: ${error.problems.join(". ")}`);
+    }
+  }
+  if (problems.length > 0) throw new SiteError([...new Set(problems), "No old versions were deleted"]);
+
+  for (const [release, names] of [[packages, oldPackages], [data, oldData]] as const) {
+    for (const name of names) {
+      if (isIn(release, name)) {
+        await release.delete(name);
+        print(`${name}: deleted from the ${release.kind.tag} release`);
+      } else {
+        print(`${name}: had already gone from the ${release.kind.tag} release`);
+      }
+    }
+  }
+  if (oldPackages.length + oldData.length === 0) print("There is nothing to delete");
+}
+
 /**
  * Returns the lines that say why Wrangler failed. It can also print the account's name, which often has an email address
  * in it, and the workflow's log is public.
@@ -374,6 +489,7 @@ export const STEPS: Record<string, string> = {
   "check-files": "Check the files at the real address",
   list: "Deploy the new list",
   "check-list": "Check the whole site at the real address",
+  delete: "Delete old versions",
 };
 
 const RETRY = "To carry on, fix the cause and choose **Re-run failed jobs**, unless the error says to start a new run.";
@@ -384,7 +500,11 @@ export function explainFailure(steps: Record<string, { outcome: string; outputs?
   const isBad = (id: string) => ["failure", "cancelled"].includes(outcome(id) ?? "");
   const failed = Object.keys(STEPS).find(isBad);
   let live: string;
-  if (outcome("list") === "success" || steps.live?.outputs?.list === "new") {
+  if (outcome("check-list") === "success") {
+    live = "**The new list is live and passed its checks.** Some old versions may be left in the releases, and they do no harm. " +
+      "Choose **Re-run failed jobs** to finish deleting them, or leave them for the next publish. **If the publish has been " +
+      "undone, start a new run instead**, because running this one again would publish it again.";
+  } else if (outcome("list") === "success" || steps.live?.outputs?.list === "new") {
     live = "**The new list is live.** If the site is wrong, undo it: in Cloudflare, go to **Workers & Pages > skimapper > " +
       "Deployments**, and roll back to the last version whose message ends with \"files, old list\". " +
       `If Cloudflare was only slow to update, choose **Re-run failed jobs** to check again.`;
@@ -475,8 +595,10 @@ async function main(): Promise<void> {
       return give("GITHUB_OUTPUT", `list=${await whichListIsLive(publish, values.address)}`);
     case "keep":
       return keep(publish, await Release.read(PACKAGES, repository()), await Release.read(DATA, repository()), console.log);
+    case "delete-old":
+      return deleteOld(publish, await Release.read(PACKAGES, repository()), await Release.read(DATA, repository()), values.address, console.log);
     default:
-      throw new SiteError(["Give a step: check-ids, restore, finish, check-live, keep, deploy-errors or explain-failure"]);
+      throw new SiteError(["Give a step: check-ids, restore, finish, check-live, keep, delete-old, deploy-errors or explain-failure"]);
   }
 }
 

@@ -11,13 +11,13 @@ export interface ReleaseKind {
   description: string;
 }
 
-/** Every published version of every resort's package. */
+/** The latest two versions of every resort's package. */
 export const PACKAGES: ReleaseKind = {
   tag: "resort-packages",
   title: "Resort packages",
-  description: `Every version of every resort that SkiMapper has published. The \
-[publish workflow](../../actions/workflows/publish.yml) adds them, and needs all of them to publish again, so don't \
-change or delete any.
+  description: `The latest two versions of every resort that SkiMapper has published. The \
+[publish workflow](../../actions/workflows/publish.yml) adds new versions and deletes old ones. It needs the rest to \
+publish again, so nobody else should change or delete any.
 
 Runs and lifts: OpenSkiData, from OpenSkiMap.org. Data © OpenStreetMap contributors, under the ODbL, Skimap.org, \
 Who's On First and © Mapterhorn. Base map: Protomaps.
@@ -27,13 +27,14 @@ The resort files are published under the \
 its font and icons.`,
 };
 
-/** Every resort's list of IDs, with a data archive for each published version. */
+/** Every resort's list of IDs, in the data archives of its latest published versions. */
 export const DATA: ReleaseKind = {
   tag: "resort-data",
   title: "Resort data",
   description: `Every run and lift ID that each resort in SkiMapper has had. The \
-[publish workflow](../../actions/workflows/publish.yml) adds an archive for each version that it publishes, and needs \
-all of them, so **don't change or delete anything here**. If a list were lost, an old ID could be given to a different run.
+[publish workflow](../../actions/workflows/publish.yml) adds an archive for each version that it publishes, and \
+deletes old ones once a newer one has all their IDs. It needs the rest, so nobody else should: **don't change or delete \
+anything here**. If a list were lost, an old ID could be given to a different run.
 
 Runs and lifts: OpenSkiData, from OpenSkiMap.org. Data © OpenStreetMap contributors, under the ODbL, Skimap.org, \
 Who's On First and © Mapterhorn.
@@ -62,7 +63,7 @@ export interface Repository {
   token?: string;
 }
 
-/** A GitHub release that keeps archives for good. Nothing here replaces or deletes a complete archive. */
+/** A GitHub release that keeps archives. Nothing here replaces a complete one. */
 export class Release {
   readonly kind: ReleaseKind;
   private readonly repository: Repository;
@@ -131,6 +132,11 @@ export class Release {
       throw new SiteError([`${name} wasn't kept in full`]);
     }
     return { name, url: asset.url };
+  }
+
+  async delete(name: string): Promise<void> {
+    const { id } = this.assets.find((asset) => asset.name === name && asset.state === "uploaded")!;
+    await call(this.repository, `${this.repository.api}/repos/${this.repository.name}/releases/assets/${id}`, { method: "DELETE" });
   }
 }
 

@@ -98,7 +98,20 @@ test("every data archive is also saved for as long as GitHub allows", () => {
   assert.equal(setting(step, "retention-days"), "90");
 });
 
-test("only the step that writes to the releases gets a token that can", () => {
+test("only the steps that write to the releases get a token that can", () => {
   assert.doesNotMatch(prepareJob, /contents: write|secrets\./);
-  assert.equal(publishJob.match(/github\.token/g)!.length, 1);
+  const steps = stepsIn(publishJob).filter((step) => step.includes("github.token"));
+  assert.deepEqual(steps.map((step) => /publish\.ts (\S+)/.exec(step)?.[1]), ["keep", "delete-old"]);
+  for (const step of steps) assert.doesNotMatch(step, /secrets\./);
+});
+
+test("old versions are deleted last, and only if the whole site was right", () => {
+  const steps = stepsIn(publishJob);
+  const [check, remove, explain, ...others] = steps.slice(steps.findIndex((step) => /^        id: check-list$/m.test(step)));
+  assert.match(check!, /check-site\.ts/);
+  assert.match(remove!, /publish\.ts delete-old .*--address "\$ADDRESS"/);
+  for (const step of [check!, remove!]) assert.doesNotMatch(step, /^ *(if|continue-on-error):/m);
+  assert.match(explain!, /publish\.ts explain-failure/);
+  assert.deepEqual(others, []);
+  assert.doesNotMatch(prepareJob, /delete-old/);
 });
