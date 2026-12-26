@@ -62,14 +62,14 @@ internal data class IdList(
                 val text = file.readBytes().decodeToString(throwOnInvalidSequence = true)
                 // Checked first, because a later format may not fit the classes below.
                 val version = Json.parseToJsonElement(text).jsonObject.getValue("formatVersion").jsonPrimitive.int
-                if (version != FORMAT_VERSION) throw JobException("$file has an unknown format version, $version. $GET_AGAIN")
+                if (version != FORMAT_VERSION) throw FaultException("$file has an unknown format version, $version. $GET_AGAIN")
                 Json.decodeFromString<IdList>(text).also(::validate)
             } catch (error: IllegalArgumentException) { // Includes SerializationException.
-                throw JobException("$file is damaged. $GET_AGAIN", error)
+                throw FaultException("$file is damaged. $GET_AGAIN", error)
             } catch (error: NoSuchElementException) {
-                throw JobException("$file is damaged. $GET_AGAIN", error)
+                throw FaultException("$file is damaged. $GET_AGAIN", error)
             } catch (error: IOException) { // Includes CharacterCodingException.
-                throw JobException("$file can't be read. $GET_AGAIN", error)
+                throw FaultException("$file can't be read. $GET_AGAIN", error)
             }
         }
 

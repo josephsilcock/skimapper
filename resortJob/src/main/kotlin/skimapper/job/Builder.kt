@@ -41,28 +41,36 @@ internal class Directions {
 
 /** Turns the downloaded files into resort files. */
 internal class Builder(private val data: Path, private val downloads: Downloads, private val print: (String) -> Unit) {
-    /** Builds the resorts with these [ids], or all of them if there are none. */
-    fun build(ids: List<String>) {
+    /** Builds the resorts with these [ids], or all of them if there are none, and returns what happened to each. */
+    fun build(ids: List<String>): Map<String, Outcome> {
         val chosen = if (ids.isEmpty()) chosenResorts(data, null) else ids.distinct().flatMap { chosenResorts(data, it) }
         val record = downloads.existing()
-        val failed = mutableListOf<String>()
+        val failed = mutableMapOf<String, Failure>()
+        val made = mutableMapOf<String, Outcome>()
         val settings = chosen.mapNotNull { resort ->
             tryResort(resort, failed, print) { readSettings(data, resort) }
         }
         val selections = select(downloads.folder, settings.map { it.area }, print)
         for ((resort, selection) in settings.zip(selections)) {
-            tryResort(resort.id, failed, print) { build(resort, selection, record) }
+            tryResort(resort.id, failed, print) {
+                build(resort, selection, record) { made[resort.id] = it }
+            }
         }
-        if (failed.isNotEmpty()) throw JobException("Not built: ${failed.sorted().joinToString()}")
+        return chosen.associateWith { id ->
+            val outcome = made[id] ?: Outcome(failure = null, findings = emptyList(), report = null)
+            outcome.copy(failure = failed[id])
+        }
     }
 
-    private fun build(settings: Settings, selection: Selection, record: DownloadRecord) {
+    /** Calls [onMade] once there is a new resort to compare with the last build, even if it then fails its checks. */
+    private fun build(settings: Settings, selection: Selection, record: DownloadRecord, onMade: (Outcome) -> Unit) {
         val id = settings.id
         if (selection.runs.isEmpty()) throw JobException("There are no runs in its area")
         if (selection.lifts.isEmpty()) throw JobException("There are no lifts in its area")
 
         val folder = data.resolve(id)
-        val ids = ids(settings, selection, record, folder)
+        val before = lastBuild(folder.resolve(RESORT_FILE))
+        val ids = ids(settings, selection, record, folder, before)
 
         print("$id: joining ${selection.lifts.size} lifts and ${selection.runs.size} runs")
         val directions = Directions()
@@ -82,6 +90,7 @@ internal class Builder(private val data: Path, private val downloads: Downloads,
             val resort = ResortFile.decode(resortPart.readBytes())
             val result = check(resort, settings, joined.links)
             val report = report(resort, settings, selection, directions, joined, result, record, ids)
+            onMade(Outcome(failure = null, before?.let { suspiciousChanges(it, resort) }.orEmpty(), report))
             if (result.problems.isNotEmpty()) {
                 print(report)
                 throw JobException((listOf("These checks failed:") + result.problems).joinToString("\n  "))
@@ -98,7 +107,7 @@ internal class Builder(private val data: Path, private val downloads: Downloads,
         } catch (error: ResortFormatException) {
             throw JobException("The core can't read the file: ${error.message}: ${error.cause?.message}", error)
         } catch (error: IOException) {
-            throw JobException("Its files can't be written: ${error.message}", error)
+            throw FaultException("Its files can't be written: ${error.message}", error)
         } finally {
             idsPart.deleteIfExists()
             resortPart.deleteIfExists()
@@ -107,13 +116,15 @@ internal class Builder(private val data: Path, private val downloads: Downloads,
     }
 
     /** Finds the ID of each run and lift, using the list from the last build. */
-    private fun ids(settings: Settings, selection: Selection, record: DownloadRecord, folder: Path): IdList {
+    private fun ids(
+        settings: Settings, selection: Selection, record: DownloadRecord, folder: Path, before: ResortFile?,
+    ): IdList {
         val saved = IdList.read(folder.resolve(IDS_FILE))
-        val inFile = idsInResortFile(folder.resolve(RESORT_FILE))
+        val inFile = before?.let { resort -> resort.runs.map { it.id } + resort.lifts.map { it.id } }.orEmpty().toSet()
         fun check(list: IdList, problem: String) {
             val missing = inFile - list.entries.map { it.id }.toSet()
             if (missing.isNotEmpty()) {
-                throw JobException("$problem: ${missing.sorted().joinToString()}. $GET_AGAIN")
+                throw FaultException("$problem: ${missing.sorted().joinToString()}. $GET_AGAIN")
             }
         }
 
@@ -126,16 +137,16 @@ internal class Builder(private val data: Path, private val downloads: Downloads,
         return updateIds(saved, found, record.version(), settings.sameAs)
     }
 
-    private fun idsInResortFile(file: Path): Set<String> {
-        if (!file.exists()) return emptySet()
-        val resort = try {
+    /** Returns the resort file from the last build, or null if there isn't one. */
+    private fun lastBuild(file: Path): ResortFile? {
+        if (!file.exists()) return null
+        return try {
             ResortFile.decode(file.readBytes())
         } catch (error: ResortFormatException) {
-            throw JobException("$file is damaged, so its IDs can't be checked. $GET_AGAIN", error)
+            throw FaultException("$file is damaged, so its IDs can't be checked. $GET_AGAIN", error)
         } catch (error: IOException) {
-            throw JobException("$file can't be read, so its IDs can't be checked", error)
+            throw FaultException("$file can't be read, so its IDs can't be checked", error)
         }
-        return (resort.runs.map { it.id } + resort.lifts.map { it.id }).toSet()
     }
 
     private fun found(kind: String, source: SourceLine) = FoundLine(

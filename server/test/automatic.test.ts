@@ -1,0 +1,378 @@
+import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { suite, test } from "node:test";
+import { packData, readData } from "../publish/data-archives.ts";
+import { describeHeldBack } from "../publish/held-back.ts";
+import type { Outcome } from "../publish/outcomes.ts";
+import type { Publish } from "../publish/publish.ts";
+import { Publishing } from "./publishing.ts";
+import { madeUp, write } from "./support.ts";
+
+const AREA = { south: 46, west: 7, north: 46.2, east: 7.4 };
+
+/** What the resort job wrote when every run in the made-up resort had become easier. Its own tests check that it still does. */
+const EASIER: Outcome = JSON.parse(madeUp("later", "outcomes.json"))["made-up"];
+
+async function published(...ids: string[]): Promise<Publishing> {
+  const publishing = await Publishing.start(...ids);
+  for (const id of ids) publishing.settings(id, JSON.stringify({ id, area: AREA }));
+  await publishing.publishFirst();
+  publishing.github.changes = [];
+  return publishing;
+}
+
+/** Builds and packages a resort so that only its name has changed. */
+function rename(publishing: Publishing, id: string, name = "Renamed"): void {
+  publishing.workspace.build(id, "earlier", name);
+  publishing.workspace.package(id);
+}
+
+function listed(bytes: Uint8Array): any[] {
+  return JSON.parse(Buffer.from(bytes).toString()).resorts;
+}
+
+function kept(publishing: Publishing): string[] {
+  return [publishing.github.packages, publishing.github.data].flatMap(({ assets }) => assets.map(({ name }) => name));
+}
+
+/** Does an automatic run up to the publish job. [change] stands in for the resort job. */
+async function prepare(publishing: Publishing, change: () => void = () => {}) {
+  const publish = await publishing.start({ automatic: true });
+  change();
+  return { publish, ...await publishing.finish(publish, true) };
+}
+
+suite("an automatic run", () => {
+  test("publishes only the resort that passes, whatever is wrong with the others", async () => {
+    const ids = ["broken", "new-name", "safe", "same", "suspicious", "uncertain"];
+    const publishing = await published(...ids);
+    // The same list, but not as this code would write it.
+    const oldList = Buffer.from(JSON.stringify(JSON.parse(publishing.liveList.toString())));
+    publishing.online.files.set("v1/resorts.json", oldList);
+    const before = kept(publishing);
+
+    const { publish, summary, changed, heldBack } = await prepare(publishing, () => {
+      assert.deepEqual(publishing.builds.map(({ id }) => id), ids);
+      publishing.outcomes.broken = { failure: { message: "These checks failed:\n  The resort doesn't join up" }, report: madeUp("earlier", "report.txt") };
+      publishing.workspace.build("new-name", "earlier", "Гора");
+      rmSync(join(publishing.workspace.folders.packages, "new-name"), { recursive: true });
+      publishing.packageFailures["new-name"] = "The map can't draw every character";
+      rename(publishing, "safe");
+      rename(publishing, "suspicious");
+      publishing.outcomes.suspicious = { findings: EASIER.findings };
+      publishing.workspace.build("uncertain", "later");
+      publishing.workspace.package("uncertain");
+    });
+    assert.equal(changed, true);
+    assert.deepEqual(heldBack, ["broken", "new-name", "suspicious", "uncertain"]);
+    assert.deepEqual(readdirSync(publish.newData).map((name) => name.slice(0, 5)), ["safe-"]);
+
+    assert.match(summary, /^## Held back: broken, new-name, suspicious, uncertain\n/);
+    for (const part of [
+      "### broken\n\n- **It couldn't be built**\n  - `These checks failed:`\n  - `The resort doesn't join up`\n",
+      "### new-name\n\n- **Its package couldn't be made**\n  - `The map can't draw every character`\n",
+      "### suspicious\n\n- **Runs became easier**\n  - `run-11d6efc694ce, Red side, starts at 46.0089932, 7.0001036, from expert to intermediate`\n",
+      "start a hand run with **Run workflow** and `suspicious` in `resorts`",
+      "### uncertain\n\n- **It has uncertain IDs: 1**\n  - New: `run-4076da3137a3, Blue Run`",
+      '    { "old": "run-88dd5137088d", "new": "run-4076da3137a3", "same": TRUE_OR_FALSE, "reason": "WHY" }',
+      "so they go live without approval",
+      "The build failed its checks.\n\n<details><summary>Full report</summary>\n\n<pre>\nMade-up",
+    ]) assert.ok(summary.includes(part), `${part} is missing from: ${summary}`);
+    assert.match(summary, /\| same \| .* \| None \|/);
+    assert.match(summary, /\| uncertain \| .* \| Held back \|/);
+    assert.match(readFileSync(join(publish.reports, "held-back.md"), "utf8"), /### suspicious/);
+
+    await publishing.approve(publish);
+    const [old, now] = [listed(oldList), listed(publishing.liveList)];
+    assert.deepEqual(now.map(({ id }) => id), ids);
+    for (const [index, resort] of now.entries()) {
+      if (resort.id === "safe") assert.equal(resort.name, "Renamed");
+      else assert.deepEqual(resort, old[index]);
+    }
+    const added = kept(publishing).filter((name) => !before.includes(name));
+    assert.ok(added.length === 2 && added.every((name) => name.startsWith(`safe-${now[2].version}`)), `${added}`);
+  });
+
+  test("changes nothing if no resort has changed, or all of those that have are held back", async () => {
+    const publishing = await published("one", "two");
+    const same = await prepare(publishing);
+    assert.deepEqual([same.changed, same.heldBack], [false, []]);
+    assert.match(same.summary, /^## Nothing to publish/);
+    assert.doesNotMatch(same.summary, /approval|Held back/);
+
+    const list = publishing.liveList;
+    const held = await prepare(publishing, () => {
+      rename(publishing, "one");
+      publishing.outcomes.one = { findings: EASIER.findings };
+    });
+    assert.deepEqual([held.changed, held.heldBack], [false, ["one"]]);
+    assert.deepEqual(readFileSync(held.publish.newList), list);
+    assert.ok(!existsSync(held.publish.newData));
+    assert.deepEqual(JSON.parse(readFileSync(held.publish.deletions, "utf8")), { previous: [], packages: [], data: [] });
+    assert.deepEqual(publishing.github.changes, []);
+  });
+
+  test("keeps the package and data of a resort that is held back, while others get new versions", async () => {
+    const publishing = await published("one", "two");
+    const before = kept(publishing).filter((name) => name.startsWith("one-"));
+    for (const name of ["B", "C", "D", "E", "F", "G", "H"]) {
+      const { publish, heldBack } = await prepare(publishing, () => {
+        rename(publishing, "two", name);
+        rename(publishing, "one", name);
+        publishing.outcomes.one = { findings: EASIER.findings };
+      });
+      assert.deepEqual(heldBack, ["one"]);
+      await publishing.approve(publish);
+    }
+    assert.deepEqual(kept(publishing).filter((name) => name.startsWith("one-")), before);
+    assert.equal(publishing.github.packages.assets.filter(({ name }) => name.startsWith("two-")).length, 2);
+  });
+});
+
+suite("a resort is held back", () => {
+  /** Checks that only `one` is held back, with these reasons, and that nothing else is lost. */
+  async function assertHeldBack(publishing: Publishing, change: () => void, ...reasons: string[]): Promise<string> {
+    const list = publishing.liveList;
+    const { publish, summary, changed, heldBack } = await prepare(publishing, change);
+    assert.deepEqual([changed, heldBack], [false, ["one"]], summary);
+    const [, section] = /### one\n\n([^]*?)\n\n\*\*What to do:/.exec(summary)!;
+    assert.deepEqual([...section!.matchAll(/^- \*\*(.*)\*\*$/gm)].map(([, reason]) => reason), reasons);
+    assert.deepEqual(readFileSync(publish.newList), list);
+    return summary;
+  }
+
+  test("if it is new, even if it was published before", async () => {
+    const publishing = await published("two");
+    publishing.settings("one", '{"id":"one"}');
+    const summary = await assertHeldBack(publishing, () => {}, "It is a new resort, so it isn't live");
+    assert.match(summary, /`base_map_date`/);
+    assert.deepEqual(publishing.builds.map(({ id }) => id), ["two"]);
+
+    rmSync(join(publishing.workspace.folders.data, "one"), { recursive: true });
+    const both = await published("one", "two");
+    const settings = both.read("one", "settings.json");
+    rmSync(join(both.workspace.folders.data, "one"), { recursive: true });
+    const withdrawn = await both.start();
+    await both.finish(withdrawn);
+    await both.approve(withdrawn);
+    both.settings("one", settings);
+    await assertHeldBack(both, () => {}, "It is a new resort, so it isn't live");
+  });
+
+  test("if its folder has been removed", async () => {
+    const publishing = await published("one", "two");
+    rmSync(join(publishing.workspace.folders.data, "one"), { recursive: true });
+    const summary = await assertHeldBack(publishing, () => {}, "It is live, but it has no settings in `resort-data/` any more");
+    assert.doesNotMatch(summary, /No longer offered/);
+  });
+
+  test("if its settings differ, unless nothing would change", async () => {
+    const publishing = await published("one", "two");
+    const reason = "Its settings aren't those that the live version was built with";
+    publishing.settings("one", JSON.stringify({ id: "one", area: AREA, lowerLimits: {} }));
+    const { changed, heldBack } = await prepare(publishing);
+    assert.deepEqual([changed, heldBack], [false, []]);
+    await assertHeldBack(publishing, () => rename(publishing, "one"), reason);
+
+    publishing.workspace.build("one", "earlier");
+    publishing.workspace.package("one");
+    publishing.settings("one", JSON.stringify({ id: "one", area: { ...AREA, east: 7.5 } }));
+    await assertHeldBack(publishing, () => {}, reason);
+  });
+
+  test("if anything in its package but the resort file isn't the live one", async () => {
+    const publishing = await published("one", "two");
+    const reason = "Other files in its package aren't the same as the live ones";
+    for (const path of ["style.json", "basemap.pmtiles", "fonts/new.pbf"]) {
+      const summary = await assertHeldBack(publishing, () => {
+        publishing.workspace.package("one");
+        write(publishing.workspace.packaged("one", path), "[]");
+        publishing.workspace.manifest("one");
+      }, reason);
+      assert.ok(summary.includes(`  - \`${path}\``), summary);
+      rmSync(publishing.workspace.packaged("one", path));
+    }
+    await assertHeldBack(publishing, () => {
+      publishing.workspace.package("one");
+      rmSync(publishing.workspace.packaged("one", "style.json"));
+      publishing.workspace.manifest("one");
+    }, reason);
+  });
+
+  test("if a file in its package is over the limit", async () => {
+    const publishing = await published("one", "two");
+    const summary = await assertHeldBack(publishing, () => {
+      write(publishing.workspace.packaged("one", "basemap.pmtiles"), " ".repeat(26_214_401));
+      publishing.workspace.manifest("one");
+    }, "Its package couldn't be made", "Other files in its package aren't the same as the live ones");
+    assert.match(summary, /26214401 bytes\. Cloudflare's limit is 26214400/);
+  });
+
+  test("with every reason, if there are several", async () => {
+    const publishing = await published("one", "two");
+    publishing.settings("one", JSON.stringify({ id: "one", area: { ...AREA, east: 7.5 } }));
+    await assertHeldBack(
+      publishing,
+      () => {
+        publishing.outcomes.one = { failure: { message: "No" }, findings: EASIER.findings, report: madeUp("later", "report.txt") };
+        publishing.packageFailures.one = "It covers a different area";
+      },
+      "It couldn't be built", "It has uncertain IDs: 1", "Its package couldn't be made", "Runs became easier",
+      "Its settings aren't those that the live version was built with",
+    );
+  });
+});
+
+suite("an automatic run stops, changing nothing online,", () => {
+  async function assertStops(publishing: Publishing, message: RegExp, change: () => void = () => {}, damage: (publish: Publish) => void = () => {}): Promise<void> {
+    const before = { files: new Map(publishing.online.files), kept: kept(publishing) };
+    await assert.rejects(async () => {
+      const publish = await publishing.start({ automatic: true });
+      change();
+      publishing.writeOutcomes(publish);
+      damage(publish);
+      const write = publishing.writeOutcomes;
+      publishing.writeOutcomes = () => {};
+      try {
+        await publishing.finish(publish, true);
+      } finally {
+        publishing.writeOutcomes = write;
+      }
+    }, message);
+    assert.deepEqual({ files: publishing.online.files, kept: kept(publishing) }, before);
+    assert.deepEqual(publishing.github.changes, []);
+  }
+
+  test("if the live list, a release or an archive is missing or damaged", async () => {
+    for (const [damage, message] of [
+      [(p) => void p.online.files.delete("v1/resorts.json"), /The live resort list can't be used/],
+      [(p) => void p.online.files.set("v1/resorts.json", Buffer.from("{")), /The live resort list can't be used/],
+      [(p) => void (p.github.packages.release = null), /is online but isn't in the release/],
+      [(p) => void Object.assign(p.github.data, { release: null, assets: [] }), /There is no resort-data release/],
+      [(p) => void (p.github.packages.assets[0]!.bytes = Buffer.from("x")), /it is damaged/],
+      [(p) => void (p.github.data.assets[1]!.bytes = Buffer.from("x")), /it is damaged/],
+      [(p) => void p.github.data.assets.pop(), /is needed in the resort-data release/],
+    ] as [(publishing: Publishing) => void, RegExp][]) {
+      const publishing = await published("one", "two");
+      damage(publishing);
+      await assertStops(publishing, message);
+    }
+  });
+
+  test("if a new ID list lacks an ID, even if that resort would be held back", async () => {
+    const publishing = await published("one", "two");
+    await assertStops(publishing, /the new ID list for one lacks .*This is a fault in the code/, () => {
+      publishing.workspace.build("one", "later");
+      write(publishing.file("one", "ids.json"), madeUp("earlier", "ids.json"));
+      publishing.workspace.package("one");
+      publishing.outcomes.one = { findings: EASIER.findings };
+    });
+  });
+
+  test("if there would be too many files, versions or data archives", async () => {
+    const publishing = await published("one", "two");
+    const change = () => rename(publishing, "one");
+    const addVersions = (count: number, files: number) => (publish: Publish) => {
+      for (let version = 0; version < count; version++) {
+        for (let file = 0; file < files; file++) {
+          write(join(publish.site, "v1/packages/one", `${version}`.padStart(16, "0"), `${file}`), "");
+        }
+      }
+    };
+    await assertStops(publishing, /The site would have \d+ files/, change, addVersions(1, 20_000));
+    await assertStops(publishing, /There would be 1001 versions/, change, addVersions(998, 1));
+    await assertStops(publishing, /There would be 1001 data archives/, change, (publish) => {
+      const [name] = readdirSync(publish.keptData);
+      const { files, resort, version } = readData(name!, readFileSync(join(publish.keptData, name!)));
+      for (let number = 0; number < 998; number++) {
+        const other = packData(resort, version, new Map(files).set("report.txt", Buffer.from(`${number}`)));
+        writeFileSync(join(publish.keptData, other.name), other.bytes);
+      }
+    });
+  });
+
+  test("if what the resort job found isn't known", async () => {
+    const publishing = await published("one", "two");
+    for (const kind of ["buildOutcomes", "packageOutcomes"] as const) {
+      for (const text of ["", "{}", '{"one":']) {
+        await assertStops(publishing, /what the resort job found isn't known/, undefined, (publish) => write(publish[kind], text));
+      }
+    }
+    await assertStops(publishing, /the list of uncertain IDs in its report can't be read/, () => {
+      rename(publishing, "one");
+      publishing.outcomes.one = { report: "Test\n" };
+    });
+  });
+});
+
+suite("a resort that was held back", () => {
+  test("is let through by a hand run that names it, and then hasn't changed", async () => {
+    const publishing = await published("one", "two");
+    const change = () => {
+      rename(publishing, "one");
+      publishing.outcomes.one = { findings: EASIER.findings };
+    };
+    assert.deepEqual((await prepare(publishing, change)).heldBack, ["one"]);
+
+    const publish = await publishing.start({ resorts: " one  one " });
+    assert.deepEqual(publishing.builds, [{ id: "one", reason: "It was named in resorts" }]);
+    change();
+    const { summary, changed, heldBack } = await publishing.finish(publish);
+    assert.deepEqual([changed, heldBack], [true, []]);
+    assert.match(summary, /^## Ready to publish\n\n\|/);
+    assert.match(summary, /## An automatic run would have held these back\n\n.*Approving this run lets them through\.\n\n### one\n\n- \*\*Runs became easier\*\*\n  - `run-/);
+    await publishing.approve(publish);
+    assert.equal(listed(publishing.liveList)[0].name, "Renamed");
+
+    publishing.outcomes = {};
+    const next = await prepare(publishing, () => rename(publishing, "one"));
+    assert.deepEqual([next.changed, next.heldBack], [false, []]);
+  });
+
+  test("is built as well as any with new settings, and the summary says so if nothing looks wrong", async () => {
+    const publishing = await published("one", "two");
+    publishing.settings("two", '{"id":"two"}');
+    const publish = await publishing.start({ resorts: "one" });
+    assert.deepEqual(publishing.builds.map(({ id }) => id), ["one", "two"]);
+    assert.match((await publishing.finish(publish)).summary, /An automatic run would not have held back the data of any resort that was built/);
+  });
+
+  test("stops the run before anything is built if its ID isn't a resort's", async () => {
+    const publishing = await published("one");
+    for (const resorts of ["nowhere", "one nowhere", "one,two", "One", "$(id)", "--all", "../one", "one\ntwo"]) {
+      publishing.builds = [];
+      await assert.rejects(publishing.start({ resorts }), /There is no resort called ".*In `resorts`, give IDs with spaces between them, from: one/s);
+      assert.deepEqual(publishing.builds, []);
+      assert.ok(!existsSync(join(publishing.workspace.parent, `publish-${publishing.runs}`)));
+    }
+  });
+});
+
+suite("what was held back", () => {
+  const NAME = "`</code> <img src=x> **b** [a](https://example.com)\n::error::x\r##[error]y";
+
+  test("shows names as plain text, and keeps them out of the log", async () => {
+    const publishing = await published("one");
+    const { summary } = await prepare(publishing, () => {
+      rename(publishing, "one");
+      publishing.outcomes.one = { failure: { message: `First\n${NAME}` }, findings: [{ problem: "Runs became easier", items: [`run-1, ${NAME}`] }] };
+      publishing.packageFailures.one = NAME;
+    });
+    const [held] = summary.split("## Nothing to publish");
+    assert.ok(held!.includes("  - `run-1, '</code> <img src=x> **b** [a](https://example.com) ::error::x ##[error]y`\n"), held);
+    // Everything that came from a name is inside a code span.
+    assert.doesNotMatch(held!.replace(/`[^`\n]*`/g, ""), /example\.com|<img|error|\*\*b/);
+    assert.doesNotMatch(publishing.output.join("\n"), /example\.com|::|##/);
+  });
+
+  test("leaves out runs and lifts that don't fit, but never a resort or a reason", () => {
+    const items = Array.from({ length: 5_000 }, (_, index) => `run-${index}, Run`);
+    const resorts = ["one", "two"].map((id) => ({ id, reasons: [{ kind: "data" as const, problem: "Runs moved", items }] }));
+    const text = describeHeldBack(resorts, 10_000);
+    assert.ok(Buffer.byteLength(text) <= 10_000);
+    assert.equal(text.match(/\*\*Runs moved\*\*/g)!.length, 2);
+    assert.equal(text.match(/and 4900 more\. See `reports\/held-back\.md`/g)!.length, 2);
+    assert.ok(describeHeldBack(resorts, Infinity).includes("run-4999"));
+  });
+});

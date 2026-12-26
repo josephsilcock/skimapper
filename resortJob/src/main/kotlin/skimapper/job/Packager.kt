@@ -42,19 +42,20 @@ internal class Packager(
 ) {
     private val packages = data.resolve(".packages")
 
-    /** Makes the package of one resort, or of all of them if [id] is null. */
-    fun make(id: String?) {
-        val failed = mutableListOf<String>()
-        for (resort in chosenResorts(data, id)) {
+    /** Makes the package of one resort, or of all of them if [id] is null, and returns what happened to each. */
+    fun make(id: String?): Map<String, Outcome> {
+        val chosen = chosenResorts(data, id)
+        val failed = mutableMapOf<String, Failure>()
+        for (resort in chosen) {
             tryResort(resort, failed, print) {
                 try {
                     makeOne(resort)
                 } catch (error: IOException) {
-                    throw JobException("A file can't be read or written: ${error::class.simpleName}, ${error.message}", error)
+                    throw FaultException("A file can't be read or written: ${error::class.simpleName}, ${error.message}", error)
                 }
             }
         }
-        if (failed.isNotEmpty()) throw JobException("Not packaged: ${failed.joinToString()}")
+        return chosen.associateWith { Outcome(failed[it], findings = emptyList(), report = null) }
     }
 
     private fun makeOne(id: String) {

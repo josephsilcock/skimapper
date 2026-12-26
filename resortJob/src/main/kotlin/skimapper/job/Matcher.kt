@@ -171,7 +171,7 @@ private fun coverEachOther(a: List<Point>, b: List<Point>, part: Double) =
 
 private fun isEnough(covered: Double, line: List<Point>, part: Double) = covered > 0 && covered >= length(line) * part
 
-private fun length(line: List<Point>) = line.zipWithNext(::metresBetween).sum()
+internal fun length(line: List<Point>) = line.zipWithNext(::metresBetween).sum()
 
 private class Flat(val x: Double, val y: Double)
 

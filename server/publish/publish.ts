@@ -3,26 +3,31 @@ import { appendFile, copyFile, mkdir, readFile, rename, rm, writeFile } from "no
 import { dirname, join, resolve } from "node:path";
 import { parseArgs, stripVTControlCharacters } from "node:util";
 import { pack, unpack } from "./archive.ts";
+import { describeHeldBack, type HeldBack } from "./held-back.ts";
 import { type BuiltResort, describeBuilt, describeChanges } from "./built-summary.ts";
 import {
   type Build, checkLiveData, checkNothingIsLost, type DataArchive, downloadData, filesToKeep, packData, prepareData,
   readData, REPAIR,
 } from "./data-archives.ts";
-import { idsNotIn, type NamedItem, readResort } from "./id-list.ts";
+import { idsNotIn, type NamedItem, parseIdList, readResort } from "./id-list.ts";
 import { parseList, readLiveList } from "./live-list.ts";
 import { chooseDeletions, type Deletions } from "./old-versions.ts";
-import { prepareSite, resortIds } from "./prepare-site.ts";
+import { type Outcome, readOutcomes } from "./outcomes.ts";
+import { addToSite, prepareSite, resortIds } from "./prepare-site.ts";
 import { ARCHIVE_LIMIT, DATA, PACKAGES, Release, type Repository } from "./release.ts";
 import {
   FILE_COUNT_LIMIT, filesIn, HEADERS_FILE, LIST_PATH, type ListedResort, type Manifest, manifestProblems, parse, quote,
   SiteError,
 } from "./site.ts";
+import { sortResorts } from "./sort-resorts.ts";
 import { describePair, uncertainPairs } from "./uncertain-ids.ts";
 
 /** The steps of .github/workflows/publish.yml that need more than one command. */
 
 /** GitHub's limit is 1,048,576 bytes for the summary of a step. */
 const SUMMARY_LIMIT = 1_000_000;
+
+const RESORT_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 type Print = (line: string) => void;
 
@@ -40,6 +45,9 @@ export class Publish {
   readonly reports: string;
   /** The resorts to build, and why. */
   readonly builds: string;
+  /** What the resort job said when it built and packaged them. */
+  readonly buildOutcomes: string;
+  readonly packageOutcomes: string;
   /** The names of everything that was in each release, oldest first. */
   readonly order: string;
   /** What to delete once the new list is live. */
@@ -50,6 +58,8 @@ export class Publish {
     this.newData = join(folder, "data/new");
     this.reports = join(folder, "data/reports");
     this.builds = join(folder, "builds.json");
+    this.buildOutcomes = join(folder, "build-outcomes.json");
+    this.packageOutcomes = join(folder, "package-outcomes.json");
     this.order = join(folder, "order.json");
     this.deletions = join(folder, "deletions.json");
     this.site = join(folder, "site");
@@ -90,6 +100,18 @@ export interface RestoreOptions {
   recutAll: boolean;
   /** Build every resort, even if its settings are the same. */
   buildAll: boolean;
+  /** Resorts to build even if nothing about them has changed, with spaces between them. */
+  resorts?: string;
+  /** Build every resort that is live and has settings, and no others. */
+  automatic?: boolean;
+}
+
+/** Returns the IDs in the workflow's `resorts` input, and stops if any isn't a resort's. */
+function chosenIn(input: string, known: string[]): string[] {
+  const chosen = input.split(" ").filter((id) => id !== "");
+  const unknown = chosen.filter((id) => !known.includes(id));
+  if (unknown.length === 0) return chosen;
+  throw new SiteError([`There is no resort called ${unknown.map(quote).join(", ")}. In \`resorts\`, give IDs with spaces between them, from: ${known.join(", ")}`]);
 }
 
 /**
@@ -100,6 +122,10 @@ export async function restore(
   publish: Publish, packages: Release, data: Release, options: RestoreOptions, print: Print,
 ): Promise<Build[]> {
   if (existsSync(publish.site)) throw new SiteError([`${publish.site} is already there. Delete it, or choose another folder`]);
+  const ids = await resortIds(options.data);
+  const badNames = ids.filter((id) => !RESORT_ID.test(id));
+  if (badNames.length > 0) throw new SiteError(badNames.map((id) => `The folder ${quote(id)} isn't named with a resort's ID`));
+  const chosen = chosenIn(options.resorts ?? "", ids);
   const live = await readLiveList(options.address);
   if (options.firstPublish && live.bytes !== null) {
     throw new SiteError([`There is already a resort list at ${options.address}, so this isn't the first publish. Start again without first_publish`]);
@@ -133,8 +159,7 @@ export async function restore(
     print(`${name}: restored`);
   });
   checkLiveData(listed, kept, data);
-  const ids = await resortIds(options.data);
-  const builds = await prepareData({
+  const allBuilds = await prepareData({
     data: options.data,
     ids,
     listed,
@@ -144,8 +169,10 @@ export async function restore(
       const file = join(publish.site, "v1/packages", id, version, "resort.json");
       return existsSync(file) ? readFile(file) : null;
     },
-    buildAll: options.buildAll,
+    buildAll: options.buildAll || options.automatic,
+    chosen,
   });
+  const builds = options.automatic ? allBuilds.filter(({ id }) => listed.some((resort) => resort.id === id)) : allBuilds;
   await writeNew(publish.builds, Buffer.from(JSON.stringify(builds)));
   const order: Order = { packages: packages.archives.map(({ name }) => name), data: kept.map(({ name }) => name) };
   await writeNew(publish.order, Buffer.from(JSON.stringify(order)));
@@ -206,12 +233,29 @@ async function writeNew(file: string, bytes: Uint8Array): Promise<void> {
 export interface FinishOptions {
   data: string;
   packages: string;
+  /** Hold back any resort whose new build isn't clearly right. */
+  automatic?: boolean;
 }
 
-/** Adds the packages to the site, makes the data archives, and returns a summary in Markdown and whether there is anything to publish. */
-export async function finish(publish: Publish, options: FinishOptions, print: Print): Promise<{ summary: string; changed: boolean }> {
+export interface Finished {
+  /** In Markdown. */
+  summary: string;
+  /** Whether there is anything to publish. */
+  changed: boolean;
+  /** The resorts that an automatic run held back. */
+  heldBack: string[];
+}
+
+/** Adds the packages to the site, makes the data archives, and says what the run would do. */
+export async function finish(publish: Publish, options: FinishOptions, print: Print): Promise<Finished> {
   const oldBytes = existsSync(publish.oldList) ? await readFile(publish.oldList) : null;
-  await prepareSite({ data: options.data, packages: options.packages, site: publish.site }, print);
+  const kept = await readKept(publish);
+  const builds: Build[] = JSON.parse(await readFile(publish.builds, "utf8"));
+  const outcomes = await readOutcomes(publish.buildOutcomes, builds.map(({ id }) => id));
+  const folders = { data: options.data, packages: options.packages, site: publish.site };
+  let heldBack: HeldBack[] = [];
+  if (options.automatic) heldBack = await addSafeResorts(publish, folders, oldBytes, kept, outcomes, print);
+  else await prepareSite(folders, print);
   const newBytes = await readFile(publish.oldList);
   const files = await filesIn(publish.site);
   files.delete(HEADERS_FILE);
@@ -223,7 +267,6 @@ export async function finish(publish: Publish, options: FinishOptions, print: Pr
   if (versions.size > ARCHIVE_LIMIT) {
     throw new SiteError([`There would be ${versions.size} versions. A GitHub release can keep ${ARCHIVE_LIMIT}`]);
   }
-  const kept = await readDataIn(publish.keptData);
   const old = new Map((oldBytes === null ? [] : parseList(oldBytes).resorts).map((resort) => [resort.id, resort]));
   const next = parseList(newBytes).resorts;
   const newData = await makeData(publish, next.filter(({ id, version }) => old.get(id)?.version !== version), kept, options.data);
@@ -237,22 +280,81 @@ export async function finish(publish: Publish, options: FinishOptions, print: Pr
   const dropped = deletions.packages.map(({ resort, version }) => `v1/packages/${resort}/${version}/`);
   const fileCount = [...files.keys()].filter((path) => !dropped.some((folder) => path.startsWith(folder))).length;
   const leaving = [...old.keys()].filter((id) => !next.some((resort) => resort.id === id));
-  const rows = await Promise.all(next.map((resort) => summaryRow(resort, old.get(resort.id), options.data)));
+  const rows = await Promise.all(next.map((resort) => summaryRow(resort, old.get(resort.id), options.data, heldBack)));
+  const reasons = options.automatic ? heldBack : suspicious(outcomes, old);
   const start = [
-    changed ? "## Ready to publish" : "## Nothing to publish\n\nWhat is online already matches this commit, so this run doesn't ask for approval.",
+    ...(options.automatic && heldBack.length > 0 ? [
+      `## Held back: ${heldBack.map(({ id }) => id).join(", ")}\n\nNothing about these has changed online. They are held back again each week until this is dealt with.`,
+      describeHeldBack(heldBack, SUMMARY_LIMIT / 2),
+    ] : []),
+    headline(changed, options.automatic ?? false),
     "| Resort | Live version | New version | Change | Size | Uncertain IDs |\n|---|---|---|---|---|---|\n" + rows.join("\n"),
     ...(leaving.length > 0 ? [`**No longer offered:** ${leaving.join(", ")}. The versions of them that are kept stay online.`] : []),
     describeDeletions(deletions, onlyCopies),
     `- Versions kept, with any new ones: ${versions.size - dropped.length} of at most ${ARCHIVE_LIMIT}\n` +
       `- Data archives kept, with any new ones: ${kept.length + newData.length - deletions.data.length} of at most ${ARCHIVE_LIMIT}\n` +
       `- Files in the site: ${fileCount} of at most ${FILE_COUNT_LIMIT}`,
+    ...(options.automatic || outcomes.size === 0 ? [] : [describeSuspicious(reasons)]),
   ].join("\n\n");
-  const built = await readBuilt(publish, old, options.data);
+  const built = await readBuilt(publish, builds, outcomes, old, options.data);
+  if (reasons.length > 0) await writeNew(join(publish.reports, "held-back.md"), Buffer.from(`${describeHeldBack(reasons, Infinity)}\n`));
   for (const resort of built) {
     await writeNew(join(publish.reports, `${resort.id}.txt`), Buffer.from(resort.report));
     await writeNew(join(publish.reports, `${resort.id}-changes.txt`), Buffer.from(describeChanges(resort)));
   }
-  return { summary: `${start}\n\n${describeBuilt(built, SUMMARY_LIMIT - Buffer.byteLength(start))}`, changed };
+  return { summary: `${start}\n\n${describeBuilt(built, SUMMARY_LIMIT - Buffer.byteLength(start))}`, changed, heldBack: heldBack.map(({ id }) => id) };
+}
+
+/**
+ * Adds only the resorts that pass every check to the site and its list. The others keep exactly the entries that they have.
+ * Returns those that were held back.
+ */
+async function addSafeResorts(
+  publish: Publish, folders: { data: string; packages: string; site: string }, oldBytes: Buffer | null, kept: DataArchive[],
+  built: Map<string, Outcome>, print: Print,
+): Promise<HeldBack[]> {
+  if (oldBytes === null) throw new SiteError(["An automatic run needs a live list"]);
+  for (const id of built.keys()) {
+    const ids = parseIdList(await readFile(join(folders.data, id, "ids.json")));
+    checkNothingIsLost({ resort: id, ids }, await readFile(join(folders.data, id, "resort.json")), kept);
+  }
+  const list = parseList(oldBytes);
+  const packaged = await readOutcomes(publish.packageOutcomes, [...built.keys()]);
+  const { toPublish, heldBack } = await sortResorts({ folders, live: list.resorts, kept, built, packaged });
+  for (const { id } of heldBack) print(`${id}: held back`);
+  if (toPublish.length > 0) {
+    const added = new Map(toPublish.map(({ listed }) => [listed.id, listed]));
+    await addToSite(folders, toPublish, { ...list, resorts: list.resorts.map((resort) => added.get(resort.id) ?? resort) }, print);
+  }
+  return heldBack;
+}
+
+function headline(changed: boolean, automatic: boolean): string {
+  if (automatic) {
+    return changed
+      ? "## Ready to publish\n\nThe changed resorts passed every check, so they go live without approval."
+      : "## Nothing to publish\n\nNo resort has a change that can go live, so nothing is deployed, kept or deleted.";
+  }
+  return changed ? "## Ready to publish" : "## Nothing to publish\n\nWhat is online already matches this commit, so this run doesn't ask for approval.";
+}
+
+/** What an automatic run would have held back for its data. A resort that isn't live has nothing to be compared with. */
+function suspicious(outcomes: Map<string, Outcome>, live: Map<string, ListedResort>): HeldBack[] {
+  return [...outcomes].filter(([id, { findings }]) => live.has(id) && findings.length > 0)
+    .map(([id, { findings }]) => ({ id, reasons: findings.map((finding) => ({ kind: "data", ...finding })) }));
+}
+
+function describeSuspicious(resorts: HeldBack[]): string {
+  if (resorts.length === 0) return "**An automatic run would not have held back the data of any resort that was built.**";
+  return "## An automatic run would have held these back\n\nTheir data changed in ways that can be wrong. Approving this run lets them through.\n\n" +
+    describeHeldBack(resorts, SUMMARY_LIMIT / 2, false);
+}
+
+/** Reads the data archives that were in the release, oldest first. */
+async function readKept(publish: Publish): Promise<DataArchive[]> {
+  const order: Order = JSON.parse(await readFile(publish.order, "utf8"));
+  const found = await readDataIn(publish.keptData);
+  return found.sort((a, b) => order.data.indexOf(a.name) - order.data.indexOf(b.name));
 }
 
 /** Chooses what to delete after publishing, and takes the packages out of the site. */
@@ -306,9 +408,14 @@ async function makeData(publish: Publish, resorts: ListedResort[], kept: DataArc
   return made.map(({ archive }) => archive);
 }
 
-async function readBuilt(publish: Publish, old: Map<string, ListedResort>, data: string): Promise<BuiltResort[]> {
-  const builds: Build[] = JSON.parse(await readFile(publish.builds, "utf8"));
-  return Promise.all(builds.map(async ({ id, reason }) => {
+/** Describes each resort that was built, and each whose build failed after it had made a report. */
+async function readBuilt(
+  publish: Publish, builds: Build[], outcomes: Map<string, Outcome>, old: Map<string, ListedResort>, data: string,
+): Promise<BuiltResort[]> {
+  const withReports = builds.filter(({ id }) => outcomes.get(id)!.failure === null || outcomes.get(id)!.report !== null);
+  return Promise.all(withReports.map(async ({ id, reason }) => {
+    const { failure, report } = outcomes.get(id)!;
+    if (failure !== null) return { id, reason, runs: [], lifts: [], live: null, report: report!, failed: true };
     const { runs, lifts } = readResort(await readFile(join(data, id, "resort.json")));
     let live: NamedItem[] | null = null;
     if (old.has(id)) {
@@ -319,8 +426,8 @@ async function readBuilt(publish: Publish, old: Map<string, ListedResort>, data:
   }));
 }
 
-async function summaryRow(resort: ListedResort, old: ListedResort | undefined, data: string): Promise<string> {
-  const change = old === undefined ? "New" : old.version === resort.version ? "None" : "Changed";
+async function summaryRow(resort: ListedResort, old: ListedResort | undefined, data: string, heldBack: HeldBack[]): Promise<string> {
+  const change = heldBack.some(({ id }) => id === resort.id) ? "Held back" : old === undefined ? "New" : old.version === resort.version ? "None" : "Changed";
   const uncertain = (await uncertainPairs(data, resort.id))?.length ?? "Unknown";
   const size = `${(resort.size / 1_000_000).toFixed(1)} MB`;
   return `| ${resort.id} | ${old?.version ?? "None"} | ${resort.version} | ${change} | ${size} | ${uncertain} |`;
@@ -552,6 +659,8 @@ async function main(): Promise<void> {
       "first-publish": { type: "string", default: "false" },
       "recut-all": { type: "string", default: "false" },
       "build-all": { type: "string", default: "false" },
+      resorts: { type: "string", default: "" },
+      automatic: { type: "string", default: "false" },
       "deploy-output": { type: "string" },
     },
   });
@@ -577,17 +686,22 @@ async function main(): Promise<void> {
         firstPublish: values["first-publish"] === "true",
         recutAll: values["recut-all"] === "true",
         buildAll: values["build-all"] === "true",
+        resorts: values.resorts,
+        automatic: values.automatic === "true",
       }, console.log);
       for (const { id, reason } of builds) console.log(`${id} has to be built. ${reason}`);
       if (builds.length === 0) console.log("No resort has to be built");
       return give("GITHUB_OUTPUT", `build=${builds.map(({ id }) => id).join(" ")}`);
     }
     case "finish": {
-      const { summary, changed } = await finish(publish, {
+      const automatic = values.automatic === "true";
+      const { summary, changed, heldBack } = await finish(publish, {
         data,
         packages: resolve(values.packages ?? join(data, ".packages")),
+        automatic,
       }, console.log);
       await give("GITHUB_STEP_SUMMARY", summary);
+      if (automatic) await give("GITHUB_OUTPUT", `held_back=${heldBack.join(" ")}`);
       return give("GITHUB_OUTPUT", `changed=${changed}`);
     }
     case "check-live":

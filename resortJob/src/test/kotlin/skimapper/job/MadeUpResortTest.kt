@@ -1,5 +1,6 @@
 package skimapper.job
 
+import skimapper.core.Difficulty
 import skimapper.core.ResortFile
 import skimapper.core.RouteFinder
 import skimapper.core.StepKind
@@ -10,6 +11,7 @@ import kotlin.io.path.createDirectories
 import kotlin.io.path.readBytes
 import kotlin.io.path.readLines
 import kotlin.io.path.readText
+import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -94,6 +96,21 @@ class MadeUpResortTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun givesTheCommittedOutcomeToThePublishWorkflow() {
+        build("earlier")
+        // As if every run had been harder in the version that is live.
+        val harder = earlier.copy(runs = earlier.runs.map { it.copy(difficulty = Difficulty.EXPERT) })
+        folder.resolve(RESORT_FILE).writeBytes(harder.encode())
+        source("later")
+        val actual = Path("build/made-up-resort/later").createDirectories().resolve("outcomes.json")
+        assertEquals(0, workspace.run("build", ID, "--results", "$actual"), workspace.output.joinToString("\n"))
+        assertEquals(
+            example.resolve("later/outcomes.json").readText(), actual.readText(),
+            "later/outcomes.json has changed. If that is right, copy it from resortJob/build/made-up-resort",
+        )
     }
 
     @Test
