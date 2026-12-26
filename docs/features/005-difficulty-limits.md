@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -128,3 +128,20 @@ Core tests cover:
 - Naming the limit that would help isn't breaking it. The user still has to choose it.
 - The limit is only as good as the difficulties in OpenStreetMap, which can be wrong or out of date.
 - The expected routes above were worked out from the Verbier package with the same rules and speeds as `RouteFinder`. If the core gives a different answer, find out why before changing this spec.
+
+## QA
+
+Checked on 26 December 2026 from `main` at a187a98, using debug builds with the network blocked: the Android emulator (Android 17) and the iOS Simulator (iOS 27). No real phone was used, and screen readers were checked by reading their captions or logs, not by listening.
+
+**Result: passed.**
+
+| Criterion | Android | iPhone | What was seen |
+|---|---|---|---|
+| 1. Choices | Pass | Pass | |
+| 2. Red limit | Pass | Pass | 7 steps, and the line avoids Les Profs |
+| 3. Blue limit | Pass | Pass | Right message, with nothing left on the map |
+| 4. Top to bottom of Combe | Pass | Pass | On iPhone, "No limit" was checked by hand and the other two by the Maestro flow |
+| 5. FIS, and a pair with no route | Pass | Pass | |
+| 6. Remembered after closing | Pass | Pass | Says Green (easy) and Blue (intermediate) in the `US`, as it should |
+| 7. With Combe selected, and rotation | Pass | Pass | The map stayed still |
+| 8. Screen reader, large text, landscape | Pass | Pass | The current choice is read as selected, and the new result is announced |

@@ -132,3 +132,26 @@ Core tests cover every state in the table, the 30 and 60 second changes, accurac
 - The positions in the criteria suit the current Verbier package. Feature 023 replaces it, and may need new ones.
 - Google Play requires Android's new [location button](https://developer.android.com/guide/topics/permissions/private-alternatives/location-button) in apps that target Android 17 and need precise location only for a moment. This app shows it continuously, so the ordinary prompt should be right. The button also needs an experimental library. Check the policy again before the first store release.
 - Simulators can't show real accuracy or battery use. A check on real phones outdoors should follow, but doesn't hold up this feature.
+
+## QA
+
+Checked on 26 December 2026 from `main` at a187a98, using debug builds with the network blocked: the Android emulator (Android 17) and the iOS Simulator (iOS 27). No real phone was used, and screen readers were checked by reading their captions or logs, not by listening.
+
+**Result: not fully tested.** Nothing failed. The status stays `built` because one part of criterion 5 couldn't be tested on iPhone.
+
+| Criterion | Android | iPhone | What was seen |
+|---|---|---|---|
+| 1. First opening and prompt | Pass | Pass | The prompt doesn't offer "all the time" |
+| 2. On Combe | Pass | Pass | |
+| 3. Nearest changes | Pass | Pass | Médran 2, then Hattey, without a tap |
+| 4. Far from a run, and off the map | Pass | Pass | |
+| 5. Refusing, then allowing | Pass | **Not fully tested** | See below |
+| 6. Approximate location | Pass | Pass | |
+| 7. Reopening, panning, selecting | Pass | Pass | The map stays put until the button is tapped |
+| 8. Screen reader, large text, landscape | Pass | Pass | The nearest run is announced |
+
+**Not tested:** that **Open Settings** opens SkiMapper's own page on iPhone. On the simulator it opened the main Settings list every time, including after a restart. A small test app that does nothing but make the same standard iOS call landed there too, so this looks like the simulator and not SkiMapper. To check it, refuse location on a real iPhone and tap **Open Settings**. The rest of criterion 5 passed on iPhone: the message is right, the app works while refused, and after allowing location in Settings and returning, the position appeared.
+
+Also tried: a position over a minute old turns grey with "Last updated 1 minute ago" and recovers, on both. On Android only: location switched off for the whole phone, and accuracy just over 100 metres.
+
+Found outside these criteria: on Android, rotating the phone after tapping the button returns to the whole resort ([feature 040](040-keep-map-position.md)). Small points are in [feature 042](042-small-polish.md).

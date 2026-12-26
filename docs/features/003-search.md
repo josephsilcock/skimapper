@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -112,3 +112,22 @@ Core tests cover the matching rules, each step of the order, grouping (including
 - Clear returns to the opening view because there is no other way back to it.
 - IDs can change when a resort is updated, so nothing about a search or selection is stored.
 - The resort file has no places, and the base map's place names can't be searched reliably because the map loads only the part in view. That is why places are a separate feature.
+
+## QA
+
+Checked on 26 December 2026 from `main` at a187a98, using debug builds with the network blocked: the Android emulator (Android 17) and the iOS Simulator (iOS 27). No real phone was used, and screen readers were checked by reading their captions or logs, not by listening.
+
+**Result: passed.**
+
+| Criterion | Android | iPhone | What was seen |
+|---|---|---|---|
+| 1. Opening and cancelling search | Pass | Pass | |
+| 2. `medran` and `MÉDRAN` | Pass | Pass | 3 results in the right order. By hand on Android, `medran` and `médran` were typed. The Maestro flow in CI typed the capitals there |
+| 3. `rouge` and `route ruin` | Pass | Pass | |
+| 4. `combe` and `hattey` | Pass | Pass | The `US` wording was seen by hand on Android, and checked by the Maestro flow on both |
+| 5. Choosing a result | Pass | Pass | Combe's three pieces and Médran 2 were in view and highlighted, with their own colours still visible |
+| 6. Clear | Pass | Pass | Same zoom and centre as before |
+| 7. No match, and `broken-style` | Pass | Pass | |
+| 8. Screen reader, large text, landscape | Pass | Pass | With the keyboard up in landscape at the largest text, a result may be hidden at first, but it can be scrolled into view, and the keyboard's search key hides the keyboard |
+
+Also tried: one letter (21 results), punctuation, very long text, repeated taps and rotating with text typed. Emoji were tried on iPhone only. All were handled well.

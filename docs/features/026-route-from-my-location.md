@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-failed
 release: first
 ---
 
@@ -143,3 +143,22 @@ Core tests cover:
 - "My location" is hidden once something is typed, so that the results and their count stay as they are.
 - Many positions have no route in the trial package, for the reason given in feature 004.
 - The expected routes were worked out from the Verbier package with the same rules and speeds as `RouteFinder`. If the core gives a different answer, find out why before changing this spec.
+
+## QA
+
+Checked on 26 December 2026 from `main` at a187a98, using debug builds with the network blocked: the Android emulator (Android 17) and the iOS Simulator (iOS 27). No real phone was used, and screen readers were checked by reading their captions or logs, not by listening.
+
+**Result: failed on criterion 2, on both.** The fix is [feature 038](038-route-behind-button.md), shared with feature 004.
+
+| Criterion | Android | iPhone | What was seen |
+|---|---|---|---|
+| 1. Choosing "My location" | Pass | Pass | Shows the prompt if needed, and the map doesn't move |
+| 2. From Combe | **Fail** | **Fail** | The steps, start and warning are right, but the "Show my location" button partly covers the Start marker and the user's dot |
+| 3. From Médran 2 | Pass | Pass | |
+| 4. With a limit | Pass | Pass | |
+| 5. Very close, too far, off the map | Pass | Pass | Moving back onto Combe finds the route without a tap |
+| 6. Moving, then Update route | Pass | Pass | |
+| 7. Refused, cleared, rotated | Pass | Pass | |
+| 8. Screen reader, large text, landscape | Pass | Pass | The result is announced, then the start, distance and warning can be read. **Update route** announces the new result |
+
+Also tried: an old position (it says it is still finding the location, and doesn't use the old one) and approximate location, on both, and an inaccurate position on Android.

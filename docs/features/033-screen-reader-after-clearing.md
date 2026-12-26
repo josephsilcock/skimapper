@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -90,3 +90,20 @@ The Maestro flow still passes on both apps with 0 network requests. It can't hea
 - The announcement doesn't describe where the map went, to keep it short.
 - The words are in English only, like the rest of the app.
 - Checks on real phones by listening should follow, but don't hold up this feature.
+
+## QA
+
+Checked on 26 December 2026 from `main` at a187a98, using debug builds with the network blocked: the Android emulator (Android 17) and the iOS Simulator (iOS 27). No real phone was used, and screen readers were checked by reading their captions or logs, not by listening.
+
+**Result: passed.**
+
+| Criterion | Android | iPhone | What was seen |
+|---|---|---|---|
+| 1. Clear | Pass | Pass | "Selection cleared.", then "Search runs and lifts" |
+| 2. Clear route | Pass | Pass | "Route cleared.", then "From, Choose a start". On iPhone this was done with the red limit |
+| 3. Only an end chosen | Pass | Pass | |
+| 4. Route and selection together | Pass | Pass | Each button clears only its own part |
+| 5. Twice in a row | Pass | Pass | Announced every time |
+| 6. Largest text | Pass | Pass | "From" is scrolled fully into view. Landscape on Android. Portrait on iPhone, as the spec allows |
+| 7. Rotating afterwards | Pass | Pass | Not announced again |
+| 8. Screen reader off | Pass | Pass | No keyboard opens and nothing stays highlighted |
