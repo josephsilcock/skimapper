@@ -4,6 +4,7 @@ import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -30,6 +31,8 @@ class MainActivity : ComponentActivity() {
             MapNetwork.watch(applicationContext, block = launchOption(LaunchOption.BLOCK_NETWORK) == "true")
         }
         setContent {
+            // Otherwise Back closes the activity, which loses the route. Search has its own handler, which comes first.
+            BackHandler { moveTaskToBack(true) }
             MaterialTheme {
                 ResortScreenView(
                     model.screen,
