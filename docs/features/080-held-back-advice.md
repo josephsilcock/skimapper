@@ -23,3 +23,81 @@ Found while testing [feature 036](036-automatic-resort-updates.md). It isn't one
 - **Actual:** the resort is held back for "It couldn't be built" and "Lifts were added". The summary gives that advice, but also says "If the changes are right, start a hand run". The hand run stops with "The resort doesn't join up: only 3 of 4 lifts are in its main part, under 90%".
 
 The same applies when its package couldn't be made, or it has uncertain IDs.
+
+## Spec
+
+### Problem
+
+The maintainer reads the summary of an automatic run to find out what to do about each resort that was held back. Each reason adds its own advice, without looking at the other reasons. So a resort that can't be made can also get advice to start a hand run, and that run stops after a few minutes.
+
+Skiers aren't affected, because nothing wrong is published either way.
+
+### Words used here
+
+- **Hand run** and **held back** mean the same as in [feature 036](036-automatic-resort-updates.md#words-used-here).
+- **Blocking reason:** one that stops a hand run until something is fixed. There are three: "It couldn't be built", "It has uncertain IDs" and "Its package couldn't be made". In the code they are the kinds `build`, `ids` and `package`.
+- **Other reason:** one that a hand run can let through. For a resort that can also have a blocking reason, these are changed data, changed settings and changed files in the package: `data`, `settings` and `files`.
+
+### Behaviour
+
+Only the text under **What to do** changes. It is still one list for each resort, in the order of the reasons, with each piece of advice given once.
+
+**With no blocking reason,** the advice is exactly as now.
+
+**With a blocking reason,** that reason's advice is exactly as now, and the advice for the other reasons no longer says to start a hand run:
+
+| Other reason | Advice when there is also a blocking reason |
+|---|---|
+| `data` | If the changes are wrong, correct them in OpenStreetMap or in the settings. If they are right, first fix what stops the resort being made, then include `one` in `resorts` in the hand run. |
+| `settings` | Check the settings. If the area has changed, the hand run also needs `base_map_date`. |
+| `files` | Check the new style, fonts, icons or base map before you approve the hand run. |
+
+`one` stands for the resort's ID.
+
+**With two or three blocking reasons,** the list ends with one more line, because fixing only one of them isn't enough: "Fix everything that stops the resort being made before you start the hand run. It stops if anything is left."
+
+The wording can be improved while building, if it keeps the same meaning.
+
+The same text goes in the summary and in `reports/held-back.md`. The advice depends only on the kinds of reason, never on the text of a problem or a name from OpenSkiData.
+
+**Other states**
+
+- **Nothing held back:** no change. There is no advice.
+- **Very long lists:** no change. Runs and lifts are left out to fit GitHub's limit, but never a reason or its advice.
+- **Errors, offline and slow:** no change. This is text made from results that the run already has.
+
+### Acceptance criteria
+
+All can be checked with the publish commands or the server's tests, using made-up resorts and a pretend GitHub and site. Nobody needs to publish.
+
+1. **The case that was found.** A resort is held back for "It couldn't be built" and "Lifts were added". Its advice says to correct the source or the settings. It doesn't contain "If the changes are right, start a hand run".
+2. **Every blocking reason.** The same is true of a resort with changed data and uncertain IDs, and of one with changed data whose package couldn't be made. Each still gets its blocking reason's advice exactly as now, including the entry to copy for uncertain IDs.
+3. **Changed settings or files with a blocking reason.** The advice gives the text in the table, so it still mentions `base_map_date` for changed settings. Only the blocking reason's advice says to start a hand run.
+4. **Several blocking reasons.** A resort with two or three has the extra last line once. A resort with one doesn't have it.
+5. **No blocking reason.** For a resort with only changed data, settings or files, or that is new or removed, the advice is the same text as before this change.
+6. **One resort doesn't affect another.** In one run, a resort that can't be built and another with only changed data each get the advice for their own reasons.
+7. **The guide agrees.** Under **Let a change through**, `docs/development.md` says that if the resort also couldn't be made or has uncertain IDs, that has to be fixed first.
+
+The server's type check and tests pass. The existing test "with every reason, if there are several" expects the old advice, so update it.
+
+### Non-functional needs
+
+- **Security.** Text from OpenSkiData still appears only as plain text, as in feature 036.
+- **Cost, performance, accessibility and analytics.** Nothing changes. There is no new service, library, permission or screen.
+
+### Out of scope
+
+- What is held back, the limits, the order of the reasons and their wording.
+- What a hand run builds, checks or publishes, and the messages it stops with.
+- The advice for a resort with only one kind of reason.
+- Predicting any other cause of a failed hand run, such as a download that fails.
+- The apps, the core, the resort job, the formats and the workflow file.
+
+### Assumptions
+
+- **A blocking reason always stops a hand run until it is fixed.** A hand run doesn't use `--hold-back`, so it stops at the first step that fails. It also stops at its own check for uncertain IDs.
+- **A new base map counts as a fix.** If the area in the settings changed, the package can't be made until a hand run cuts a new base map. That is why the advice about `base_map_date` stays.
+- **The resort still has to be named in `resorts`.** Some fixes, such as a new font file, don't change the resort's settings. Without its ID, the hand run wouldn't build it from newer data, and the change would be held back again.
+- **Advice about wrong data stays with a blocking reason.** It is useful even then, and doesn't suggest a run that would fail.
+- **Changed settings and files are included,** although the report names only changed data. Their advice has the same fault.
+- **The change belongs in `server/publish/held-back.ts`,** with tests in `server/test/automatic.test.ts`. How the code is arranged is up to the implementer.
