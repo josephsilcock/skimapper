@@ -7,8 +7,12 @@ import kotlin.test.assertEquals
 class MapDiagnosticsTest {
     private val allLayers = MapPart.allLayers.toSet()
 
-    private fun rows(drawnLayers: Set<String> = allLayers, camera: MapCamera? = null) =
-        diagnosticRows("Already stored", MapState.READY, drawnLayers, camera, networkRequests = 3).map { it.title }
+    private fun rows(
+        drawnLayers: Set<String> = allLayers,
+        isRouteBehindButton: Boolean = false,
+        camera: MapCamera? = null,
+    ) = diagnosticRows("Already stored", MapState.READY, drawnLayers, isRouteBehindButton, camera, networkRequests = 3)
+        .map { it.title }
 
     @Test
     fun saysWhatIsDrawnAndWhereTheMapIs() {
@@ -16,10 +20,10 @@ class MapDiagnosticsTest {
             listOf(
                 "Resort: Already stored", "Map: ready", "Base map: drawn", "Runs: not drawn", "Lifts: drawn",
                 "Labels: drawn", "Icons: drawn", "Route: drawn", "Route ends: drawn", "Highlight: drawn", "Location: drawn",
-                "Network requests: 3",
+                "Route behind button: no", "Network requests: 3",
                 "Zoom: 13.26", "Centre: 46.0958, 7.2451",
             ),
-            rows(allLayers - "runs", MapCamera(zoom = 13.2571, latitude = 46.09584, longitude = 7.24508)),
+            rows(allLayers - "runs", camera = MapCamera(zoom = 13.2571, latitude = 46.09584, longitude = 7.24508)),
         )
     }
 
@@ -40,6 +44,13 @@ class MapDiagnosticsTest {
         assertContains(rows(setOf("route-ends", "route-end-labels")), "Route ends: drawn")
         assertContains(rows(allLayers - "route-ends"), "Route ends: not drawn")
         assertContains(rows(allLayers - "route-end-labels"), "Route ends: not drawn")
+    }
+
+    @Test
+    fun saysWhetherTheRouteIsBehindTheButton() {
+        assertContains(rows(isRouteBehindButton = true), "Route behind button: yes")
+        assertContains(rows(isRouteBehindButton = false), "Route behind button: no")
+        assertEquals(listOf("route", "route-ends", "route-end-labels"), MapPart.routeLayers)
     }
 
     @Test

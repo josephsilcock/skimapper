@@ -3,15 +3,15 @@ import SkiMapperCore
 import SwiftUI
 
 /// Draws the resort, `overlay` and the user's position, and moves to `focus` each time it changes. In debug builds only,
-/// `onDrawn` says which of the style's layers are drawn in the current view, and `onCamera` says where the map is each
-/// time it stops moving.
+/// `onDrawn` says which of the style's layers are drawn in the current view and whether the route is behind the location
+/// button, and `onCamera` says where the map is each time it stops moving.
 struct ResortMap: UIViewRepresentable {
     let resort: ResortScreenReady
     let focus: MapFocus
     let overlay: MapOverlay
     let location: LocationModel
     let onState: (MapState) -> Void
-    let onDrawn: (Set<String>) -> Void
+    let onDrawn: (_ drawnLayers: Set<String>, _ isRouteBehindButton: Bool) -> Void
     let onCamera: (MapCamera) -> Void
 
     /// MapLibre crashes if it is given a style that isn't JSON, so check this before showing the map.
@@ -37,13 +37,13 @@ struct ResortMap: UIViewRepresentable {
         #if DEBUG
         context.coordinator.watchDrawnLayers(of: map)
         #endif
-        return FittedMapView(map: map, area: focus.area)
+        return FittedMapView(map: map, focus: focus)
     }
 
     func updateUIView(_ view: FittedMapView, context: Context) {
         let old = context.coordinator.parent
         context.coordinator.parent = self
-        if old.focus !== focus { view.area = focus.area }
+        if old.focus !== focus { view.focus = focus }
         if old.overlay !== overlay { context.coordinator.fillOverlay(of: view.map) }
         context.coordinator.showLocation(on: view.map)
     }
@@ -148,7 +148,7 @@ struct ResortMap: UIViewRepresentable {
             watching = Task { [weak self, weak map] in
                 while (try? await Task.sleep(for: .seconds(1))) != nil {
                     guard let self, let map else { return }
-                    parent.onDrawn(drawnLayers(map))
+                    parent.onDrawn(drawnLayers(map), isRouteBehindButton(map))
                 }
             }
         }
@@ -159,21 +159,28 @@ struct ResortMap: UIViewRepresentable {
                 !map.visibleFeatures(in: map.bounds, styleLayerIdentifiers: [layer]).isEmpty
             })
         }
+
+        private func isRouteBehindButton(_ map: MLNMapView) -> Bool {
+            let size = LocationButton.cornerSize
+            let corner = CGRect(x: map.bounds.maxX - size, y: map.bounds.maxY - size, width: size, height: size)
+            let layers = Set(MapPart.companion.routeLayers)
+            return !map.visibleFeatures(in: corner, styleLayerIdentifiers: layers).isEmpty
+        }
         #endif
     }
 }
 
-/// Fits the map to an area when the map first has a size, and again whenever the area is set.
+/// Fits the map to an area when the map first has a size, and again whenever `focus` is set.
 final class FittedMapView: UIView {
     let map: MLNMapView
-    var area: MapArea {
+    var focus: MapFocus {
         didSet { if isFitted { fit() } }
     }
     private var isFitted = false
 
-    init(map: MLNMapView, area: MapArea) {
+    init(map: MLNMapView, focus: MapFocus) {
         self.map = map
-        self.area = area
+        self.focus = focus
         super.init(frame: .zero)
         addSubview(map)
     }
@@ -192,8 +199,9 @@ final class FittedMapView: UIView {
     }
 
     private func fit() {
-        let padding = UIEdgeInsets(top: 32, left: 32, bottom: 32, right: 32)
-        map.setVisibleCoordinateBounds(area.bounds, edgePadding: padding, animated: false, completionHandler: nil)
+        let side = CGFloat(focus.sideMargin)
+        let padding = UIEdgeInsets(top: 32, left: side, bottom: 32, right: side)
+        map.setVisibleCoordinateBounds(focus.area.bounds, edgePadding: padding, animated: false, completionHandler: nil)
         if map.zoomLevel > BaseMap.shared.CLOSEST_FOCUS_ZOOM {
             map.setZoomLevel(BaseMap.shared.CLOSEST_FOCUS_ZOOM, animated: false)
         }

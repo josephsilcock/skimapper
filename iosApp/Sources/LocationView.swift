@@ -2,6 +2,9 @@ import SkiMapperCore
 import SwiftUI
 
 struct LocationButton: View {
+    /// The side of the square that the button and its gap take up in the corner of the map.
+    static let cornerSize: CGFloat = 56
+
     let action: () -> Void
 
     var body: some View {
