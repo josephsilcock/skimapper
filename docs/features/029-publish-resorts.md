@@ -195,3 +195,24 @@ The code can merge once 1 to 6 pass, with the status `built`. Don't set `qa-pass
 - **The first publish cuts new base maps**, because the ones made for feature 023 are only on a computer. If the font can't draw one of their place names, job 1 stops, because of [feature 031](031-name-characters.md).
 - **One approval covers both deployments** and the release, because they are one publish.
 - **Checking every old version each time is fine** while there are few. If it gets slow, check only their manifests.
+
+## QA
+
+Checked on 26 December 2026 from `main` at 350fcf1, from the logs of the three publish runs, the real address, and copies of the releases behind a pretend GitHub and site. Nothing was published, deployed or rolled back. Features [035](035-resort-data-out-of-git.md) and [037](037-keep-two-versions.md) have since changed what is kept, so it was judged against those.
+
+**Result: not fully tested.** Nothing failed. The status stays `built` because the rollback in criterion 8 couldn't be confirmed.
+
+| Criterion | Result | What was seen |
+|---|---|---|
+| 1. Workflow safety | Pass | Started by hand, only on `main`, with pinned GitHub actions. Only the publish job can write, and only the two deploy steps get the token |
+| 2. Preparing on a computer | Pass | The check passed on the local Worker, and the dry run accepted the site |
+| 3. Second publish | Pass | The old version stayed, and the list changed only in the last deployment |
+| 4. Preparation stops | Pass | Each case gave a clear message, as did a list that is a web page and a site that doesn't answer |
+| 5. Check command | Pass | It failed for a changed file, a missing file, a wrong list and wrong caching. The unknown address is covered by a test |
+| 6. Instructions | Pass | One out-of-date sentence is in [feature 045](045-small-data-polish.md) |
+| 7. First publish | Pass | GitHub records the maintainer's approval of all three runs, and each one's check of the real address passed. All three resorts download, with the right checksums |
+| 8. Second publish and rollback | **Not fully tested** | After [run 51961738459](https://github.com/josephsilcock/skimapper/actions/runs/51961738459), the list has the new versions, and every file of the old ones still downloads |
+
+**Not tested:** rolling back, rolling forward, and whether the instructions match what the maintainer saw. Pull request 30 says that they worked, but nothing that can be read afterwards shows it. To finish this, the maintainer only needs to confirm it.
+
+Also tried, with the pretend GitHub: failures at each upload, at the deletions and between the deployments. Running the job again always finished correctly. An older run that was approved late stopped without changing anything.
