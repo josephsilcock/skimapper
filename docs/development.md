@@ -573,6 +573,8 @@ This is always a hand run, which you approve.
 | Uncertain IDs, or a check that needs a setting | Change the settings, merge, then start a hand run |
 | A new or removed resort, changed settings, or new style, fonts or icons | Start a hand run. A new resort or a larger area also needs a base map date |
 
+If the resort also couldn't be made or has uncertain IDs, fix that first. Until then, a hand run that builds it stops, even if its other changes are right.
+
 ##### Turn automatic updates on or off
 
 To turn them on the first time:

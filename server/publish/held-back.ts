@@ -19,6 +19,19 @@ const NEXT = {
   files: () => `Check the new style, fonts, icons or base map, then ${HAND_RUN}.`,
 };
 
+/** The kinds that stop a hand run until something is fixed. */
+const BLOCKING = new Set<Reason["kind"]>(["build", "ids", "package"]);
+
+/** What to do instead about the other kinds, if there is also a blocking one. A new or removed resort can't have one. */
+const NEXT_IF_BLOCKED: Partial<typeof NEXT> = {
+  data: (id) => "If the changes are wrong, correct them in OpenStreetMap or in the settings. " +
+    `If they are right, first fix what stops the resort being made, then include \`${id}\` in \`resorts\` in the hand run.`,
+  settings: () => "Check the settings. If the area has changed, the hand run also needs `base_map_date`.",
+  files: () => "Check the new style, fonts, icons or base map before you approve the hand run.",
+};
+
+const FIX_ALL = "Fix everything that stops the resort being made before you start the hand run. It stops if anything is left.";
+
 /** Why a resort is held back. [problem] and [items] are plain text, except that `ids` has pairs from the report. */
 export interface Reason extends Finding {
   kind: keyof typeof NEXT;
@@ -29,15 +42,23 @@ export interface HeldBack {
   reasons: Reason[];
 }
 
+/** What to do about a resort, with each piece of advice once. */
+function whatToDo({ id, reasons }: HeldBack): string[] {
+  const kinds = [...new Set(reasons.map(({ kind }) => kind))];
+  const blocking = kinds.filter((kind) => BLOCKING.has(kind)).length;
+  const next = kinds.map((kind) => ((blocking > 0 && NEXT_IF_BLOCKED[kind]) || NEXT[kind])(id));
+  return blocking > 1 ? [...next, FIX_ALL] : next;
+}
+
 /** Explains the reasons in Markdown, with at most [most] items for each. */
-function describeReasons({ id, reasons }: HeldBack, most: number, withNext: boolean): string {
+function describeReasons(resort: HeldBack, most: number, withNext: boolean): string {
+  const { id, reasons } = resort;
   const lines = reasons.map(({ kind, problem, items }) => {
     const shown = items.slice(0, most).map((item) => (kind === "ids" ? describePair(item) : `- ${code(item)}`).replace(/^(?=.)/gm, "  "));
     const more = items.length > most ? [`  - and ${items.length - most} more. See \`reports/held-back.md\` in this run's \`resort-data\` artifact`] : [];
     return [`- **${problem}**`, ...shown, ...more].join("\n");
   });
-  const next = [...new Set(reasons.map(({ kind }) => NEXT[kind](id)))];
-  return [`### ${id}`, lines.join("\n"), ...(withNext ? ["**What to do:**", next.map((text) => `- ${text}`).join("\n")] : [])].join("\n\n");
+  return [`### ${id}`, lines.join("\n"), ...(withNext ? ["**What to do:**", whatToDo(resort).map((text) => `- ${text}`).join("\n")] : [])].join("\n\n");
 }
 
 /** Leaves out items until the text is at most [limit] bytes. Every resort and reason is always there. */
