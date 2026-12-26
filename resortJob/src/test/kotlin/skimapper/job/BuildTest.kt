@@ -324,6 +324,40 @@ class BuildTest {
     }
 
     @Test
+    fun usesOnlyRunsAndLiftsThatAreOperating() {
+        for (status in listOf("proposed", "planned", "construction", "disused", "abandoned")) {
+            val runs = listOf(
+                run,
+                sourceRun("Closed", top, bottom, status = status),
+                sourceRun("Closed trail", top, bottom, status = status, uses = listOf("hike")),
+            )
+            val lifts = listOf(
+                lift,
+                sourceLift("Closed", bottom, top, status = status),
+                sourceLift("Closed and private", bottom, top, status = status, access = "private"),
+            )
+            val resort = built(runs, lifts)
+
+            assertEquals(listOf("Run"), resort.runs.map { it.name }, status)
+            assertEquals(listOf("Lift"), resort.lifts.map { it.name }, status)
+            for (count in listOf(
+                "runs that aren't operating: 2", "runs that aren't for downhill skiing: 0",
+                "lifts that aren't operating: 2", "private lifts: 0",
+            )) assertContains(workspace.report(), count, message = status)
+        }
+    }
+
+    @Test
+    fun anUnknownStatusOutsideTheAreaDoesNotMatter() {
+        built(
+            listOf(run, sourceRun("Elsewhere", At(5000, 5000), At(5000, 4000), status = "broken")),
+            listOf(lift, sourceLift("Elsewhere", At(5000, 4000), At(5000, 5000), status = "broken")),
+        )
+        assertContains(workspace.report(), "runs that aren't operating: 0")
+        assertContains(workspace.report(), "lifts that aren't operating: 0")
+    }
+
+    @Test
     fun listsWhatCrossesTheEdge() {
         val outside = At(0, 2000, 900)
         val runs = listOf(run, sourceRun("Over the edge", top, outside))
@@ -551,12 +585,22 @@ class BuildTest {
             sourceRun("Run", top, bottom, sources = listOf("path/1")) to "a source's ID is path/1",
             sourceRun("Run", top, bottom, sources = listOf("way/one")) to "a source's ID is way/one",
             sourceRun("Run", top, bottom, difficulty = "purple") to "difficulty is purple",
+            run.without("status") to "it has no status",
+            sourceRun("Run", top, bottom, status = "abandoned").without("uses") to "it has no uses",
+            sourceRun("Run", top, bottom, status = null) to "status is null, which isn't known",
+            sourceRun("Run", top, bottom, status = "broken") to "status is broken, which isn't known",
+            sourceRun("Run", top, bottom, status = "broken", uses = listOf("hike")) to "status is broken",
+            sourceRun("Run", top, At(0, 2000, 900), status = "broken") to "status is broken",
         )) assertFails(build(listOf(bad)), "$RUNS_FILE isn't as expected, at feature 1: $message")
         for ((bad, message) in listOf(
             lift.without("access") to "it has no access",
             lift.without("status") to "it has no status",
             lift.without("sources") to "it has no sources",
             sourceLift("Lift", bottom, top, type = "catapult") to "liftType is catapult",
+            sourceLift("Lift", bottom, top, status = null) to "status is null, which isn't known",
+            sourceLift("Lift", bottom, top, status = "broken") to "status is broken, which isn't known",
+            sourceLift("Lift", bottom, top, status = "broken", access = "private") to "status is broken",
+            sourceLift("Lift", At(0, 2000, 900), top, status = "broken") to "status is broken",
         )) assertFails(build(listOf(run), listOf(bad)), "$LIFTS_FILE isn't as expected, at feature 1: $message")
         assertFails(build(listOf(run, run)), "another feature has the same ID")
     }

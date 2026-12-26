@@ -1,6 +1,7 @@
 package skimapper.job
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlin.io.path.createDirectories
 import kotlin.io.path.deleteIfExists
 import kotlin.io.path.exists
@@ -72,6 +73,63 @@ class OutcomeTest {
         assertContains(outcome.findings.map { it.problem }, "Runs became easier")
         assertContains(assertNotNull(outcome.report), "Alone 0")
         assertEquals(before, workspace.data.resolve("test/$RESORT_FILE").readText())
+    }
+
+    @Test
+    fun anUnknownStatusStopsEveryResortEvenIfItIsHeldBack() {
+        val far = listOf(At(10_000, 0, 1000), At(10_400, 500, 1150), At(10_000, 1000, 1300))
+        fun farRun(status: String) = sourceRun("Far run", far[2], far[1], far[0], status = status)
+        fun farLift(status: String) = sourceLift("Far lift", far[0], far[2], status = status)
+        workspace.settings("near", bottom, middle)
+        workspace.settings("far", far[0], far[1], west = 9500)
+        workspace.sources(listOf(run, farRun("operating")), listOf(lift, farLift("operating")))
+        assertEquals(0, build("--hold-back"), workspace.output.joinToString("\n"))
+        fun files() = listOf("near", "far").flatMap { id ->
+            listOf(IDS_FILE, RESORT_FILE, REPORT_FILE).map { workspace.data.resolve(id).resolve(it).readText() }
+        }
+        val before = files()
+
+        // This would change the files of the resort whose statuses are all known.
+        val renamed = sourceRun("Run", top, middle, bottom, name = "Renamed", difficulty = "intermediate")
+        for ((runs, lifts, name) in listOf(
+            Triple(listOf(renamed, farRun("broken")), listOf(lift, farLift("operating")), RUNS_FILE),
+            Triple(listOf(renamed, farRun("operating")), listOf(lift, farLift("broken")), LIFTS_FILE),
+        )) {
+            workspace.sources(runs, lifts)
+            file.deleteIfExists()
+            assertEquals(1, build("--hold-back"))
+            assertEquals("$name isn't as expected, at feature 2: status is broken, which isn't known", workspace.output.last())
+            assertFalse(file.exists())
+            assertEquals(before, files())
+        }
+    }
+
+    @Test
+    fun closuresCountAsRemovals() {
+        val twin = sourceLift("Twin", bottom, top)
+        fun others(closed: Int) = List(4) {
+            val status = if (it < closed) "abandoned" else "operating"
+            sourceRun("Other $it", top, At(-100 * (it + 1), 500, 1150), bottom, status = status)
+        }
+        fun problems(closed: Int, lift: JsonObject = twin): List<String> {
+            workspace.sources(listOf(run) + others(closed), listOf(this.lift, lift))
+            assertEquals(0, build("--hold-back"), workspace.output.joinToString("\n"))
+            val outcome = outcomes().getValue("test")
+            assertNull(outcome.failure)
+            return outcome.findings.map { it.problem }
+        }
+        workspace.settings("test", bottom, middle)
+        problems(closed = 0)
+        val everything = workspace.resort()
+
+        assertEquals(emptyList(), problems(closed = 1))
+        assertFalse(workspace.resort().runs.any { it.name == "Other 0" })
+        assertEquals(emptyList(), problems(closed = 0))
+        assertEquals(everything, workspace.resort())
+
+        assertEquals(listOf("3 runs were removed. The limit is 2"), problems(closed = 3))
+        problems(closed = 0)
+        assertEquals(listOf("Lifts were removed"), problems(closed = 0, sourceLift("Twin", bottom, top, status = "disused")))
     }
 
     @Test
