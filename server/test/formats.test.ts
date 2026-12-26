@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { suite, test } from "node:test";
-import { type Format, formatProblems } from "../src/formats.ts";
+import { type Format, formatProblems } from "../publish/formats.ts";
 import { examples, repository } from "./support.ts";
 
 function read(file: string): any {

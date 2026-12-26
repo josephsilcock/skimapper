@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { STEPS } from "../src/publish.ts";
+import { STEPS } from "../publish/publish.ts";
 import { repository } from "./support.ts";
 
 /** The publish workflow runs only by hand, so nothing else would show these mistakes before a publish. */

@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "skimapper",
-  "main": "src/worker.ts",
+  "main": "worker/worker.ts",
   "compatibility_date": "2026-12-17",
   // The only public address is https://skimapper.skimapper-app.workers.dev.
   "workers_dev": true,

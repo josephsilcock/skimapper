@@ -6,8 +6,8 @@
     "node": ">=26"
   },
   "scripts": {
-    "prepare-site": "node src/prepare-site.ts",
-    "check-site": "node src/check-site.ts",
+    "prepare-site": "node publish/prepare-site.ts",
+    "check-site": "node publish/check-site.ts",
     "start": "mkdir -p site && CLOUDFLARE_CF_FETCH_ENABLED=false WRANGLER_HIDE_BANNER=true WRANGLER_SEND_METRICS=false wrangler dev",
     "check": "tsc",
     "test": "node --test test/*.test.ts"

@@ -73,7 +73,7 @@ jobs:
         run: npm ci
 
       - name: Check that no resort has uncertain IDs
-        run: node server/src/publish.ts check-ids
+        run: node server/publish/publish.ts check-ids
 
       - name: Restore the published versions
         env:
@@ -81,7 +81,7 @@ jobs:
           RECUT_ALL: ${{ inputs.recut_all }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          node server/src/publish.ts restore --folder "$RUNNER_TEMP/publish" --address "$ADDRESS" \
+          node server/publish/publish.ts restore --folder "$RUNNER_TEMP/publish" --address "$ADDRESS" \
             --first-publish "$FIRST_PUBLISH" --recut-all "$RECUT_ALL"
 
       - name: Cut the base maps that are needed
@@ -102,7 +102,7 @@ jobs:
 
       - name: Prepare the site
         id: finish
-        run: node server/src/publish.ts finish --folder "$RUNNER_TEMP/publish"
+        run: node server/publish/publish.ts finish --folder "$RUNNER_TEMP/publish"
 
       - name: Give the result to the next job
         if: steps.finish.outputs.changed == 'true'
@@ -166,13 +166,13 @@ jobs:
       # If this job is run again after the new list went live, the old one must not come back.
       - name: Read the live list again
         id: live
-        run: node server/src/publish.ts check-live --folder "$RUNNER_TEMP/publish" --address "$ADDRESS"
+        run: node server/publish/publish.ts check-live --folder "$RUNNER_TEMP/publish" --address "$ADDRESS"
 
       - name: Keep the new versions in the release
         id: keep
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node server/src/publish.ts keep --folder "$RUNNER_TEMP/publish"
+        run: node server/publish/publish.ts keep --folder "$RUNNER_TEMP/publish"
 
       # Wrangler can print the account's name, and this log is public, so only its error lines are shown.
       - name: Deploy the files with the old list
@@ -185,14 +185,14 @@ jobs:
         run: |
           if ! npx --no-install wrangler deploy --assets "$RUNNER_TEMP/publish/site" \
             --message "Publish $GITHUB_RUN_NUMBER: files, old list" > "$RUNNER_TEMP/deploy.txt" 2>&1; then
-            node src/publish.ts deploy-errors --deploy-output "$RUNNER_TEMP/deploy.txt"
+            node publish/publish.ts deploy-errors --deploy-output "$RUNNER_TEMP/deploy.txt"
             exit 1
           fi
 
       - name: Check the files at the real address
         id: check-files
         if: steps.live.outputs.list == 'old'
-        run: node server/src/check-site.ts --site "$RUNNER_TEMP/publish/site" --address "$ADDRESS"
+        run: node server/publish/check-site.ts --site "$RUNNER_TEMP/publish/site" --address "$ADDRESS"
 
       - name: Add the new list
         run: cp "$RUNNER_TEMP/publish/resorts.json" "$RUNNER_TEMP/publish/site/v1/resorts.json"
@@ -206,16 +206,16 @@ jobs:
         run: |
           if ! npx --no-install wrangler deploy --assets "$RUNNER_TEMP/publish/site" \
             --message "Publish $GITHUB_RUN_NUMBER: new list" > "$RUNNER_TEMP/deploy.txt" 2>&1; then
-            node src/publish.ts deploy-errors --deploy-output "$RUNNER_TEMP/deploy.txt"
+            node publish/publish.ts deploy-errors --deploy-output "$RUNNER_TEMP/deploy.txt"
             exit 1
           fi
 
       - name: Check the whole site at the real address
         id: check-list
-        run: node server/src/check-site.ts --site "$RUNNER_TEMP/publish/site" --address "$ADDRESS"
+        run: node server/publish/check-site.ts --site "$RUNNER_TEMP/publish/site" --address "$ADDRESS"
 
       - name: Say what is live
         if: ${{ !success() && steps.install.outcome == 'success' }}
         env:
           STEPS: ${{ toJSON(steps) }}
-        run: node server/src/publish.ts explain-failure
+        run: node server/publish/publish.ts explain-failure

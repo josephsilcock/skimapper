@@ -5,7 +5,7 @@ import { createServer, type RequestListener } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after } from "node:test";
-import { type Folders, prepareSite } from "../src/prepare-site.ts";
+import { type Folders, prepareSite } from "../publish/prepare-site.ts";
 
 export const repository = join(import.meta.dirname, "../..");
 export const examples = join(repository, "formats/examples");

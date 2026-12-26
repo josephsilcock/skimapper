@@ -4,9 +4,9 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { suite, test } from "node:test";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { pack, unpack } from "../src/archive.ts";
-import { checkIds, deployErrors, explainFailure, finish, keep, Publish, restore, whichListIsLive } from "../src/publish.ts";
-import { Release, type Repository } from "../src/release.ts";
+import { pack, unpack } from "../publish/archive.ts";
+import { checkIds, deployErrors, explainFailure, finish, keep, Publish, restore, whichListIsLive } from "../publish/publish.ts";
+import { Release, type Repository } from "../publish/release.ts";
 import { contents, listen, PretendSite, repository, Workspace, write } from "./support.ts";
 
 const NO_PAIRS = "Test Mountain (one)\n\nUncertain, so given a new ID: 0\n\nNames changed: 0\n";
@@ -508,7 +508,7 @@ test("the command gives GitHub Actions its results, and exits with an error if i
   const { api, name, token } = publishing.github.repository;
   let printed = "";
   function run(step: string, ...options: string[]): Promise<number> {
-    const child = spawn(process.execPath, ["src/publish.ts", step, "--folder", folder, "--data", data, ...options], {
+    const child = spawn(process.execPath, ["publish/publish.ts", step, "--folder", folder, "--data", data, ...options], {
       cwd: join(repository, "server"),
       env: { ...process.env, GITHUB_API_URL: api, GITHUB_REPOSITORY: name, GITHUB_TOKEN: token, GITHUB_STEP_SUMMARY: summary, GITHUB_OUTPUT: output },
       stdio: ["ignore", "pipe", "ignore"],

@@ -331,7 +331,7 @@ test("the command uses the folders it is given, and exits with an error if it fa
   const moved = join(workspace.parent, "elsewhere");
   renameSync(packages, moved);
   function run() {
-    const command = ["src/prepare-site.ts", "--data", data, "--packages", moved, "--site", site];
+    const command = ["publish/prepare-site.ts", "--data", data, "--packages", moved, "--site", site];
     return spawnSync(process.execPath, command, { cwd: join(repository, "server"), encoding: "utf8" });
   }
 

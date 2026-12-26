@@ -12,7 +12,7 @@ Both apps show one small resort, to [prove the stack](features/017-prove-the-sta
 | `resorts/verbier/` | The resort package. Both apps include this one copy |
 | `resortJob/` | The job that turns OpenSkiData into resort files, and makes a package for each resort. See [Resort data](#resort-data) |
 | `resort-data/` | Each resort's settings, and the resort file, ID list and report that the job makes. The apps don't use these yet |
-| `server/` | The Cloudflare Worker that serves the packages, and the commands that prepare, publish and check them. See [Resort server](#resort-server) |
+| `server/` | The Cloudflare Worker that serves the packages, in `worker/`, and the commands that prepare, publish and check them, in `publish/`. See [Resort server](#resort-server) |
 | `formats/` | JSON Schemas for the files that the server gives to apps, with examples. See [Change a format](#change-a-format) |
 | `maestro/` | The test that runs against both apps |
 | `tools/` | The script that updates a resort package's checksums, and the source of the lift icon |
@@ -340,7 +340,7 @@ A Cloudflare Worker serves the [packages](#make-a-package), with a list of the r
 | `/v1/resorts.json` | The resort list: each resort's name, area, latest version, size and package address |
 | `/v1/packages/<resort>/<version>/<path>` | One file of a package. It never changes, so it can be kept for good |
 
-Cloudflare serves these files itself. The code in `server/src/worker.ts` only answers requests that match no file.
+Cloudflare serves these files itself. The code in `server/worker/worker.ts` only answers requests that match no file.
 
 ### Install
 
