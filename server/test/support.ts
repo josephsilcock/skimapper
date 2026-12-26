@@ -10,6 +10,11 @@ import { type Folders, prepareSite } from "../publish/prepare-site.ts";
 export const repository = join(import.meta.dirname, "../..");
 export const examples = join(repository, "formats/examples");
 
+/** What the resort job makes from two versions of a made-up source. Its own tests check that it still does. */
+export function madeUp(version: "earlier" | "later" | "undone", name: string): string {
+  return readFileSync(join(repository, "resortJob/src/test/made-up-resort", version, name), "utf8");
+}
+
 export function sha256(bytes: Uint8Array | string): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
@@ -30,11 +35,19 @@ export class Workspace {
 
   /** Makes a resort and its package, as the resort job would. */
   resort(id: string, name = "Test Mountain", baseMap = "A base map"): void {
-    const example = JSON.parse(readFileSync(join(examples, "resort/valid/every-field.json"), "utf8"));
-    const resort = JSON.stringify({ ...example, name });
-    write(join(this.folders.data, id, "settings.json"), "{}");
-    write(join(this.folders.data, id, "resort.json"), resort);
-    write(this.packaged(id, "resort.json"), resort);
+    write(join(this.folders.data, id, "settings.json"), JSON.stringify({ id, name }));
+    this.build(id, "earlier", name);
+    this.package(id, baseMap);
+  }
+
+  /** Writes what the resort job makes from a version of the source. */
+  build(id: string, version: "earlier" | "later", name = "Test Mountain"): void {
+    write(join(this.folders.data, id, "resort.json"), JSON.stringify({ ...JSON.parse(madeUp(version, "resort.json")), name }));
+    for (const file of ["ids.json", "report.txt"]) write(join(this.folders.data, id, file), madeUp(version, file));
+  }
+
+  package(id: string, baseMap = "A base map"): void {
+    write(this.packaged(id, "resort.json"), readFileSync(join(this.folders.data, id, "resort.json"), "utf8"));
     write(this.packaged(id, "basemap.pmtiles"), baseMap);
     write(this.packaged(id, "style.json"), "{}");
     write(this.packaged(id, "sprites/sprite@2x.png"), "An icon");

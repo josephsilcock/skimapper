@@ -5,130 +5,13 @@ import { join } from "node:path";
 import { suite, test } from "node:test";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { pack, unpack } from "../publish/archive.ts";
-import { checkIds, deployErrors, explainFailure, finish, keep, Publish, restore, whichListIsLive } from "../publish/publish.ts";
-import { Release, type Repository } from "../publish/release.ts";
-import { contents, listen, PretendSite, repository, Workspace, write } from "./support.ts";
+import { checkIds, deployErrors, explainFailure, Publish, whichListIsLive } from "../publish/publish.ts";
+import { DATA, PACKAGES, Release } from "../publish/release.ts";
+import { PretendGitHub, Publishing } from "./publishing.ts";
+import { contents, madeUp, repository, Workspace, write } from "./support.ts";
 
-const NO_PAIRS = "Test Mountain (one)\n\nUncertain, so given a new ID: 0\n\nNames changed: 0\n";
+const NO_PAIRS = madeUp("earlier", "report.txt");
 const PAIR = "run-aaaaaaaaaaaa, Red `one`, starts at 46.1, 7.0E-4. It may be run-bbbbbbbbbbbb, no name, starts at -46.2, 7.2";
-
-/** Stands in for the part of GitHub's API that keeps the release. */
-class PretendGitHub {
-  release: any = null;
-  assets: { id: number; name: string; state: string; bytes: Buffer }[] = [];
-  changes: string[] = [];
-  repository!: Repository;
-
-  async start(): Promise<this> {
-    const api = await listen(async (request, response) => {
-      const chunks: Buffer[] = [];
-      for await (const chunk of request) chunks.push(chunk);
-      const body = Buffer.concat(chunks);
-      const url = new URL(request.url!, "http://github");
-      const route = `${request.method} ${url.pathname.replace("/repos/owner/name/releases", "")}`;
-      const answer = (status: number, json?: unknown) => response.writeHead(status).end(json === undefined ? "" : JSON.stringify(json));
-      const describe = ({ id, name, state, bytes }: (typeof this.assets)[number]) =>
-        ({ id, name, state, size: bytes.length, url: `${api}/repos/owner/name/releases/assets/${id}` });
-      if (request.headers.authorization !== "Bearer pretend") return answer(401, { message: "Bad credentials" });
-      if (request.method !== "GET") this.changes.push(`${route}${url.search}`);
-
-      if (route === "GET /tags/resort-packages") return this.release === null ? answer(404, { message: "Not Found" }) : answer(200, this.release);
-      if (route === "POST ") {
-        this.release = { ...JSON.parse(body.toString()), id: 7, upload_url: `${api}/upload{?name,label}` };
-        return answer(201, this.release);
-      }
-      if (route === "GET /7/assets") {
-        const page = Number(url.searchParams.get("page"));
-        return answer(200, this.assets.slice((page - 1) * 100, page * 100).map(describe));
-      }
-      const asset = this.assets.find(({ id }) => route.endsWith(` /assets/${id}`));
-      if (route.startsWith("GET /assets/") && asset !== undefined) return response.writeHead(200).end(asset.bytes);
-      if (route.startsWith("DELETE /assets/") && asset !== undefined) {
-        this.assets.splice(this.assets.indexOf(asset), 1);
-        return answer(204);
-      }
-      if (route === "POST /upload") {
-        const name = url.searchParams.get("name")!;
-        if (this.assets.some((other) => other.name === name)) return answer(422, { message: "already_exists" });
-        this.keep(name, body);
-        return answer(201, describe(this.assets.at(-1)!));
-      }
-      return answer(500, { message: `Unexpected: ${route}` });
-    });
-    this.repository = { api, name: "owner/name", token: "pretend" };
-    return this;
-  }
-
-  keep(name: string, bytes: Buffer, state = "uploaded"): void {
-    this.assets.push({ id: this.assets.length + 100, name, state, bytes });
-  }
-
-  read(): Promise<Release> {
-    return Release.read(this.repository);
-  }
-}
-
-/** A resort, its package, and pretend versions of everywhere that the workflow publishes to. */
-class Publishing {
-  readonly workspace = new Workspace();
-  readonly online = new PretendSite();
-  readonly github = new PretendGitHub();
-  readonly baseMaps = join(this.workspace.parent, "base-maps");
-  output: string[] = [];
-  runs = 0;
-
-  static async start(...ids: string[]): Promise<Publishing> {
-    const publishing = new Publishing();
-    for (const id of ids) publishing.resort(id);
-    await publishing.online.start();
-    await publishing.github.start();
-    return publishing;
-  }
-
-  resort(id: string, name?: string, baseMap?: string): void {
-    this.workspace.resort(id, name, baseMap);
-    write(join(this.workspace.folders.data, id, "report.txt"), NO_PAIRS);
-  }
-
-  newFolder(): Publish {
-    return new Publish(join(this.workspace.parent, `publish-${++this.runs}`));
-  }
-
-  async restore({ firstPublish = false, recutAll = false } = {}): Promise<Publish> {
-    const publish = this.newFolder();
-    const options = { data: this.workspace.folders.data, baseMaps: this.baseMaps, address: this.online.address, firstPublish, recutAll };
-    await restore(publish, await this.github.read(), options, (line) => this.output.push(line));
-    return publish;
-  }
-
-  finish(publish: Publish) {
-    const { data, packages } = this.workspace.folders;
-    return finish(publish, { data, packages, reports: "https://example.com/" }, () => {});
-  }
-
-  /** Does what the publish job does after it is approved. */
-  async approve(publish: Publish): Promise<void> {
-    assert.equal(await whichListIsLive(publish, this.online.address), "old");
-    await this.keep(publish);
-    this.online.deploy(publish.site);
-    this.online.files.set("v1/resorts.json", readFileSync(publish.newList));
-  }
-
-  async keep(publish: Publish): Promise<void> {
-    await keep(publish, await this.github.read(), () => {});
-  }
-
-  async publishFirst(): Promise<Publish> {
-    const publish = await this.restore({ firstPublish: true });
-    await this.finish(publish);
-    await this.approve(publish);
-    return publish;
-  }
-
-  get liveList(): Buffer {
-    return this.online.files.get("v1/resorts.json")!;
-  }
-}
 
 suite("a publish", () => {
   test("that is the first has no list with its files, and keeps each version in the release", async () => {
@@ -139,15 +22,15 @@ suite("a publish", () => {
     assert.ok(!existsSync(publish.oldList));
     const { resorts } = JSON.parse(readFileSync(publish.newList, "utf8"));
     assert.deepEqual(resorts.map((resort: any) => resort.id), ["one", "two"]);
-    assert.match(summary, new RegExp(`\\| one \\| None \\| ${resorts[0].version} \\| New \\| .* \\| 0 \\(\\[report\\]\\(https://example.com/one/report.txt\\)\\) \\|`));
+    assert.match(summary, new RegExp(`\\| one \\| None \\| ${resorts[0].version} \\| New \\| .* \\| 0 \\|`));
     assert.match(summary, /Versions kept, with any new ones: 2 of at most 1000/);
     assert.match(summary, /Files in the site: 11 of at most 20000/);
 
     await publishing.approve(publish);
-    assert.equal(publishing.github.release.tag_name, "resort-packages");
-    assert.equal(publishing.github.release.make_latest, "false");
-    assert.match(publishing.github.release.body, /OpenStreetMap contributors[^]*Open Database License/);
-    assert.deepEqual(publishing.github.assets.map(({ name }) => name), resorts.map((resort: any) => `${resort.id}-${resort.version}.tar.gz`));
+    assert.equal(publishing.github.packages.release.tag_name, "resort-packages");
+    assert.equal(publishing.github.packages.release.make_latest, "false");
+    assert.match(publishing.github.packages.release.body, /OpenStreetMap contributors[^]*Open Database License/);
+    assert.deepEqual(publishing.github.packages.assets.map(({ name }) => name), resorts.map((resort: any) => `${resort.id}-${resort.version}.tar.gz`));
   });
 
   test("with a correction keeps every old file, and has the old list until the new one is deployed", async () => {
@@ -174,10 +57,10 @@ suite("a publish", () => {
     assert.ok(summary.includes(`| one | ${old.version} | ${corrected.version} | Changed |`), summary);
     assert.ok(summary.includes(`| two | ${same.version} | ${same.version} | None |`), summary);
 
-    const kept = [...publishing.github.assets];
+    const kept = [...publishing.github.packages.assets];
     await publishing.approve(publish);
-    assert.deepEqual(publishing.github.assets.slice(0, 2), kept);
-    assert.equal(publishing.github.assets.length, 3);
+    assert.deepEqual(publishing.github.packages.assets.slice(0, 2), kept);
+    assert.equal(publishing.github.packages.assets.length, 3);
   });
 
   test("with no correction has nothing to publish", async () => {
@@ -214,7 +97,7 @@ suite("a publish", () => {
     const publish = await publishing.restore();
     await publishing.finish(publish);
     await publishing.approve(publish);
-    assert.equal(publishing.github.assets.length, 2);
+    assert.equal(publishing.github.packages.assets.length, 2);
     await publishing.restore();
     assert.deepEqual([...contents(publishing.baseMaps)], [["one.pmtiles", Buffer.from("A bad base map")]]);
 
@@ -233,7 +116,7 @@ suite("restoring stops", () => {
 
   test("if a kept version is damaged", async () => {
     const publishing = await published();
-    const [asset] = publishing.github.assets;
+    const [asset] = publishing.github.packages.assets;
     const good = asset!.bytes;
     const files = unpack(good);
     const [style] = [...files.keys()].filter((path) => path.endsWith("style.json"));
@@ -259,7 +142,7 @@ suite("restoring stops", () => {
 
   test("if a path in a kept version leaves its folder", async () => {
     const publishing = await published();
-    const [asset] = publishing.github.assets;
+    const [asset] = publishing.github.packages.assets;
     const files = unpack(asset!.bytes);
     const folder = [...files.keys()][0]!.split("/").slice(0, 2).join("/");
     asset!.bytes = pack(new Map([...files, [`${folder}/../../../outside`, Buffer.from("")]]));
@@ -269,20 +152,20 @@ suite("restoring stops", () => {
 
   test("if a kept version isn't the one in its archive's name", async () => {
     const publishing = await published();
-    publishing.github.keep("one-0123456789abcdef.tar.gz", publishing.github.assets[0]!.bytes);
+    publishing.github.packages.keep("one-0123456789abcdef.tar.gz", publishing.github.packages.assets[0]!.bytes);
     await assert.rejects(publishing.restore(), /isn't in one\/0123456789abcdef\//);
-    const files = [...unpack(publishing.github.assets[0]!.bytes)];
-    publishing.github.assets[1]!.bytes = pack(new Map(files.map(([path, bytes]) => [path.replace(/^one\/[^/]+/, "one/0123456789abcdef"), bytes])));
+    const files = [...unpack(publishing.github.packages.assets[0]!.bytes)];
+    publishing.github.packages.assets[1]!.bytes = pack(new Map(files.map(([path, bytes]) => [path.replace(/^one\/[^/]+/, "one/0123456789abcdef"), bytes])));
     await assert.rejects(publishing.restore(), /manifest.json has version/);
-    publishing.github.assets[1]!.name = "notes.txt";
+    publishing.github.packages.assets[1]!.name = "notes.txt";
     await assert.rejects(publishing.restore(), /"notes.txt" in the release: its name isn't a resort and a version/);
   });
 
   test("if a version in the live list isn't kept", async () => {
     const publishing = await published();
-    const [asset] = publishing.github.assets.splice(0);
+    const [asset] = publishing.github.packages.assets.splice(0);
     await assert.rejects(publishing.restore(), { message: `${asset!.name} is online but isn't in the release` });
-    publishing.github.release = null;
+    publishing.github.packages.release = null;
     await assert.rejects(publishing.restore(), /isn't in the release/);
   });
 
@@ -345,10 +228,10 @@ suite("running the publish job again", () => {
     assert.equal(await whichListIsLive(first, publishing.online.address), "new");
     publishing.github.changes = [];
     await assert.rejects(publishing.keep(first), {
-      message: `The release has versions that this run was prepared without: ${publishing.github.assets[1]!.name}. Start a new run`,
+      message: `The release has versions that this run was prepared without: ${publishing.github.packages.assets[1]!.name}. Start a new run`,
     });
     assert.deepEqual(publishing.github.changes, []);
-    assert.equal(publishing.github.assets.length, 2);
+    assert.equal(publishing.github.packages.assets.length, 2);
   });
 
   test("leaves a kept version alone, and finishes one that was only partly uploaded", async () => {
@@ -356,7 +239,7 @@ suite("running the publish job again", () => {
     const publish = await publishing.restore({ firstPublish: true });
     await publishing.finish(publish);
     await publishing.keep(publish);
-    const [one, two] = publishing.github.assets;
+    const [one, two] = publishing.github.packages.assets;
     const complete = two!.bytes;
     Object.assign(two!, { state: "starter", bytes: Buffer.alloc(0) });
     // What was only partly uploaded was never online.
@@ -364,9 +247,9 @@ suite("running the publish job again", () => {
 
     publishing.github.changes = [];
     await publishing.keep(publish);
-    assert.deepEqual(publishing.github.changes, ["DELETE /assets/101", `POST /upload?name=${two!.name}`]);
-    assert.equal(publishing.github.assets[0], one);
-    assert.deepEqual(publishing.github.assets[1]!.bytes, complete);
+    assert.deepEqual(publishing.github.changes, [`DELETE /assets/${two!.id}`, `POST /packages/upload?name=${two!.name}`]);
+    assert.equal(publishing.github.packages.assets[0], one);
+    assert.deepEqual(publishing.github.packages.assets[1]!.bytes, complete);
     publishing.github.changes = [];
     await publishing.keep(publish);
     assert.deepEqual(publishing.github.changes, []);
@@ -382,7 +265,7 @@ suite("running the publish job again", () => {
     other.resort("one", "Another");
     other.manifest("one", (manifest) => (manifest.version = version));
     const files = contents(join(other.folders.packages, "one"));
-    publishing.github.assets[0]!.bytes = pack(new Map([...files].map(([path, bytes]) => [`one/${version}/${path}`, bytes])));
+    publishing.github.packages.assets[0]!.bytes = pack(new Map([...files].map(([path, bytes]) => [`one/${version}/${path}`, bytes])));
     publishing.github.changes = [];
     await assert.rejects(publishing.keep(publish), /has different contents. A version can't change/);
     assert.deepEqual(publishing.github.changes, []);
@@ -391,14 +274,14 @@ suite("running the publish job again", () => {
 
 test("reads every page of the release's archives", async () => {
   const github = await new PretendGitHub().start();
-  github.release = { id: 7, upload_url: "" };
-  for (let number = 0; number < 201; number++) github.keep(`${number}`, Buffer.alloc(0));
-  assert.equal((await github.read()).archives.length, 201);
+  github.packages.release = { id: 7, upload_url: "" };
+  for (let number = 0; number < 201; number++) github.packages.keep(`${number}`, Buffer.alloc(0));
+  assert.equal((await Release.read(PACKAGES, github.repository)).archives.length, 201);
 });
 
 test("reports what GitHub refuses", async () => {
   const { repository } = await new PretendGitHub().start();
-  await assert.rejects(Release.read({ ...repository, token: "wrong" }), /status 401, "Bad credentials"/);
+  await assert.rejects(Release.read(DATA, { ...repository, token: "wrong" }), /status 401, "Bad credentials"/);
 });
 
 test("tar can open the archives", () => {
@@ -416,6 +299,7 @@ suite("uncertain IDs", () => {
   function dataWith(report: string | null): string {
     const workspace = new Workspace();
     workspace.resort("one");
+    rmSync(join(workspace.folders.data, "one/report.txt"));
     if (report !== null) write(join(workspace.folders.data, "one/report.txt"), report);
     return workspace.folders.data;
   }
@@ -424,12 +308,11 @@ suite("uncertain IDs", () => {
     await checkIds(dataWith(NO_PAIRS));
   });
 
-  test("can be read from every committed report", async () => {
-    try {
-      await checkIds(join(repository, "resort-data"));
-    } catch (error) {
-      assert.doesNotMatch(`${error}`, /can't be read/);
-    }
+  test("can be read from a report that the resort job made", async () => {
+    await assert.rejects(checkIds(dataWith(madeUp("later", "report.txt"))), (error: Error) => {
+      assert.ok(error.message.includes('{ "old": "run-88dd5137088d", "new": "run-4076da3137a3", "same": TRUE_OR_FALSE, "reason": "WHY" }'), error.message);
+      return true;
+    });
   });
 
   test("stop a publish, with links and an entry that doesn't suggest an answer", async () => {
@@ -527,8 +410,9 @@ test("the command gives GitHub Actions its results, and exits with an error if i
   assert.match(readFileSync(summary, "utf8"), /## Ready to publish/);
   assert.equal(await run("check-live", ...address), 0);
   assert.equal(await run("keep"), 0);
-  assert.equal(publishing.github.assets.length, 1);
-  assert.equal(readFileSync(output, "utf8"), "changed=true\nlist=old\n");
+  assert.equal(publishing.github.packages.assets.length, 1);
+  assert.equal(publishing.github.data.assets.length, 1);
+  assert.equal(readFileSync(output, "utf8"), "build=one\nchanged=true\nlist=old\n");
 
   const published = new Publish(folder);
   publishing.online.deploy(published.site);
@@ -538,6 +422,10 @@ test("the command gives GitHub Actions its results, and exits with an error if i
   assert.ok(!existsSync(publishing.baseMaps));
   assert.equal(await run("restore", ...again("reuse"), "--recut-all", "false"), 0);
   assert.ok(existsSync(join(publishing.baseMaps, "one.pmtiles")));
+  write(output, "");
+  assert.equal(await run("restore", ...again("same"), "--build-all", "false"), 0);
+  assert.equal(await run("restore", ...again("all"), "--build-all", "true"), 0);
+  assert.equal(readFileSync(output, "utf8"), "build=\nbuild=one\n");
 
   const deployOutput = join(publishing.workspace.parent, "deploy.txt");
   write(deployOutput, "✘ [ERROR] A request failed.\n👋 You are logged in with the account Someone@example.com's Account.\n");

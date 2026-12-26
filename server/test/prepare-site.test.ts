@@ -232,8 +232,8 @@ suite("stops and leaves the site unchanged", () => {
     assertStops(["one: resort.json isn't the same as", again], (workspace) =>
       write(join(workspace.folders.data, "one/resort.json"), "{}")));
 
-  test("if there is no committed resort file", () =>
-    assertStops(["one: there is no", "restore it from Git"], (workspace) =>
+  test("if there is no built resort file", () =>
+    assertStops(["one: there is no", "npm run get-data"], (workspace) =>
       rmSync(join(workspace.folders.data, "one/resort.json"))));
 
   test("if the manifest doesn't match its schema", () =>

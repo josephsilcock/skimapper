@@ -55,19 +55,18 @@ internal data class IdList(
         /** Returns null if there is no list. */
         fun read(file: Path): IdList? {
             if (!file.exists()) return null
-            val advice = "Restore it from Git"
             return try {
                 val text = file.readBytes().decodeToString(throwOnInvalidSequence = true)
                 // Checked first, because a later format may not fit the classes below.
                 val version = Json.parseToJsonElement(text).jsonObject.getValue("formatVersion").jsonPrimitive.int
-                if (version != FORMAT_VERSION) throw JobException("$file has an unknown format version, $version. $advice")
+                if (version != FORMAT_VERSION) throw JobException("$file has an unknown format version, $version. $GET_AGAIN")
                 Json.decodeFromString<IdList>(text).also(::validate)
             } catch (error: IllegalArgumentException) { // Includes SerializationException.
-                throw JobException("$file is damaged. $advice", error)
+                throw JobException("$file is damaged. $GET_AGAIN", error)
             } catch (error: NoSuchElementException) {
-                throw JobException("$file is damaged. $advice", error)
+                throw JobException("$file is damaged. $GET_AGAIN", error)
             } catch (error: IOException) { // Includes CharacterCodingException.
-                throw JobException("$file can't be read. $advice", error)
+                throw JobException("$file can't be read. $GET_AGAIN", error)
             }
         }
 

@@ -8,6 +8,8 @@
   "scripts": {
     "prepare-site": "node publish/prepare-site.ts",
     "check-site": "node publish/check-site.ts",
+    "get-data": "node publish/get-data.ts",
+    "pack-data": "node publish/pack-data.ts",
     "start": "mkdir -p site && CLOUDFLARE_CF_FETCH_ENABLED=false WRANGLER_HIDE_BANNER=true WRANGLER_SEND_METRICS=false wrangler dev",
     "check": "tsc",
     "test": "node --test test/*.test.ts"

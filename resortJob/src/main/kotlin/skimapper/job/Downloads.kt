@@ -72,20 +72,28 @@ internal class Downloads(
         return record
     }
 
-    fun download() {
+    /** With [ifNeeded], files that are less than 24 hours old are used again, and not an error. */
+    fun download(ifNeeded: Boolean = false) {
         folder.createDirectories()
         FileChannel.open(folder.resolve("lock"), CREATE, WRITE).use { channel ->
             // Closing the channel releases the lock.
             channel.tryLock() ?: throw JobException("Another download into $folder is running")
-            downloadLocked()
+            downloadLocked(ifNeeded)
         }
     }
 
-    private fun downloadLocked() {
+    private fun downloadLocked(ifNeeded: Boolean) {
         val previous = record()
         val now = clock.instant().truncatedTo(ChronoUnit.SECONDS)
         if (previous != null) {
             val next = Instant.parse(previous.lastAttempt) + Duration.ofHours(24)
+            val isComplete = listOf(RUNS_FILE, LIFTS_FILE).all { name ->
+                previous.files[name]?.downloaded == previous.lastAttempt && folder.resolve(name).exists()
+            }
+            if (ifNeeded && now < next && isComplete) {
+                print("Using the files that were downloaded at ${previous.lastAttempt}")
+                return
+            }
             if (now < next) {
                 val files = previous.files.map { (name, file) -> "$name was downloaded at ${file.downloaded}." }
                 throw JobException(
@@ -105,7 +113,11 @@ internal class Downloads(
             write(DownloadRecord(now.toString(), dates.mapValues { DownloadedFile(now.toString(), it.value) }))
         } catch (error: IOException) {
             val kept = if (previous?.files.isNullOrEmpty()) "" else " The earlier files are still there and can be used."
-            throw JobException("The download failed: ${error.message ?: error::class.simpleName}.$kept", error)
+            throw JobException(
+                "The download failed: ${error.message ?: error::class.simpleName}.$kept " +
+                    "Try again after ${now + Duration.ofHours(24)}.",
+                error,
+            )
         } finally {
             names.forEach { part(it).deleteIfExists() }
         }

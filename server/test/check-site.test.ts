@@ -54,7 +54,8 @@ suite("checking a site", () => {
   });
 
   test("fails if an unknown address doesn't give 404", async () => {
-    for (const path of ["v1/nothing-here.json", `v1/packages/one/${old.version}/nothing-here.json`]) {
+    const [first] = [old.version, listed.version].sort();
+    for (const path of ["v1/nothing-here.json", `v1/packages/one/${first}/nothing-here.json`]) {
       await assertFails(path, "gives status 200, not 404", (answer) => (answer.status = 200));
     }
   });

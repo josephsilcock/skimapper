@@ -508,6 +508,16 @@ class BuildTest {
     }
 
     @Test
+    fun buildsOnlyTheResortsThatAreNamed() {
+        workspace.sources(listOf(run), listOf(lift))
+        for (id in listOf("a", "b", "c")) workspace.settings(id, bottom, At(400, 500))
+        assertEquals(0, workspace.run("build", "a", "c"), workspace.output.joinToString("\n"))
+        assertEquals(listOf(true, false, true), listOf("a", "b", "c").map { workspace.data.resolve(it).resolve(RESORT_FILE).exists() })
+        assertEquals(1, workspace.run("build", "a", "d"))
+        assertContains(workspace.output.last(), "There is no resort called d")
+    }
+
+    @Test
     fun listsTheResortsItKnows() {
         workspace.settings("good", bottom, top)
         assertFails(workspace.run("build", "../good"), "The ones with settings are: good")

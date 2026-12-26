@@ -1,0 +1,76 @@
+Made-up Resort (made-up)
+
+Source files, with the dates given by the server
+  runs.geojson: 24 Dec 2026 06:15:08 GMT
+  lifts.geojson: 24 Dec 2026 06:15:08 GMT
+
+In the resort file
+  Runs: 7
+  Lifts: 2
+  Walking links: 10
+  Shared points added: 8
+
+Left out, wholly or partly inside the area
+  runs that aren't for downhill skiing: 0
+  runs with difficulty freeride or extreme: 0
+  runs with no difficulty: 0
+  runs drawn as an area: 0
+  lifts that aren't operating: 0
+  private lifts: 0
+  railways: 0
+  runs that cross its edge: 0
+  lifts that cross its edge: 0
+
+Not joined
+  Places where two runs cross without a shared point: 4
+  Pairs of lines close enough to link, but too steep or with no known height: 0
+
+Main part
+  Lifts: 2 of 2
+  Runs that can be reached from it: 7 of 7
+
+IDs
+  Compared with runs.geojson: 23 Dec 2026 06:15:08 GMT
+  Compared with lifts.geojson: 23 Dec 2026 06:15:08 GMT
+  Kept: 7
+
+New: 2
+  run-210a14e3b7b3, [Fox](https://example.com) `<b>`, starts at 46.0089932, 7.0
+  run-4076da3137a3, Blue Run, starts at 46.0089932, 7.0
+
+Back, with the ID it had before: 0
+
+Gone: 2
+  run-88dd5137088d, Blue, starts at 46.0089932, 7.0
+  run-f44eace68cd0, Old Path, starts at 46.0089932, 7.0
+
+Uncertain, so given a new ID: 1
+  run-4076da3137a3, Blue Run, starts at 46.0089932, 7.0. It may be run-88dd5137088d, Blue, starts at 46.0089932, 7.0
+
+Names changed: 0
+
+Joined names left as they are: 0
+
+Lifts outside the main part: 0
+
+Runs that can't be reached from the main part: 0
+
+Runs that can only be joined part way along: 0
+
+Runs with no way back to a lift: 0
+
+Runs that cross the area's edge: 0
+
+Lifts that cross the area's edge: 0
+
+Reversed, because they were mapped the wrong way round: 0
+
+Kept in the mapped direction, though it seems slightly wrong: 0
+
+Kept in the mapped direction, because their heights aren't known: 0
+
+Hand-written links: 0
+
+Steps of the example route: 2
+  Lift: Twin 1, 1000 m
+  Run: Red (intermediate), 640 m

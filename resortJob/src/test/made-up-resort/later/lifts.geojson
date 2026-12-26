@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"id":"s-twin-1","name":"Twin 1","liftType":"chair_lift","status":"operating","access":null,"sources":[{"id":"way/11","type":"openstreetmap"}],"skiAreas":[null]},"geometry":{"type":"LineString","coordinates":[[7.0,46.0,1000],[7.0,46.0089932,1300]]}},
+{"type":"Feature","properties":{"id":"s-twin-2","name":"Twin 2","liftType":"chair_lift","status":"operating","access":null,"sources":[{"id":"way/12","type":"openstreetmap"}],"skiAreas":[null]},"geometry":{"type":"LineString","coordinates":[[7.0001036,46.0,1000],[7.0001036,46.0089932,1300]]}}
+]}

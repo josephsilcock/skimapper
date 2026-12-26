@@ -28,13 +28,24 @@ internal class FoundLine(
     val line: List<Point>,
 )
 
-/** Finds the ID of every run and lift in [found], and returns the list to save. [saved] is null if there is none yet. */
+/**
+ * Finds the ID of every run and lift in [found], and returns the list to save. [saved] is null if there is none yet.
+ * [sameAs] can name an ID that is first given out here. The result is the same as building once without that entry and
+ * again with it.
+ */
 internal fun updateIds(
     saved: IdList?,
     found: List<FoundLine>,
     version: SourceVersion,
     sameAs: List<SameAs>,
 ): IdList {
+    val known = saved?.entries.orEmpty().map { it.id }.toSet()
+    val (settled, waiting) = sameAs.partition { it.old in known && it.new in known }
+    val first = updateOnce(saved, found, version, settled)
+    return if (waiting.isEmpty()) first else updateOnce(first, found, version, sameAs)
+}
+
+private fun updateOnce(saved: IdList?, found: List<FoundLine>, version: SourceVersion, sameAs: List<SameAs>): IdList {
     val isSameVersion = saved == null || saved.source == version
     val old = settle(saved?.entries.orEmpty(), sameAs).map {
         if (isSameVersion || it.state == IdState.REPLACED) it else it.copy(before = it.state)
@@ -78,7 +89,7 @@ private fun settle(entries: List<IdEntry>, sameAs: List<SameAs>): List<IdEntry> 
     val byId = entries.associateBy { it.id }.toMutableMap()
     for (pair in sameAs) {
         fun fail(problem: String): Nothing = throw JobException("sameAs for ${pair.old} and ${pair.new}: $problem")
-        fun entry(id: String) = byId[id] ?: fail("$id isn't in $IDS_FILE")
+        fun entry(id: String) = byId[id] ?: fail("$id isn't in $IDS_FILE, and this build didn't give it out")
         val old = entry(pair.old)
         val new = entry(pair.new)
         if (old.kind != new.kind) fail("one is a run and the other a lift")

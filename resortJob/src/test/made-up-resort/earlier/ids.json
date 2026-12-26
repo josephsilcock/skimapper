@@ -1,0 +1,17 @@
+{
+"formatVersion":1,
+"licence":"This file is published under the Open Database License (ODbL) 1.0: https://opendatacommons.org/licenses/odbl/1-0/",
+"credit":"Runs and lifts: OpenSkiData, from OpenSkiMap.org. Data © OpenStreetMap contributors, under the ODbL, Skimap.org, Who's On First and © Mapterhorn. Base map: Protomaps.",
+"source":{"runs":"23 Dec 2026 06:15:08 GMT","lifts":"23 Dec 2026 06:15:08 GMT"},
+"entries":[
+{"id":"lift-510282b3ec0b","state":"in use","source":"s-twin-1","name":"Twin 1","ways":[11],"line":[[7.0,46.0],[7.0,46.0089932]]},
+{"id":"lift-53c8fb7529e6","state":"in use","source":"s-twin-2","name":"Twin 2","ways":[12],"line":[[7.0001036,46.0],[7.0001036,46.0089932]]},
+{"id":"run-11d6efc694ce","state":"in use","source":"s-red-side","name":"Red side","ways":[22],"line":[[7.0001295,46.0089932],[7.005308,46.0044966],[7.0001295,46.0]]},
+{"id":"run-218a4bcc8aa1","state":"in use","source":"s-lower","name":"Lower Trail","ways":[30],"line":[[6.9948215,46.0044966],[7.0,46.0]]},
+{"id":"run-38b449a77589","state":"in use","source":"s-upper","name":"Upper Trail","ways":[30],"line":[[7.0,46.0089932],[6.9948215,46.0044966]]},
+{"id":"run-400084bb3483","state":"in use","source":"s-unnamed","ways":[40],"line":[[7.0,46.0089932],[7.0090624,46.0044966],[7.0,46.0]]},
+{"id":"run-7580ded8b0b1","state":"in use","source":"s-red","name":"Red","ways":[21],"line":[[7.0,46.0089932],[7.0051785,46.0044966],[7.0,46.0]]},
+{"id":"run-88dd5137088d","state":"in use","source":"s-blue","name":"Blue","ways":[60],"line":[[7.0,46.0089932],[7.0129462,46.0044966],[7.0,46.0]]},
+{"id":"run-f44eace68cd0","state":"in use","source":"s-old","name":"Old Path","ways":[50],"line":[[7.0,46.0089932],[6.989643,46.0044966],[7.0,46.0]]}
+]
+}

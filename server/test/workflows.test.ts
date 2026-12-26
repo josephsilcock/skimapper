@@ -28,3 +28,36 @@ test("the workflows use the same Gradle wrapper and Node.js", () => {
     assert.deepEqual(value(publish), value(ci), name);
   }
 });
+
+/** The steps of the prepare job, by name. */
+const prepare = new Map(publish.split(/^  publish:$/m)[0]!.split(/^      - /m).slice(1)
+  .map((step) => [/name: (.*)/.exec(step)?.[1] ?? step.split("\n")[0]!, step]));
+
+test("OpenSkiData is contacted only if something has to be built, and every attempt is remembered", () => {
+  const names = [...prepare.keys()];
+  const steps = [
+    "Restore the published versions and their data",
+    "Get the last download of OpenSkiData's files",
+    "Download OpenSkiData's files, unless they are less than 24 hours old",
+    "Keep the download and when it was tried",
+    "Build the resorts that need it",
+    "Check that no resort has uncertain IDs",
+    "Make the packages",
+    "Prepare the site and the data archives",
+    "Save every data archive, and the reports of what was built",
+  ];
+  assert.deepEqual(names.filter((name) => steps.includes(name)), steps);
+  for (const name of [steps[1]!, steps[2]!, steps[4]!]) {
+    assert.match(prepare.get(name)!, /^        if: steps\.restore\.outputs\.build != ''$/m, name);
+  }
+  assert.match(prepare.get(steps[2]!)!, /--args="download --if-needed"/);
+  assert.match(prepare.get(steps[3]!)!, /if: \$\{\{ always\(\) && steps\.download\.outcome != 'skipped'/);
+  const downloads = [...prepare.values()].filter((step) => step.includes("download --if-needed") || step.includes('args="download'));
+  assert.equal(downloads.length, 1);
+});
+
+test("only the step that writes to the releases gets a token that can", () => {
+  const [before, after] = publish.split(/^  publish:$/m);
+  assert.doesNotMatch(before!, /contents: write|secrets\./);
+  assert.equal(after!.match(/github\.token/g)!.length, 1);
+});
