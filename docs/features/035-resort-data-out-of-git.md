@@ -15,6 +15,8 @@ GitHub releases are enough for now, because a release can hold 1,000 files. Move
 
 This changes [feature 024](024-stable-resort-ids.md), which keeps the ID lists in Git, and [feature 029](029-publish-resorts.md), which keeps every published version.
 
+**First, separate the publishing code from the Worker.** `server/src/` holds both today, although only `worker.ts` runs on Cloudflare. Move the Worker to `server/worker/` and the code that runs on GitHub to `server/publish/`. Keep one `server/` project, with shared packages and tests. This moves files and updates the paths to them, and changes nothing about how they behave.
+
 Things to settle:
 
 - `ids.json` can't be made again, because it holds every ID a resort has ever had. Decide how many older copies to keep, and how to stop a failed or repeated run from losing or overwriting it.
