@@ -118,7 +118,14 @@ export class Release {
     const releases = `${this.repository.api}/repos/${this.repository.name}/releases`;
     this.release ??= await call(this.repository, releases, {
       method: "POST",
-      body: JSON.stringify({ tag_name: this.kind.tag, name: this.kind.title, body: this.kind.description, make_latest: "false" }),
+      body: JSON.stringify({
+        tag_name: this.kind.tag,
+        name: this.kind.title,
+        body: this.kind.description,
+        // GitHub can mark a full release as the latest by itself, even with make_latest "false", but never a pre-release.
+        prerelease: true,
+        make_latest: "false",
+      }),
     });
     const partial = this.assets.find((asset) => asset.name === name && asset.state !== "uploaded");
     if (partial !== undefined) await call(this.repository, `${releases}/assets/${partial.id}`, { method: "DELETE" });

@@ -377,7 +377,7 @@ The font is under the SIL Open Font License, which is in `resorts/verbier/fonts/
 
 ## Resort server
 
-A Cloudflare Worker serves the [packages](#make-a-package), with a list of the resorts, so that apps can download them. The apps don't use it yet. You can run it on your computer, and [publish it](#publish) with GitHub Actions. Its address will be `https://skimapper.skimapper-app.workers.dev`, but nothing is online until the first publish.
+A Cloudflare Worker serves the [packages](#make-a-package), with a list of the resorts, so that apps can download them. The apps don't use it yet. You can run it on your computer, and [publish it](#publish) with GitHub Actions. Its address is `https://skimapper.skimapper-app.workers.dev`.
 
 | Address | Contents |
 |---|---|
@@ -624,7 +624,7 @@ If an archive in the `resort-data` release is damaged or missing, put a good cop
 
 1. On GitHub, go to **Actions > Publish resorts** and open the newest run that has a `resort-data` artifact under **Artifacts**. Download it and unzip it. The archives are in `kept/` and `new/`. One in `new/` was added to the release only if that run's **Publish** job got as far as adding it in the step **Keep the new versions in the releases**. An automatic run does this without approval. An artifact has every archive from before that run deleted any, so for one that has been deleted since, open older runs until you find it.
 2. Find the archive with the name that the message gives. If a live version has no archive, the message can't give the last 16 digits, so look for the resort and version. Don't unpack it or rename it, because its name has a checksum of its contents.
-3. Edit the `resort-data` release. Delete the damaged archive, if there is one, attach the good one, and select **Update release**. If the whole release is gone, go to **Releases > Draft a new release** and make it again with the tag `resort-data`, and every archive from `kept/`, and from `new/` if that step added them. Attach them in the order given below. The release's title and text are in `DATA` in `server/publish/release.ts`. Clear **Set as the latest release**, then select **Publish release**.
+3. Edit the `resort-data` release. Delete the damaged archive, if there is one, attach the good one, and select **Update release**. If the whole release is gone, go to **Releases > Draft a new release** and make it again with the tag `resort-data`, and every archive from `kept/`, and from `new/` if that step added them. Attach them in the order given below. The release's title and text are in `DATA` in `server/publish/release.ts`. Tick the pre-release box below the description, which may say **This is a pre-release** or **Set as a pre-release**, so that GitHub can't mark the release as the latest. Then select **Publish release**.
 4. Start a new run. It checks every archive before it builds anything.
 
 The workflow tells which archive is newest by when it was attached. That matters for a resort that isn't live, or a version with several archives. It also affects which old ones are deleted, but never loses an ID. For those two cases, replace every later one for that resort too, in order: check that you have it from the artifact, then delete it from the release and attach it again.

@@ -28,6 +28,7 @@ suite("a publish", () => {
 
     await publishing.approve(publish);
     assert.equal(publishing.github.packages.release.tag_name, "resort-packages");
+    assert.equal(publishing.github.packages.release.prerelease, true);
     assert.equal(publishing.github.packages.release.make_latest, "false");
     assert.match(publishing.github.packages.release.body, /OpenStreetMap contributors[^]*Open Database License/);
     assert.deepEqual(publishing.github.packages.assets.map(({ name }) => name), resorts.map((resort: any) => `${resort.id}-${resort.version}.tar.gz`));

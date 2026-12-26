@@ -245,6 +245,7 @@ suite("a publish", () => {
     assert.deepEqual(kinds, ["POST ", "POST /data/upload", "POST /data/upload", "POST ", "POST /packages/upload", "POST /packages/upload"]);
     const { release, assets } = publishing.github.data;
     assert.equal(release.tag_name, "resort-data");
+    assert.equal(release.prerelease, true);
     assert.equal(release.make_latest, "false");
     assert.match(release.body, /don't change or delete anything[^]*OpenStreetMap contributors[^]*Open Database License/);
     assert.deepEqual(contents(publish.newData), new Map(assets.map(({ name, bytes }) => [name, bytes] as const).sort()));
