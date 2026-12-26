@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -136,3 +136,17 @@ Check these by running the job and its tests. Nothing changes in the apps.
 - **The Crans-Montana names may not match the signs.** The ways called "23 Aminona superieure" belong to a trail called "L'Arbiche", also number 23. The rule treats them like the others, and the report lists them for the maintainer to check.
 - **Order is a clue, not proof.** Across all of OpenSkiData, the relation's name came first in 1,209 of the 1,214 downhill runs where this kind of evidence could tell. That supports the rule, but isn't enough to guess "Aprili, 23 Aminona inferieure".
 - Using only the runs in the resort's own file is enough evidence for these three resorts, and avoids keeping the rest of the world's names in memory.
+
+## QA
+
+Checked on 26 December 2026 from `main` at a187a98, using debug builds with the network blocked: the Android emulator (Android 17) and the iOS Simulator (iOS 27). No real phone was used, and screen readers were checked by reading their captions or logs, not by listening.
+
+**Result: passed.** This feature changes only the data job, so there is nothing to compare between the apps.
+
+| Criterion | Result | What was checked |
+|---|---|---|
+| 1. Expected names | Pass | Built all three resorts from the source of 23 December 2026. The names match the table |
+| 2. Nothing else changes | Pass | The build changed no committed file, including every `ids.json` |
+| 3 to 6. Rules for names and IDs | Pass | The job's 170 tests pass |
+| 7. Reports | Pass | 0 changed and 1 left for Arolla, 5 and 1 for Crans-Montana, 15 and 4 for Verbier |
+| 8. Documents, packaging and CI | Pass | The two sections are explained, and CI passed for the tested code. Packaging works. It no longer warns about the three "Cœur" runs because feature 031 has since added the missing character |

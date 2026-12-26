@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-failed
 release: first
 ---
 
@@ -115,3 +115,22 @@ Core tests cover the expected route above, the order and wording of the two resu
 - The start is the exact point chosen. The app doesn't check that the user is there.
 - IDs can change when a resort is updated, so nothing about a route is stored.
 - If feature 006 merges first, its "Your location" section goes between "Selected" and "Route". Tapping its button doesn't change the route.
+
+## QA
+
+Checked on 26 December 2026 from `main` at a187a98, using debug builds with the network blocked: the Android emulator (Android 17) and the iOS Simulator (iOS 27). No real phone was used, and screen readers were checked by reading their captions or logs, not by listening.
+
+**Result: failed on criterion 4, on both.** The fix is [feature 038](038-route-behind-button.md).
+
+| Criterion | Android | iPhone | What was seen |
+|---|---|---|---|
+| 1. Opening | Pass | Pass | |
+| 2. `medran` as a start | Pass | Pass | 6 results in the right order |
+| 3. Médran 2 to Mayentzet | Pass | Pass | 8 steps. Choosing the end first gives the same |
+| 4. Route on the map | **Fail** | **Fail** | The line, markers and key are right, but the "Show my location" button hides part of the line near Mix and the top of Médran 2 |
+| 5. Other routes and messages | Pass | Pass | |
+| 6. Clear and Clear route | Pass | Pass | |
+| 7. `broken-style` and rotation | Pass | Pass | |
+| 8. Screen reader, large text, landscape | Pass | Pass | All steps are read in order. On iPhone, the first five were read by VoiceOver |
+
+Found outside these criteria: on Android, going Back out of the app loses the chosen route ([feature 039](039-back-loses-route.md)). On iPhone, turning the phone sideways can leave the end of the route out of view ([feature 042](042-small-polish.md)).

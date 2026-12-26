@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -124,3 +124,18 @@ It points to `docs/development.md`, which says where font files come from, to as
 - **MapLibre's four zooms** are the default in its [Android documentation](https://maplibre.org/maplibre-native/android/api/-map-libre%20-native%20-android/org.maplibre.android.maps/-map-libre-map/set-prefetch-zoom-delta.html), and neither app changes it. The iPhone app is assumed to do the same.
 - **A far-off place can stop a package.** A zoom 7 tile covers a few hundred kilometres, so a name outside the resort may need another font file. That is acceptable, because the phone may load that tile too.
 - **The words "Start" and "End" on a route** come from the core, not the data, and need only characters 0 to 255.
+
+## QA
+
+Checked on 26 December 2026 from `main` at a187a98, using debug builds with the network blocked: the Android emulator (Android 17) and the iOS Simulator (iOS 27). No real phone was used, and screen readers were checked by reading their captions or logs, not by listening.
+
+**Result: passed.**
+
+| Criterion | Result | What was checked |
+|---|---|---|
+| 1. Font file | Pass | Right size and hash |
+| 2. Packaging | Pass | All three resorts are made with both font files and no warning about characters |
+| 3. Missing font file | Pass | In a copy without it, Verbier fails and names "œ (U+0153)", `256-511.pbf` and the three "Cœur" runs. The last good package is unchanged and the other two resorts are made |
+| 4 to 6. Tests | Pass | The job's 170 tests pass |
+| 7. "œ" in the apps | Pass | With Combe renamed "Cœur supérieur" in builds that weren't kept, both apps draw the "œ" on the map, and searching for `coeur` finds the run. The Maestro flow passes on Android in CI, and on iPhone when run again for this check |
+| 8. Documents and CI | Pass | |

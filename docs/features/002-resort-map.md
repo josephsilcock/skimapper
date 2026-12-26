@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -106,3 +106,22 @@ Core tests cover every cell of the colour table, the order and contents of the k
 - Novice runs stay green across Europe. Some countries, including Switzerland, are usually described as having only blue, red and black, but sources disagree about Verbier. One short Verbier run is affected. The table is in one place, so a country can be corrected later.
 - Individual resorts that differ from their country's usual signs aren't handled.
 - A country that needs a scheme of its own needs an app update. Until then it uses the European colours, so new resorts still work without one.
+
+## QA
+
+Checked on 26 December 2026 from `main` at a187a98, using debug builds with the network blocked: the Android emulator (Android 17) and the iOS Simulator (iOS 27). No real phone was used, and screen readers were checked by reading their captions or logs, not by listening.
+
+**Result: passed.**
+
+| Criterion | Android | iPhone | What was seen |
+|---|---|---|---|
+| 1. Opening view | Pass | Pass | Every run and lift is in view. `no-route` opens on the same view |
+| 2. Colours | Pass | Pass | Map colours match the words in the list |
+| 3. Route over a run | Pass | Pass | Both colours show |
+| 4. Key | Pass | Pass | Right order and samples, no expert entry. Since feature 004 the key is below the Route section, and "Route" is in it only when there is a route |
+| 5. `US` and `JP` | Pass | Pass | Map, key, list, route steps and limit choices agree |
+| 6. `ZZ` | Pass | Pass | Looks the same as Verbier. The core tests pass |
+| 7. Screen reader and large text | Pass | Pass | Each key entry is read by its words, and nothing is cut off |
+| 8. Maestro flow | Pass | Pass | On Android, CI's run for pull request 26. On iPhone, run again for this check |
+
+Found while trying to break it, outside these criteria: on Android, rotating the phone loses the map's position ([feature 040](040-keep-map-position.md)), and at the largest text the credit crowds out the list ([feature 041](041-credit-at-large-text.md)).
