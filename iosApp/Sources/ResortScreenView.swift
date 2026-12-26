@@ -51,6 +51,7 @@ private struct ResortView: View {
     let resort: ResortScreenReady
     @State private var mapState: MapState
     @State private var drawn: Set<String> = []
+    @State private var isRouteBehindButton = false
     @State private var camera: MapCamera?
     @State private var search: SearchState
     @State private var location: LocationModel
@@ -162,7 +163,10 @@ private struct ResortView: View {
                 overlay: search.overlay,
                 location: location,
                 onState: { mapState = $0 },
-                onDrawn: { drawn = $0 },
+                onDrawn: { layers, isBehind in
+                    drawn = layers
+                    isRouteBehindButton = isBehind
+                },
                 onCamera: { camera = $0 }
             )
             .accessibilityElement(children: .ignore)
@@ -266,6 +270,7 @@ private struct ResortView: View {
                     loadedFrom: resort.loadedFrom,
                     state: mapState,
                     drawnLayers: drawn,
+                    isRouteBehindButton: isRouteBehindButton,
                     camera: camera,
                     networkRequests: Int32(MapNetwork.shared.requests)
                 ))

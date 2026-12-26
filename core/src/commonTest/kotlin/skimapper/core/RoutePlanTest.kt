@@ -132,6 +132,7 @@ class RoutePlanTest {
         val line = coordinates(found.features(MapSource.ROUTE).single()).map(::point)
         assertEquals(expected, line)
         assertEquals(MapArea.around(expected), found.focus.area)
+        assertEquals(84, found.focus.sideMargin)
 
         val ends = found.features(MapSource.ROUTE_ENDS)
         assertEquals(
@@ -234,12 +235,14 @@ class RoutePlanTest {
         assertEquals(found.features(MapSource.ROUTE), selected.features(MapSource.ROUTE))
         assertEquals(found.key, selected.key)
         assertNotSame(found.focus, selected.focus)
+        assertEquals(32, selected.focus.sideMargin)
 
         val cleared = selected.cleared()
         assertNull(cleared.selected)
         assertEquals(emptyList(), cleared.features(MapSource.HIGHLIGHT))
         assertSame(found.route, cleared.route)
         assertEquals(found.focus.area, cleared.focus.area)
+        assertEquals(84, cleared.focus.sideMargin)
         assertNotSame(found.focus, cleared.focus)
     }
 
@@ -275,6 +278,7 @@ class RoutePlanTest {
             assertNull(cleared.route.status)
             assertFalse(cleared.route.canClear)
             assertEquals(openingArea, cleared.focus.area)
+            assertEquals(32, cleared.focus.sideMargin)
             assertNotSame(state.focus, cleared.focus)
             assertShowsNoRoute(cleared)
         }

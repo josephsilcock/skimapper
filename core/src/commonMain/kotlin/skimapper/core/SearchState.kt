@@ -100,7 +100,7 @@ class SearchState private constructor(
     /** Stops looking at the selected run or lift. */
     fun cleared(): SearchState = with(
         selection = null,
-        focus = MapFocus(areaWithoutSelection(route)),
+        focus = focusWithoutSelection(route),
         clearing = Clearing(Wording.SELECTION_CLEARED, ElementId.SEARCH),
     )
 
@@ -108,7 +108,7 @@ class SearchState private constructor(
     fun answered(answer: RouteAnswer): SearchState {
         if (answer.request !== route.request) return this
         val answered = route.answered(answer)
-        return with(route = answered, focus = if (selection == null) MapFocus(areaWithoutSelection(answered)) else focus)
+        return with(route = answered, focus = if (selection == null) focusWithoutSelection(answered) else focus)
     }
 
     /** Changes the hardest runs that routes may use, and remembers it for the next time the app opens. */
@@ -164,11 +164,12 @@ class SearchState private constructor(
         )
     }
 
-    private fun areaWithoutSelection(route: RoutePlan): MapArea =
+    private fun focusWithoutSelection(route: RoutePlan): MapFocus =
         if (route.foundSteps.isEmpty()) {
-            source.openingArea
+            MapFocus(source.openingArea)
         } else {
-            MapArea.around(routeLine(route.foundSteps) + listOfNotNull(route.foundFrom))
+            val area = MapArea.around(routeLine(route.foundSteps) + listOfNotNull(route.foundFrom))
+            MapFocus(area, MapFocus.ROUTE_SIDE_MARGIN)
         }
 
     private fun lines(result: SearchResult): List<List<Point>> =
@@ -219,7 +220,16 @@ class Clearing internal constructor(
 class MapFocus internal constructor(
     /** To fit in view, without zooming in further than [BaseMap.CLOSEST_FOCUS_ZOOM]. */
     val area: MapArea,
-)
+    /** The space to leave at the left and right of the area, in points on iPhone and dp on Android. */
+    val sideMargin: Int = SIDE_MARGIN,
+) {
+    internal companion object {
+        const val SIDE_MARGIN = 32
+
+        /** Keeps a route and the words at its ends clear of the location button, which covers a corner of the map. */
+        const val ROUTE_SIDE_MARGIN = 84
+    }
+}
 
 /** What to draw on the map because of what the user chose. It is the same object until that changes. */
 class MapOverlay internal constructor(highlighted: List<List<Point>>, route: List<RouteStep>) {

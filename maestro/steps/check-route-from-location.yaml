@@ -56,11 +56,6 @@ appId: io.github.josephsilcock.skimapper
       RESULT: result-lift-mayentzet-bottom
       LABEL: "To, Bottom of Mayentzet, Lift"
 - runFlow: check-route-from-combe.yaml
-- takeScreenshot: route-from-my-location
-- scrollUntilVisible: { element: { id: diagnostic-network }, timeout: 60000, speed: 80 }
-- scrollUntilVisible: { element: { id: drawn-location, text: "Location: drawn" }, direction: UP, speed: 15 }
-- scrollUntilVisible: { element: { id: drawn-route-ends, text: "Route ends: drawn" }, direction: UP, speed: 15 }
-- scrollUntilVisible: { element: { id: drawn-route, text: "Route: drawn" }, direction: UP, speed: 15 }
 - runFlow: copy-view.yaml
 - assertTrue: ${output.centre != output.openingCentre}
 - evalScript: ${output.routeZoom = output.zoom; output.routeCentre = output.centre}

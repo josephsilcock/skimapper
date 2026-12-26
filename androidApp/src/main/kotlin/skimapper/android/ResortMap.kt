@@ -43,8 +43,8 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * Draws the resort, [overlay] and the user's position, and moves to [focus] each time it changes. In debug builds only,
- * [onDrawn] says which of the style's layers are drawn in the current view, and [onCamera] says where the map is each
- * time it stops moving.
+ * [onDrawn] says which of the style's layers are drawn in the current view and whether the route is behind the location
+ * button, and [onCamera] says where the map is each time it stops moving.
  */
 @Composable
 fun ResortMap(
@@ -54,7 +54,7 @@ fun ResortMap(
     location: LocationState,
     onLocation: ((LocationState) -> LocationState) -> Unit,
     onState: (MapState) -> Unit,
-    onDrawn: (Set<String>) -> Unit,
+    onDrawn: (drawnLayers: Set<String>, isRouteBehindButton: Boolean) -> Unit,
     onCamera: (MapCamera) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -87,7 +87,7 @@ fun ResortMap(
         mapView.getMapAsync { map ->
             // The map can only fit an area once it knows its own size.
             mapView.doOnLayout {
-                map.moveTo(focus.area, padding = (AREA_PADDING * it.resources.displayMetrics.density).toInt())
+                map.moveTo(focus, it.resources.displayMetrics.density)
             }
         }
     }
@@ -123,7 +123,7 @@ fun ResortMap(
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 while (true) {
                     delay(1.seconds)
-                    mapView.getMapAsync { currentOnDrawn(it.drawnLayers(mapView)) }
+                    mapView.getMapAsync { currentOnDrawn(it.drawnLayers(mapView), it.isRouteBehindButton(mapView)) }
                 }
             }
         }
@@ -131,7 +131,7 @@ fun ResortMap(
     AndroidView(factory = { mapView }, modifier = modifier)
 }
 
-private const val AREA_PADDING = 32
+private const val TOP_AND_BOTTOM_MARGIN = 32
 
 private fun MapLibreMap.show(resort: ResortScreen.Ready) {
     // The credit is always on the screen, so the map doesn't need its own.
@@ -146,8 +146,10 @@ private fun MapLibreMap.show(resort: ResortScreen.Ready) {
     }
 }
 
-private fun MapLibreMap.moveTo(area: MapArea, padding: Int) {
-    val fitted = getCameraForLatLngBounds(area.toBounds(), intArrayOf(padding, padding, padding, padding)) ?: return
+private fun MapLibreMap.moveTo(focus: MapFocus, density: Float) {
+    val side = (focus.sideMargin * density).toInt()
+    val end = (TOP_AND_BOTTOM_MARGIN * density).toInt()
+    val fitted = getCameraForLatLngBounds(focus.area.toBounds(), intArrayOf(side, end, side, end)) ?: return
     val zoom = minOf(fitted.zoom, BaseMap.CLOSEST_FOCUS_ZOOM)
     moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(fitted).zoom(zoom).build()))
 }
@@ -161,6 +163,14 @@ private fun MapLibreMap.moveTo(move: MapMove) {
 private fun MapLibreMap.drawnLayers(mapView: MapView): Set<String> {
     val view = RectF(0f, 0f, mapView.width.toFloat(), mapView.height.toFloat())
     return MapPart.allLayers.filter { queryRenderedFeatures(view, it).isNotEmpty() }.toSet()
+}
+
+private fun MapLibreMap.isRouteBehindButton(mapView: MapView): Boolean {
+    val button = LOCATION_BUTTON_CORNER * mapView.resources.displayMetrics.density
+    val right = mapView.width.toFloat()
+    val bottom = mapView.height.toFloat()
+    val corner = RectF(right - button, bottom - button, right, bottom)
+    return queryRenderedFeatures(corner, *MapPart.routeLayers.toTypedArray()).isNotEmpty()
 }
 
 private fun MapLibreMap.camera(): MapCamera? =

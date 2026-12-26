@@ -27,6 +27,7 @@ class SearchStateTest {
         assertFalse(start.isOpen)
         assertNull(start.selected)
         assertEquals(openingArea, start.focus.area)
+        assertEquals(32, start.focus.sideMargin)
         assertEquals(0, start.highlighted())
     }
 
@@ -47,6 +48,7 @@ class SearchStateTest {
         assertFalse(chosen.isOpen)
         assertEquals(ListRow("selected", "Combe", "Run, Red (intermediate)"), chosen.selected)
         assertEquals(MapArea.around(pieces.flatMap { it.line }), chosen.focus.area)
+        assertEquals(32, chosen.focus.sideMargin)
         assertEquals(3, chosen.highlighted())
 
         val lift = chosen.choose("medran 2")

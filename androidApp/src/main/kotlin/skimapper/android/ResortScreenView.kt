@@ -195,6 +195,7 @@ private fun ResortView(
 ) {
     var mapState by remember(resort) { mutableStateOf(MapState.LOADING) }
     var drawn by remember(resort) { mutableStateOf(emptySet<String>()) }
+    var isRouteBehindButton by remember(resort) { mutableStateOf(false) }
     var camera by remember(resort) { mutableStateOf<MapCamera?>(null) }
     val scope = rememberCoroutineScope()
     val result = remember { RouteResult() }
@@ -224,7 +225,10 @@ private fun ResortView(
                     location,
                     onLocation,
                     onState = { mapState = it },
-                    onDrawn = { drawn = it },
+                    onDrawn = { layers, isBehind ->
+                        drawn = layers
+                        isRouteBehindButton = isBehind
+                    },
                     onCamera = { camera = it },
                     Modifier.fillMaxSize(),
                 )
@@ -268,7 +272,11 @@ private fun ResortView(
             rows(resort.runs)
             if (BuildConfig.DEBUG) {
                 heading(Wording.DIAGNOSTICS_HEADING)
-                rows(diagnosticRows(resort.loadedFrom, mapState, drawn, camera, MapNetwork.requests))
+                rows(
+                    diagnosticRows(
+                        resort.loadedFrom, mapState, drawn, isRouteBehindButton, camera, MapNetwork.requests,
+                    ),
+                )
             }
         }
     }
