@@ -1,6 +1,6 @@
 # Development
 
-Both apps show one small resort, to [prove the stack](features/017-prove-the-stack.md). They can [search](features/003-search.md) for its runs and lifts, and [plot a route](features/004-plot-route.md) between them, within a [limit on how hard the runs are](features/005-difficulty-limits.md). They can also [show where the user is](features/006-my-location.md).
+Both apps show one small resort, to [prove the stack](features/017-prove-the-stack.md). They can [search](features/003-search.md) for its runs and lifts, and [plot a route](features/004-plot-route.md) between them, within a [limit on how hard the runs are](features/005-difficulty-limits.md). They can also [show where the user is](features/006-my-location.md), and [plot a route from there](features/026-route-from-my-location.md).
 
 ## Layout
 
@@ -104,7 +104,7 @@ gh actions-lock --no-narrow
 
 ## Debug builds
 
-The list ends with a diagnostics section, which says where the resort was loaded from, which parts of the map are drawn in the current view, how many network requests the map has tried to make, and the map's zoom and centre. Labels count as drawn only if both run names and lift names are in view, so it can say "Labels: not drawn" until you zoom in. "Route ends: drawn" means that a marker at an end of the route is in view with its label. "Highlight: drawn" means that the run or lift chosen from search is highlighted in view. "Location: drawn" means that the user's dot or the circle around it is in view. That row doesn't say where the user is, but after a tap on the location button the map's centre is their position, so check a screenshot before sharing it. Release builds don't have it, and ignore these launch options:
+The list ends with a diagnostics section, which says where the resort was loaded from, which parts of the map are drawn in the current view, how many network requests the map has tried to make, and the map's zoom and centre. Labels count as drawn only if both run names and lift names are in view, so it can say "Labels: not drawn" until you zoom in. "Route ends: drawn" means that a marker at an end of the route is in view with its label. "Highlight: drawn" means that the run or lift chosen from search is highlighted in view. "Location: drawn" means that the user's dot or the circle around it is in view. That row doesn't say where the user is, but after a tap on the location button the map's centre is their position. A route from "My location" also shows where it starts and how far away that was. So check a screenshot of either before sharing it. Release builds don't have this section, and ignore these launch options:
 
 | Option | Value | Effect |
 |---|---|---|

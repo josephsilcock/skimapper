@@ -61,3 +61,8 @@ internal fun runRow(id: String, name: String?, difficulties: List<Difficulty>, c
 }
 
 internal fun liftRow(id: String, name: String?) = ListRow(id, name ?: Wording.UNNAMED_LIFT, Wording.LIFT)
+
+/** The name and kind of the run or lift that has this [id] in the resort file. */
+internal fun ResortFile.rowOf(id: String): ListRow =
+    lifts.find { it.id == id }?.let { liftRow(it.id, it.name) }
+        ?: runs.first { it.id == id }.let { runRow(it.id, it.name, listOf(it.difficulty), country) }

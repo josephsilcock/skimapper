@@ -19,7 +19,7 @@ A skier who has stopped on the mountain wants to know where they are. Signs are 
 
 **The button.** A round button with the platform's usual location symbol sits over the bottom right corner of the map. Its label for screen readers is "Show my location". It is there whenever the map is.
 
-**Permission.** The app asks only when the user taps the button, never on opening. It asks for precise location while the app is in use. On iPhone, the prompt gives this reason: "Shows where you are on the map and the nearest run or lift. Your location stays on this iPhone."
+**Permission.** The app asks only when the user taps the button or chooses "My location" as the start of a route ([feature 026](026-route-from-my-location.md)), never on opening. It asks for precise location while the app is in use. On iPhone, the prompt gives this reason: "Shows where you are on the map and the nearest run or lift, and finds routes from there. Your location stays on this iPhone."
 
 **Tapping the button** when location is allowed:
 

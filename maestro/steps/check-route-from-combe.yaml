@@ -1,0 +1,21 @@
+# Expects a route to the bottom of Mayentzet from the user's location, part way down Combe.
+appId: io.github.josephsilcock.skimapper
+---
+- runFlow: { file: scroll-down-to.yaml, env: { ID: route-status, TEXT: "3 steps" } }
+- runFlow:
+    file: scroll-down-to.yaml
+    env:
+      ID: route-starts-at
+      TEXT: "Starts on Combe, Run, Red \\(intermediate\\), About 10 metres away when this route was found"
+- runFlow:
+    file: scroll-down-to.yaml
+    env:
+      ID: route-caution
+      TEXT: "Your location may not be exact, and the ground in between may not be safe\\. Check where you are before you set off\\."
+- assertNotVisible: { id: route-moved }
+- scrollUntilVisible: { element: { id: update-route }, speed: 15 }
+- assertVisible: "Update route"
+- runFlow: { file: scroll-down-to.yaml, env: { ID: step-1, TEXT: "1\\. Combe, Run, Red \\(intermediate\\)" } }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: step-2, TEXT: "2\\. Unnamed run, Run, Red \\(intermediate\\)" } }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: step-3, TEXT: "3\\. Walk, About 20 metres" } }
+- assertNotVisible: { id: step-4 }

@@ -62,8 +62,11 @@ private struct ResortView: View {
     @State private var startRow = RowPosition()
     /// Tells VoiceOver what was cleared.
     @State private var tellingCleared: Task<Void, Never>?
-    /// Whether the route is being found for a new limit. VoiceOver stays on the limit's button then.
-    @State private var isLimitNew = false
+    /// Whether to say the route's result even though VoiceOver isn't on it. It stays on the button after a new limit or
+    /// an update, and may have moved on if finding the user's location took a while.
+    @State private var isResultAwaited = false
+    /// Moves VoiceOver to what was chosen.
+    @State private var movingToChoice: Task<Void, Never>?
 
     init(resort: ResortScreenReady) {
         self.resort = resort
@@ -79,7 +82,7 @@ private struct ResortView: View {
                 .ignoresSafeArea(.keyboard) // Otherwise the map gets shorter while search is open.
                 .accessibilityHidden(search.isOpen)
             if search.isOpen {
-                SearchView(search: $search)
+                SearchView(search: $search, location: location.state)
             }
         }
         .task(id: search.route.request.map { ObjectIdentifier($0) }) {
@@ -87,7 +90,11 @@ private struct ResortView: View {
             guard let request = search.route.request, let answer = try? await request.find() else { return }
             search = search.answered(answer: answer)
         }
-        .onChange(of: search) { old, new in location.searchChanged(from: old, to: new) }
+        .onChange(of: search) { old, new in
+            location.searchChanged(from: old, to: new)
+            if let choice = new.choice, choice !== old.choice, choice.isMyLocation { location.show() }
+        }
+        .onChange(of: location.state) { _, state in search = search.locationChanged(location: state) }
     }
 
     private var mapAndList: some View {
@@ -118,7 +125,16 @@ private struct ResortView: View {
         .onChange(of: location.state.announcement) { _, announcement in
             guard let announcement else { return }
             location.announced()
-            AccessibilityNotification.Announcement(announcement).post()
+            Task {
+                var announcement = AttributedString(announcement)
+                if let movingToChoice {
+                    // Moving VoiceOver to a new start would cut this short, so wait until it is reading that.
+                    await movingToChoice.value
+                    try? await Task.sleep(for: .milliseconds(500))
+                    announcement.accessibilitySpeechAnnouncementPriority = .low // Waits until it has read it.
+                }
+                AccessibilityNotification.Announcement(announcement).post()
+            }
         }
     }
 
@@ -168,8 +184,8 @@ private struct ResortView: View {
                 // A new list starts at the top, where the choice or the user's location is shown.
                 .id(ListStart(choice: search.choice.map { ObjectIdentifier($0) }, taps: taps))
                 .onChange(of: search.choice) { _, choice in
-                    isLimitNew = false
-                    Task {
+                    isResultAwaited = false
+                    movingToChoice = Task {
                         // VoiceOver chooses an item of its own when search closes, so wait until it has.
                         try? await Task.sleep(for: .milliseconds(500))
                         // What was chosen can be off a small screen, and VoiceOver can only be moved to something on it.
@@ -178,6 +194,8 @@ private struct ResortView: View {
                             try? await Task.sleep(for: .milliseconds(100))
                         }
                         focused = choice?.elementId
+                        isResultAwaited = search.route.isWaitingForLocation
+                        movingToChoice = nil
                     }
                 }
                 .onChange(of: search.clearing) { _, clearing in
@@ -199,7 +217,7 @@ private struct ResortView: View {
                     }
                 }
                 .onChange(of: search.route.status) { _, status in
-                    if isLimitNew {
+                    if isResultAwaited {
                         announceResult()
                         return
                     }
@@ -210,11 +228,11 @@ private struct ResortView: View {
         }
     }
 
-    /// Says what came of a new limit, but not that the route is being found.
+    /// Says what came of a new limit or an update, but not that the route is being found.
     private func announceResult() {
         let route = search.route
         guard let status = route.status, route.request == nil else { return }
-        isLimitNew = false
+        isResultAwaited = route.isWaitingForLocation
         Task {
             // VoiceOver reads the limit's button when the menu closes, which would cut this short.
             try? await Task.sleep(for: .milliseconds(500))
@@ -272,6 +290,22 @@ private struct ResortView: View {
                     .accessibilityFocused($focused, equals: ElementId.shared.ROUTE_STATUS)
                     .id(ElementId.shared.ROUTE_STATUS)
             }
+            ForEach(search.route.notes, id: \.id) {
+                ListRowView(row: $0).fixedSize(horizontal: false, vertical: true)
+            }
+            if search.route.canUpdate {
+                Button {
+                    let old = search.route.status
+                    search = search.routeUpdated(location: location.state)
+                    isResultAwaited = true
+                    // The same words are still the answer to the tap.
+                    if search.route.status == old { announceResult() }
+                } label: {
+                    Text(Wording.shared.UPDATE_ROUTE).frame(minHeight: 44).contentShape(.rect)
+                }
+                .foregroundStyle(.tint)
+                .accessibilityIdentifier(ElementId.shared.UPDATE_ROUTE)
+            }
             if search.route.canClear {
                 Button(Wording.shared.CLEAR_ROUTE) { search = search.routeCleared() }
                     .foregroundStyle(.tint)
@@ -288,8 +322,10 @@ private struct ResortView: View {
             choices.first { $0.isCurrent }?.id
         } set: { id in
             guard let choice = choices.first(where: { $0.id == id }), !choice.isCurrent else { return }
-            search = search.limited(choice: choice)
-            isLimitNew = search.route.request != nil
+            let old = search.route.status
+            search = search.limited(choice: choice, location: location.state)
+            isResultAwaited = search.route.request != nil || search.route.isWaitingForLocation
+                || search.route.status != old
         }
         return Menu {
             Picker(search.route.limitButton.heading, selection: current) {

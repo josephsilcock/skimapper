@@ -2,7 +2,10 @@ package skimapper.core
 
 /**
  * What the user is searching for, and what they have chosen: a run or lift to look at, and the ends and limit of a
- * route. Each function returns the state after something the user does.
+ * route. Each function returns the state after something the user does. The ones that can start to find a route need the
+ * user's location as it is now.
+ *
+ * It can hold the user's position, so it must never be saved, logged or sent anywhere.
  */
 class SearchState private constructor(
     private val source: Source,
@@ -29,6 +32,12 @@ class SearchState private constructor(
     private class Source(val resort: ResortFile, val openingArea: MapArea, val limits: LimitStore) {
         val search = ResortSearch(resort)
         val finder = RouteFinder(resort)
+
+        fun results(purpose: Purpose?, text: String): List<SearchResult> = when (purpose) {
+            Purpose.START -> if (text.isEmpty()) listOf(SearchResult.MY_LOCATION) else search.findEnds(text)
+            Purpose.END -> search.findEnds(text)
+            Purpose.SELECT, null -> search.find(text)
+        }
     }
 
     internal constructor(resort: ResortFile, openingArea: MapArea, limits: LimitStore) : this(
@@ -69,19 +78,17 @@ class SearchState private constructor(
 
     fun openedForEnd(): SearchState = with(purpose = Purpose.END, clearing = null)
 
-    fun typed(text: String): SearchState = with(
-        text = text,
-        results = when (purpose) {
-            Purpose.START, Purpose.END -> source.search.findEnds(text)
-            Purpose.SELECT, null -> source.search.find(text)
-        },
-    )
+    fun typed(text: String): SearchState = with(text = text, results = source.results(purpose, text))
 
     fun cancelled(): SearchState = with(purpose = null)
 
-    fun chosen(result: SearchResult): SearchState = when (purpose) {
-        Purpose.START -> planned(route.withStart(result, source.finder), ElementId.ROUTE_START)
-        Purpose.END -> planned(route.withEnd(result, source.finder), ElementId.ROUTE_END)
+    /** If the new [choice] is the user's location, the app then does the same as for the button that shows it. */
+    fun chosen(result: SearchResult, location: LocationState): SearchState = when (purpose) {
+        Purpose.START -> {
+            val current = if (result.isMyLocation) location.chosenAsStart() else location
+            planned(route.withStart(result, source.finder, current), ElementId.ROUTE_START, result.isMyLocation)
+        }
+        Purpose.END -> planned(route.withEnd(result, source.finder, location), ElementId.ROUTE_END)
         Purpose.SELECT, null -> with(
             purpose = null,
             selection = result,
@@ -105,10 +112,27 @@ class SearchState private constructor(
     }
 
     /** Changes the hardest runs that routes may use, and remembers it for the next time the app opens. */
-    fun limited(choice: LimitChoice): SearchState {
+    fun limited(choice: LimitChoice, location: LocationState): SearchState {
         if (choice.limit == route.limit) return this
         source.limits.save(choice.limit)
-        return with(route = route.withLimit(choice.limit, source.finder))
+        return replanned(route.withLimit(choice.limit, source.finder, location))
+    }
+
+    /** Finds the route again from where the user is now. Does nothing if it is already being found. */
+    fun routeUpdated(location: LocationState): SearchState =
+        if (!route.canUpdate || route.request != null) {
+            this
+        } else {
+            replanned(route.withLimit(route.limit, source.finder, location))
+        }
+
+    /**
+     * To be called after each change to the user's location. Returns this same object unless the location is the start,
+     * and that changes what to show or means that a route can now be found.
+     */
+    fun locationChanged(location: LocationState): SearchState {
+        val changed = route.locationChanged(source.finder, location)
+        return if (changed === route) this else with(route = changed)
     }
 
     /** Empties both ends. */
@@ -118,7 +142,17 @@ class SearchState private constructor(
         clearing = Clearing(Wording.ROUTE_CLEARED, ElementId.ROUTE_START),
     )
 
-    private fun planned(route: RoutePlan, chosenEnd: String): SearchState {
+    /** Finds the route again without moving the list or the screen reader. */
+    private fun replanned(route: RoutePlan): SearchState {
+        // While a route is being found the map stays where it is, so that it moves only once.
+        val losesRoute = route.request == null && (this.route.request != null || this.route.foundSteps.isNotEmpty())
+        return with(
+            route = route,
+            focus = if (losesRoute && selection == null) MapFocus(source.openingArea) else focus,
+        )
+    }
+
+    private fun planned(route: RoutePlan, chosenEnd: String, isMyLocation: Boolean = false): SearchState {
         // While a route is being found the map stays where it is, so that it moves only once.
         val movesNow = if (route.hasBothEnds) route.request == null else selection != null
         return with(
@@ -126,12 +160,16 @@ class SearchState private constructor(
             selection = null,
             route = route,
             focus = if (movesNow) MapFocus(source.openingArea) else focus,
-            choice = Choice(if (route.hasBothEnds) ElementId.ROUTE_STATUS else chosenEnd),
+            choice = Choice(if (route.hasBothEnds) ElementId.ROUTE_STATUS else chosenEnd, isMyLocation),
         )
     }
 
     private fun areaWithoutSelection(route: RoutePlan): MapArea =
-        if (route.foundSteps.isEmpty()) source.openingArea else MapArea.around(routeLine(route.foundSteps))
+        if (route.foundSteps.isEmpty()) {
+            source.openingArea
+        } else {
+            MapArea.around(routeLine(route.foundSteps) + listOfNotNull(route.foundFrom))
+        }
 
     private fun lines(result: SearchResult): List<List<Point>> =
         source.resort.run { lifts.map { it.id to it.line } + runs.map { it.id to it.line } }
@@ -142,14 +180,14 @@ class SearchState private constructor(
     private fun with(
         purpose: Purpose? = this.purpose,
         text: String = if (purpose == this.purpose) this.text else "",
-        results: List<SearchResult> = if (purpose == this.purpose) this.results else emptyList(),
+        results: List<SearchResult> = if (purpose == this.purpose) this.results else source.results(purpose, text),
         selection: SearchResult? = this.selection,
         route: RoutePlan = this.route,
         focus: MapFocus = this.focus,
         choice: Choice? = this.choice,
         clearing: Clearing? = this.clearing,
     ): SearchState {
-        val overlay = if (selection === this.selection && route === this.route) {
+        val overlay = if (selection === this.selection && route.foundSteps === this.route.foundSteps) {
             overlay
         } else {
             MapOverlay(selection?.let(::lines).orEmpty(), route.foundSteps)
@@ -162,6 +200,8 @@ class SearchState private constructor(
 class Choice internal constructor(
     /** The identifier of the part of the screen that shows what came of it, where a screen reader should go. */
     val elementId: String,
+    /** Whether the user chose their own location. */
+    val isMyLocation: Boolean = false,
 )
 
 /** Something that the user cleared. Each is a new object, for which a screen reader is told once. */

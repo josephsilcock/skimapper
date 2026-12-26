@@ -17,7 +17,7 @@ class SearchStateTest {
     private val openingArea = MapArea.around(resort.runs.flatMap { it.line } + resort.lifts.flatMap { it.line })
     private val start = searchState(resort)
 
-    private fun SearchState.choose(text: String) = opened().typed(text).let { it.chosen(it.results.first()) }
+    private fun SearchState.choose(text: String) = opened().typed(text).let { it.chosen(it.results.first(), unknownLocation) }
 
     private fun SearchState.highlighted() =
         Json.parseToJsonElement(overlay.geoJson.getValue(MapSource.HIGHLIGHT)).jsonObject.getValue("features").jsonArray.size
@@ -90,7 +90,7 @@ class SearchStateTest {
         assertEquals("Selection cleared.", selection.announcement)
         assertEquals("search", selection.elementId)
 
-        val chosenEnd = start.openedForEnd().typed("mayentzet").let { it.chosen(it.results.first()) }
+        val chosenEnd = start.openedForEnd().typed("mayentzet").let { it.chosen(it.results.first(), unknownLocation) }
         val cleared = chosenEnd.routeCleared()
         val route = assertNotNull(cleared.clearing)
         assertEquals("Route cleared.", route.announcement)
@@ -115,7 +115,7 @@ class SearchStateTest {
 
         val cleared = start.choose("combe").cleared()
         val limit = cleared.route.limitChoices.first { !it.isCurrent }
-        assertSame(cleared.clearing, cleared.limited(limit).clearing)
+        assertSame(cleared.clearing, cleared.limited(limit, unknownLocation).clearing)
         for (opened in listOf(cleared.opened(), cleared.openedForStart(), cleared.openedForEnd())) {
             assertNull(opened.clearing)
             assertNull(opened.typed("rouge").clearing)

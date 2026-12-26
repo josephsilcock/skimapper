@@ -6,7 +6,15 @@ import kotlin.math.roundToLong
  * A named run or lift, or one end of it. [pieceIds] are the IDs in the resort file of the runs or lifts it stands for, in
  * file order. [point] is where the end is, or null for the whole run or lift.
  */
-class SearchResult internal constructor(val row: ListRow, val pieceIds: List<String>, internal val point: Point? = null)
+class SearchResult internal constructor(val row: ListRow, val pieceIds: List<String>, internal val point: Point? = null) {
+    internal val isMyLocation: Boolean get() = this === MY_LOCATION
+
+    internal companion object {
+        /** Where the user is, whether or not that is known. */
+        val MY_LOCATION =
+            SearchResult(ListRow(ElementId.RESULT_MY_LOCATION, Wording.MY_LOCATION, detail = null), pieceIds = emptyList())
+    }
+}
 
 /** Finds a resort's runs and lifts by name. The data often splits one run into pieces, which become one result. */
 internal class ResortSearch(private val resort: ResortFile) {

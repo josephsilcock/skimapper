@@ -57,6 +57,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -148,26 +151,32 @@ private fun ResortWithSearch(
 ) {
     val list = rememberLazyListState()
     val chosen = remember { Destination() }
+    val onShowLocation = followLocation(location, onLocation)
     var wasJustChosen by remember { mutableStateOf(false) }
     LaunchedEffect(search.choice) {
         if (wasJustChosen) {
-            wasJustChosen = false
             list.scrollToItem(0)
             // "Your location" can fill a small screen, and TalkBack can only be moved to something that is on it.
             if (search.selected == null) list.showRoute()
             chosen.focus.requestFocus() // Moves TalkBack there.
+            delay(500.milliseconds) // Until it has started to read that.
+            wasJustChosen = false
         }
     }
+    // Moving TalkBack would cut this short, but it waits for what is being read.
+    if (!wasJustChosen) LocationAnnouncement(location, onLocation)
     ClearingAnnouncement(search.clearing, list, chosen)
 
-    ResortView(resort, search, onSearch, location, onLocation, list, chosen)
+    ResortView(resort, search, onSearch, location, onLocation, onShowLocation, list, chosen)
     if (search.isOpen) {
         SearchView(
             search,
             onSearch,
             onChoose = {
                 wasJustChosen = true
-                onSearch(search.chosen(it))
+                val changed = search.chosen(it, location)
+                onSearch(changed)
+                if (changed.choice?.isMyLocation == true) onShowLocation()
             },
         )
     }
@@ -180,6 +189,7 @@ private fun ResortView(
     onSearch: (SearchState) -> Unit,
     location: LocationState,
     onLocation: ((LocationState) -> LocationState) -> Unit,
+    onShowLocation: () -> Unit,
     list: LazyListState,
     chosen: Destination,
 ) {
@@ -187,8 +197,8 @@ private fun ResortView(
     var drawn by remember(resort) { mutableStateOf(emptySet<String>()) }
     var camera by remember(resort) { mutableStateOf<MapCamera?>(null) }
     val scope = rememberCoroutineScope()
-    val onShowLocation = followLocation(location, onLocation)
-    LocationAnnouncement(location, onLocation)
+    val result = remember { RouteResult() }
+    RouteAnnouncement(search.route, result)
 
     // Leaves out the keyboard, which would make the map shorter while search is open.
     Column(Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
@@ -248,7 +258,7 @@ private fun ResortView(
                 }
             }
             // One item, because TalkBack can only be moved to something in an item that is on the screen.
-            item { RouteChoices(search, onSearch, chosen) }
+            item { RouteChoices(search, onSearch, location, chosen, result) }
             rows(search.route.steps)
             heading(Wording.KEY_HEADING)
             item { Key(search.key) }
@@ -293,6 +303,38 @@ private fun ClearingAnnouncement(clearing: Clearing?, list: LazyListState, contr
     }
 }
 
+/** What TalkBack still has to say about the route. The list forgets what its items remember when they scroll away. */
+private class RouteResult {
+    /**
+     * TalkBack misses a result that arrives while the menu is closing, so it gets it once it is back on the button. It
+     * also stays silent if updating the route gives the same words again, unless they have been away for a moment.
+     */
+    var isHeld by mutableStateOf(false)
+
+    /** The app is waiting for the user's location, or finding the route now that it has it. */
+    var isAwaited = false
+    var statusPlace: LayoutCoordinates? = null
+}
+
+/** Says the route's result if the status is out of view, because TalkBack ignores a live region there. */
+@Composable
+private fun RouteAnnouncement(route: RoutePlan, result: RouteResult) {
+    val isMenuClosed = LocalWindowInfo.current.isWindowFocused
+    val view = LocalView.current
+    LaunchedEffect(result.isHeld, isMenuClosed, route) {
+        if (route.isWaitingForLocation) result.isAwaited = true
+        if (!route.canUpdate) result.isAwaited = false // The route was cleared, or has another start.
+        val isNews = result.isHeld || (result.isAwaited && !route.isWaitingForLocation)
+        if (!isNews || !isMenuClosed || route.request != null) return@LaunchedEffect
+        delay(500.milliseconds)
+        result.isHeld = false
+        result.isAwaited = route.isWaitingForLocation
+        val isInView = result.statusPlace?.let { it.isAttached && !it.boundsInWindow().isEmpty } ?: false
+        @Suppress("DEPRECATION")
+        if (!isInView) route.status?.let(view::announceForAccessibility)
+    }
+}
+
 /** Lets [chosen] move TalkBack to the element with this [id], if it is where the last choice or clearing leads. */
 private fun Modifier.takesFocus(chosen: Destination, search: SearchState, id: String): Modifier =
     if ((search.clearing?.elementId ?: search.choice?.elementId) == id) {
@@ -326,17 +368,14 @@ private fun SelectedSection(
 }
 
 @Composable
-private fun RouteChoices(search: SearchState, onSearch: (SearchState) -> Unit, chosen: Destination) {
+private fun RouteChoices(
+    search: SearchState,
+    onSearch: (SearchState) -> Unit,
+    location: LocationState,
+    chosen: Destination,
+    result: RouteResult,
+) {
     val route = search.route
-    // TalkBack misses a result that arrives while the menu is closing, so it gets it once it is back on the button.
-    var isResultHeld by remember { mutableStateOf(false) }
-    val isMenuClosed = LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(isResultHeld, isMenuClosed, route.request) {
-        if (isResultHeld && isMenuClosed && route.request == null) {
-            delay(500.milliseconds)
-            isResultHeld = false
-        }
-    }
 
     Column {
         Heading(Wording.ROUTE_HEADING)
@@ -347,21 +386,32 @@ private fun RouteChoices(search: SearchState, onSearch: (SearchState) -> Unit, c
             onSearch(search.openedForEnd())
         }
         LimitPicker(route) {
-            isResultHeld = true
-            onSearch(search.limited(it))
+            result.isHeld = true
+            onSearch(search.limited(it, location))
         }
         route.status?.let {
             Text(
                 it,
                 Modifier
                     .takesFocus(chosen, search, ElementId.ROUTE_STATUS)
+                    .onGloballyPositioned { place -> result.statusPlace = place }
                     .clearAndSetSemantics {
                         testTag = ElementId.ROUTE_STATUS
                         liveRegion = LiveRegionMode.Polite
-                        contentDescription = if (isResultHeld) "" else it
+                        contentDescription = if (result.isHeld) "" else it
                     }
                     .padding(16.dp, 8.dp),
             )
+        }
+        for (note in route.notes) ListRowView(note)
+        if (route.canUpdate) {
+            TextButton(
+                {
+                    result.isHeld = true
+                    onSearch(search.routeUpdated(location))
+                },
+                Modifier.padding(start = 4.dp).testTag(ElementId.UPDATE_ROUTE),
+            ) { Text(Wording.UPDATE_ROUTE) }
         }
         if (route.canClear) {
             TextButton(

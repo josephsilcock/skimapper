@@ -45,26 +45,29 @@ class ResortViewModel(private val loader: ResortLoader) : ViewModel() {
 
     /** Also finds the route if [changed] needs a new one. */
     fun change(changed: SearchState) {
+        val shown = search ?: (screen as? ResortScreen.Ready)?.search
         val request = changed.route.request
         val isNew = request !== search?.route?.request
-        show(changed)
+        search = changed
         if (isNew) {
             finding?.cancel()
             finding = request?.let {
                 viewModelScope.launch {
                     val answer = it.find()
-                    search?.let { show(it.answered(answer)) }
+                    search?.let { change(it.answered(answer)) }
                 }
             }
         }
-    }
-    fun updateLocation(change: (LocationState) -> LocationState) {
-        location = location?.let(change)
+        if (shown != null) updateLocation { it.searchChanged(shown, changed) }
     }
 
-    private fun show(changed: SearchState) {
-        val shown = search ?: (screen as? ResortScreen.Ready)?.search
-        if (shown != null) updateLocation { it.searchChanged(shown, changed) }
-        search = changed
+    /** Also changes the route if it starts from the user's location. */
+    fun updateLocation(change: (LocationState) -> LocationState) {
+        val changed = location?.let(change) ?: return
+        location = changed
+        search?.let {
+            val located = it.locationChanged(changed)
+            if (located !== it) change(located)
+        }
     }
 }
