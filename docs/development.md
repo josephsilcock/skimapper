@@ -431,8 +431,6 @@ npm run check-site -- --site /path/to/site --address http://127.0.0.1:8787 --wai
 
 ### Publish
 
-**These steps haven't been tried yet.** The first two publishes will check them, including the token's role and the rollback. Remove this note once criteria 7 and 8 of [feature 029](features/029-publish-resorts.md#acceptance-criteria) pass.
-
 The [publish workflow](../.github/workflows/publish.yml) builds the resorts from the settings on `main`, makes their packages and puts them online. It starts only when you start it, and changes nothing until you approve it. You don't need to install or sign in to anything on a computer.
 
 1. **Prepare** gets back every version published before and its data. It builds the resorts that are new or whose settings have changed, stops if any IDs are uncertain, makes the packages, and writes a summary for you to read. It cuts a new base map only if a resort has none online, if its area has changed, or if you ask. It contacts OpenSkiData only if it has to build something, and never more than once a day.
@@ -443,33 +441,6 @@ Every published version is kept in this repository's `resort-packages` release, 
 The workflow compares only the resorts. If nothing in the list would change, it doesn't deploy or keep anything, even if a resort was built or the Worker's own code has changed. The new settings aren't kept either in that case, such as when only the wording of a `reason` changed. So each later run builds that resort again, from source files up to 24 hours old, until its package changes.
 
 As a second copy, each run that gets as far as its summary saves every data archive in its `resort-data` artifact for 90 days.
-
-#### Move the existing data
-
-**You do this once, just before merging [feature 035](features/035-resort-data-out-of-git.md).** It moves the ID lists that were in Git into the `resort-data` release.
-
-1. Check that feature 029's second publish and rollback test are finished, and that the version you want is live.
-2. On a computer, with Node.js 26, check out the branch `feature/035`, then run this at the top of the repository:
-
-   ```sh
-   (
-   set -e
-   git fetch origin main
-   folder=$(mktemp -d)
-   mkdir "$folder/old"
-   git archive origin/main resort-data | tar -x -C "$folder/old"
-   cd server
-   npm ci
-   npm run pack-data -- --data "$folder/old/resort-data" --output "$folder/archives"
-   )
-   ```
-
-   It only reads what is online, and prints where it put the three archives and the text for step 3. It refuses if a `resort.json` isn't identical to the live one, or if an ID list lacks any of its IDs. If the live version was built from an older commit, use that commit in place of `origin/main`.
-3. On GitHub, go to **Releases > Draft a new release**. Create the tag `resort-data` on `main`, enter the title `Resort data`, attach the three archives, and paste in the text that the command printed. Clear **Set as the latest release**, then select **Publish release**.
-4. Merge the pull request.
-5. Start the publish workflow with no options. It should restore everything, build nothing and say that there is nothing to publish.
-
-If someone publishes with the old workflow between steps 2 and 4, delete the archives from the new release and repeat steps 2 and 3. If you forget these steps, the first run stops and changes nothing, because the live versions have no data archives. Don't run old workflow runs again after merging, because they use the old code.
 
 #### Set up publishing
 
@@ -556,7 +527,7 @@ If an archive in the `resort-data` release is damaged or missing, put a good cop
 
 1. On GitHub, go to **Actions > Publish resorts** and open the newest run that has a `resort-data` artifact under **Artifacts**. Download it and unzip it. The archives are in `kept/` and `new/`. One in `new/` was added to the release only if that run was approved and got as far as keeping it.
 2. Find the archive with the name that the message gives. If a live version has no archive, the message can't give the last 16 digits, so look for the resort and version. Don't unpack it or rename it, because its name has a checksum of its contents.
-3. Edit the `resort-data` release. Delete the damaged archive, if there is one, attach the good one, and select **Update release**. If the whole release is gone, make it again as in step 3 of [Move the existing data](#move-the-existing-data), with every archive from `kept/`, and from `new/` if that run was published. Attach them in the order given below. The release's title and text are in `DATA` in `server/publish/release.ts`.
+3. Edit the `resort-data` release. Delete the damaged archive, if there is one, attach the good one, and select **Update release**. If the whole release is gone, go to **Releases > Draft a new release** and make it again with the tag `resort-data`, and every archive from `kept/`, and from `new/` if that run was published. Attach them in the order given below. The release's title and text are in `DATA` in `server/publish/release.ts`. Clear **Set as the latest release**, then select **Publish release**.
 4. Start a new run. It checks every archive before it builds anything.
 
 The workflow tells which archive is newest by when it was attached. That matters only for a resort that isn't live, or a version with several archives. For those, replace every later one for that resort too, in order: check that you have it from the artifact, then delete it from the release and attach it again.
@@ -566,7 +537,20 @@ To find the order, open the run that the artifact came from, and the log of its 
 If no artifact has the archive any more:
 
 - A damaged one that isn't for a live version can be deleted, but only if another kept list has all its IDs.
-- For the first three resorts, Git's history has the first lists. `git log --all -- resort-data/verbier/ids.json` finds the commits. If one has the files of the live versions, use it in place of `origin/main` in step 2 of [Move the existing data](#move-the-existing-data), on `main` instead of the feature's branch. That extracts the files with `git archive <commit> resort-data` and runs `npm run pack-data` on them. Then attach only the archive that is missing. The command refuses if any live resort has been published since from newer files. If it does, ask for help, as below.
+- For the first three resorts, Git's history has the files of the last versions published on 26 December 2026. On a computer, with Node.js 26, run this at the top of the repository:
+
+  ```sh
+  (
+  set -e
+  folder=$(mktemp -d)
+  git archive a187a98 resort-data | tar -x -C "$folder"
+  cd server
+  npm ci
+  npm run pack-data -- --data "$folder/resort-data" --output "$folder/archives"
+  )
+  ```
+
+  It only reads what is online, and prints where it put the archives. Attach only the one that is missing. Its last 16 digits differ from the original's, because the source files have an earlier date, but the IDs are the same. It refuses if any live resort has been published since from newer files. If it does, ask for help, as below.
 - Otherwise, ask for help before publishing again. Don't start a new list.
 
 #### Undo a publish
