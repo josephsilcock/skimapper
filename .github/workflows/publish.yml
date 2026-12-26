@@ -1,7 +1,11 @@
 name: Publish resorts
 
-# Only ever started by hand. docs/development.md says how, and what to set up first.
+# Started by the schedule, which does nothing unless the variable AUTOMATIC_UPDATES is on, or by hand, which always waits for
+# approval. docs/development.md says how each works, and what to set up first.
 on:
+  schedule:
+    # Wednesdays at 03:17 UTC.
+    - cron: "17 3 * * 3"
   workflow_dispatch:
     inputs:
       base_map_date:
@@ -16,6 +20,10 @@ on:
         description: Build every resort again, for newer source data or a change to the resort job
         type: boolean
         default: false
+      resorts:
+        description: IDs of resorts to build again, with spaces between them, such as one that was held back
+        type: string
+        default: ""
       first_publish:
         description: Nothing has been published yet
         type: boolean
@@ -27,6 +35,8 @@ permissions:
 concurrency:
   group: publish
   cancel-in-progress: false
+  # Otherwise a new run would cancel one that is waiting.
+  queue: max
 
 defaults:
   run:
@@ -36,16 +46,19 @@ defaults:
 env:
   ADDRESS: https://skimapper.skimapper-app.workers.dev
   NODE_VERSION: 26.13.1
+  # Also true when someone runs a scheduled run again.
+  AUTOMATIC: ${{ github.event_name == 'schedule' }}
 
 jobs:
   prepare:
     name: Prepare
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || vars.AUTOMATIC_UPDATES == 'on')
     runs-on: ubuntu-24.04
     # Downloading OpenSkiData's files may take 30 minutes.
     timeout-minutes: 60
     outputs:
       changed: ${{ steps.finish.outputs.changed }}
+      held_back: ${{ steps.finish.outputs.held_back }}
     env:
       # The jar that Gradle publishes for the version in gradle-wrapper.properties.
       GRADLE_WRAPPER_SHA256: 3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98
@@ -53,7 +66,20 @@ jobs:
       PMTILES_SHA256: 3ed7dbf4ec2e6dfe5e25b6f70d1ffc932729f93c86db353bf514dd71010a312f
       BASE_MAP_DATE: ${{ inputs.base_map_date }}
       SOURCE: resort-data/.source
+      # In an automatic run, one resort that can't be made doesn't stop the others.
+      HOLD_BACK: ${{ github.event_name == 'schedule' && '--hold-back' || '' }}
     steps:
+      # The job's condition ignores capitals, and only "on" itself counts.
+      - name: Check that automatic updates are on
+        if: github.event_name == 'schedule'
+        env:
+          AUTOMATIC_UPDATES: ${{ vars.AUTOMATIC_UPDATES }}
+        run: |
+          if [ "$AUTOMATIC_UPDATES" != on ]; then
+            echo "::error::The variable AUTOMATIC_UPDATES must be exactly on, in lower case, or off. This job did nothing."
+            exit 1
+          fi
+
       - name: Check the date
         run: |
           if [[ ! "$BASE_MAP_DATE" =~ ^([0-9]{8})?$ ]]; then
@@ -84,10 +110,12 @@ jobs:
           BUILD_ALL: ${{ inputs.build_all }}
           FIRST_PUBLISH: ${{ inputs.first_publish }}
           RECUT_ALL: ${{ inputs.recut_all }}
+          RESORTS: ${{ inputs.resorts }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           node server/publish/publish.ts restore --folder "$RUNNER_TEMP/publish" --address "$ADDRESS" \
-            --first-publish "$FIRST_PUBLISH" --recut-all "$RECUT_ALL" --build-all "$BUILD_ALL"
+            --first-publish "$FIRST_PUBLISH" --recut-all "$RECUT_ALL" --build-all "$BUILD_ALL" \
+            --resorts="$RESORTS" --automatic "$AUTOMATIC"
 
       # OpenSkiData allows one automated download a day. The cache holds its files and when the last attempt was made.
       - name: Get the last download of OpenSkiData's files
@@ -121,14 +149,17 @@ jobs:
           token=$(openssl rand -hex 16)
           echo "::stop-commands::$token"
           status=0
-          ./gradlew :resortJob:run --args="build $BUILD" || status=$?
+          ./gradlew :resortJob:run --args="build $BUILD --results $RUNNER_TEMP/publish/build-outcomes.json $HOLD_BACK" || status=$?
           echo "::$token::"
           exit "$status"
 
       - name: Check that no resort has uncertain IDs
+        # An automatic run holds those resorts back instead.
+        if: github.event_name != 'schedule'
         run: node server/publish/publish.ts check-ids
 
       - name: Cut the base maps that are needed
+        if: github.event_name != 'schedule'
         run: |
           options=""
           if [ -n "$BASE_MAP_DATE" ]; then
@@ -142,11 +173,17 @@ jobs:
           ./gradlew :resortJob:run --args="base-map --if-needed $options"
 
       - name: Make the packages
-        run: ./gradlew :resortJob:run --args="package"
+        run: |
+          token=$(openssl rand -hex 16)
+          echo "::stop-commands::$token"
+          status=0
+          ./gradlew :resortJob:run --args="package --results $RUNNER_TEMP/publish/package-outcomes.json $HOLD_BACK" || status=$?
+          echo "::$token::"
+          exit "$status"
 
       - name: Prepare the site and the data archives
         id: finish
-        run: node server/publish/publish.ts finish --folder "$RUNNER_TEMP/publish"
+        run: node server/publish/publish.ts finish --folder "$RUNNER_TEMP/publish" --automatic "$AUTOMATIC"
 
       # A second copy of the ID lists, in case the release is ever lost.
       - name: Save every data archive, and the reports of what was built
@@ -174,18 +211,19 @@ jobs:
   publish:
     name: Publish
     needs: prepare
-    if: github.ref == 'refs/heads/main' && needs.prepare.outputs.changed == 'true'
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || vars.AUTOMATIC_UPDATES == 'on') && needs.prepare.outputs.changed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    # Waits for the maintainer's approval.
+    # Only production waits for the maintainer's approval.
     environment:
-      name: production
+      name: ${{ github.event_name == 'schedule' && 'production-automatic' || 'production' }}
       url: https://skimapper.skimapper-app.workers.dev/v1/resorts.json
     permissions:
       contents: write
     env:
       WRANGLER_SEND_METRICS: false
       WRANGLER_HIDE_BANNER: true
+      ENVIRONMENT: ${{ github.event_name == 'schedule' && 'production-automatic' || 'production' }}
     steps:
       # GitHub makes a missing environment with no approval rule, so this also stops a run from before the setup.
       - name: Check the Cloudflare settings
@@ -195,7 +233,18 @@ jobs:
           HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
         run: |
           if [ "$HAS_TOKEN" != true ] || [ "$HAS_ACCOUNT" != true ]; then
-            echo "::error::The production environment needs the secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. This attempt changed nothing online."
+            echo "::error::The $ENVIRONMENT environment needs the secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. This attempt changed nothing online."
+            exit 1
+          fi
+
+      # The job's condition ignores capitals, and only "on" itself counts.
+      - name: Check that automatic updates are on
+        if: github.event_name == 'schedule'
+        env:
+          AUTOMATIC_UPDATES: ${{ vars.AUTOMATIC_UPDATES }}
+        run: |
+          if [ "$AUTOMATIC_UPDATES" != on ]; then
+            echo "::error::The variable AUTOMATIC_UPDATES must be exactly on, in lower case, or off. This job did nothing."
             exit 1
           fi
 
@@ -212,7 +261,7 @@ jobs:
         working-directory: server
         run: npm ci
 
-      - name: Get what was approved
+      - name: Get what was prepared
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: publish
@@ -269,7 +318,7 @@ jobs:
         id: check-list
         run: node server/publish/check-site.ts --site "$RUNNER_TEMP/publish/site" --address "$ADDRESS"
 
-      # Only when the new list is live and right. It deletes only what the summary named before the approval.
+      # Only when the new list is live and right. It deletes only what the summary named.
       - name: Delete old versions
         id: delete
         env:
@@ -281,3 +330,19 @@ jobs:
         env:
           STEPS: ${{ toJSON(steps) }}
         run: node server/publish/publish.ts explain-failure
+
+  held-back:
+    name: Say what was held back
+    needs: [prepare, publish]
+    if: ${{ !cancelled() && github.event_name == 'schedule' && needs.prepare.outputs.held_back != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      # GitHub emails the maintainer only if the run fails.
+      - name: Fail on purpose, so that the maintainer is told
+        env:
+          HELD_BACK: ${{ needs.prepare.outputs.held_back }}
+        run: |
+          echo "::error::Held back: $HELD_BACK. The run's summary says why and what to do. The other resorts aren't affected."
+          exit 1

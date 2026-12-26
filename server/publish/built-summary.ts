@@ -8,6 +8,8 @@ export interface BuiltResort {
   /** The runs and lifts in the live version, or null if the resort isn't live. */
   live: NamedItem[] | null;
   report: string;
+  /** The build failed its checks, so [runs] and [lifts] are empty. */
+  failed?: boolean;
 }
 
 /** Returns the runs and lifts that a built resort has and the live version doesn't, and the other way round. */
@@ -34,6 +36,9 @@ export function describeChanges(built: BuiltResort): string {
 export function describeBuilt(resorts: BuiltResort[], limit: number): string {
   if (resorts.length === 0) return "**Built:** none.";
   const parts = resorts.map((resort) => {
+    if (resort.failed) {
+      return { heading: `### ${resort.id}\n\n${resort.reason}. The build failed its checks.`, changes: "", report: fold("Full report", resort.report, false) };
+    }
     const { added, removed } = changesIn(resort);
     const compared = resort.live === null
       ? "It isn't live, so all of them are added."
@@ -59,7 +64,7 @@ export function describeBuilt(resorts: BuiltResort[], limit: number): string {
     }
   }
   return [
-    `**Built:** ${resorts.length}.`,
+    `**Built:** ${resorts.filter(({ failed }) => !failed).length}.`,
     ...(missing.length === 0 ? [] : [
       `**Too long for this summary:** ${missing.join(", ")}. Read them in \`reports\` in this run's \`resort-data\` artifact.`,
     ]),

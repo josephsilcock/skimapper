@@ -46,15 +46,16 @@ internal class Packager(
 ) {
     private val packages = data.resolve(".packages")
 
-    /** Makes the package of one resort, or of all of them if [id] is null. */
-    fun make(id: String?) {
-        val failed = mutableListOf<String>()
-        for (resort in chosenResorts(data, id)) {
+    /** Makes the package of one resort, or of all of them if [id] is null, and returns what happened to each. */
+    fun make(id: String?): Map<String, Outcome> {
+        val chosen = chosenResorts(data, id)
+        val failed = mutableMapOf<String, Failure>()
+        for (resort in chosen) {
             tryResort(resort, failed, print) {
                 explainingFileProblems { makeOne(resort) }
             }
         }
-        if (failed.isNotEmpty()) throw JobException("Not packaged: ${failed.joinToString()}")
+        return chosen.associateWith { Outcome(failed[it], findings = emptyList(), report = null) }
     }
 
     /**
@@ -86,7 +87,7 @@ internal class Packager(
     private fun explainingFileProblems(action: () -> Unit) = try {
         action()
     } catch (error: IOException) {
-        throw JobException("A file can't be read or written: ${error::class.simpleName}, ${error.message}", error)
+        throw FaultException("A file can't be read or written: ${error::class.simpleName}, ${error.message}", error)
     }
 
     /** What differs between packages, how to get each part again, and a check that the base map is the right one. */

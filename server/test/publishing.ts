@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { copyFileSync, cpSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Build } from "../publish/data-archives.ts";
+import type { Outcome } from "../publish/outcomes.ts";
 import { deleteOld, finish, keep, Publish, restore, whichListIsLive } from "../publish/publish.ts";
 import { DATA, PACKAGES, Release, type Repository } from "../publish/release.ts";
 import { listen, madeUp, PretendSite, Workspace, write } from "./support.ts";
@@ -99,6 +100,9 @@ export class Publishing {
   /** The resorts that the last run had to build. */
   builds: Build[] = [];
   runs = 0;
+  /** What the resort job says about the resorts where something went wrong or looks wrong. */
+  outcomes: Record<string, Partial<Outcome>> = {};
+  packageFailures: Record<string, string> = {};
   /** What the last delete step printed. */
   deleted: string[] = [];
 
@@ -142,10 +146,11 @@ export class Publishing {
   }
 
   /** Starts a run, without building anything. */
-  async start({ firstPublish = false, recutAll = false, buildAll = false } = {}): Promise<Publish> {
+  async start({ firstPublish = false, recutAll = false, buildAll = false, resorts = "", automatic = false } = {}): Promise<Publish> {
     const publish = this.newFolder();
     const options = {
       data: this.workspace.folders.data, baseMaps: this.baseMaps, address: this.online.address, firstPublish, recutAll, buildAll,
+      resorts, automatic,
     };
     this.builds = await restore(publish, ...await this.releases(), options, (line) => this.output.push(line));
     return publish;
@@ -166,9 +171,24 @@ export class Publishing {
     return publish;
   }
 
-  finish(publish: Publish) {
+  finish(publish: Publish, automatic = false) {
     const { data, packages } = this.workspace.folders;
-    return finish(publish, { data, packages }, () => {});
+    this.writeOutcomes(publish);
+    return finish(publish, { data, packages, automatic }, (line) => this.output.push(line));
+  }
+
+  /** Writes what the resort job says about each resort that had to be built. */
+  writeOutcomes(publish: Publish): void {
+    const builds = this.builds.map(({ id }) => {
+      const report = existsSync(this.file(id, "report.txt")) ? this.read(id, "report.txt") : null;
+      return [id, { failure: null, findings: [], report, ...this.outcomes[id] }];
+    });
+    const packages = this.builds.map(({ id }) => {
+      const message = this.packageFailures[id];
+      return [id, { failure: message === undefined ? null : { message }, findings: [], report: null }];
+    });
+    write(publish.buildOutcomes, JSON.stringify(Object.fromEntries(builds)));
+    write(publish.packageOutcomes, JSON.stringify(Object.fromEntries(packages)));
   }
 
   /**

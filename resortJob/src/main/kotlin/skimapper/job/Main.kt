@@ -20,10 +20,16 @@ private const val USAGE = """Usage:
                       Make and check the package that the apps include, from a published one. Their builds run this
 Options:
   --source <folder>   Where the downloaded files are kept. The default is resort-data/.source
-  --base-maps <folder> Where the base maps are kept. The default is resort-data/.base-maps"""
+  --base-maps <folder> Where the base maps are kept. The default is resort-data/.base-maps
+  --results <file>    For build and package: write what happened to each resort to this file
+  --hold-back         With --results: a resort whose data or settings are
+                      at fault is only written there, and isn't an error"""
 
 /** A problem to explain to the person running the job, without a stack trace. */
-internal class JobException(message: String, cause: Throwable? = null) : Exception(message, cause)
+internal open class JobException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/** A problem that isn't with one resort's source data or settings, so `--hold-back` doesn't allow it. */
+internal class FaultException(message: String, cause: Throwable? = null) : JobException(message, cause)
 
 fun main(arguments: Array<String>) {
     val server = URI("https://tiles.openskimap.org/geojson/")
@@ -51,7 +57,10 @@ internal fun runJob(
         val source = option("--source")?.let(::Path) ?: data.resolve(".source")
         val tool = option("--pmtiles")
         val date = option("--date")
+        val results = option("--results")?.let(::Path)
         val ifNeeded = words.remove("--if-needed")
+        val holdBack = words.remove("--hold-back")
+        if (holdBack && results == null) throw JobException(USAGE)
         val baseMaps = BaseMaps(data, option("--base-maps")?.let(::Path), print)
         val downloads = Downloads(source, server, clock, print = print)
         when {
@@ -59,11 +68,12 @@ internal fun runJob(
             words.firstOrNull() == "base-map" && words.size <= 2 && ifNeeded ->
                 baseMaps.cutNeeded(words.getOrNull(1), tool?.let(::Path), date)
             ifNeeded -> throw JobException(USAGE)
-            words.firstOrNull() == "build" -> Builder(data, downloads, print).build(words.drop(1))
+            words.firstOrNull() == "build" ->
+                finish(Builder(data, downloads, print).build(words.drop(1)), "Not built", results, holdBack)
             words.firstOrNull() == "base-map" && words.size <= 2 && tool != null && date != null ->
                 baseMaps.cut(words.getOrNull(1), Path(tool), date)
             words.firstOrNull() == "package" && words.size <= 2 ->
-                Packager(data, shared, baseMaps, print).make(words.getOrNull(1))
+                finish(Packager(data, shared, baseMaps, print).make(words.getOrNull(1)), "Not packaged", results, holdBack)
             words.firstOrNull() == "app-package" && words.size == 3 ->
                 Packager(data, shared, baseMaps, print).makeForApps(Path(words[1]), Path(words[2]))
             else -> throw JobException(USAGE)

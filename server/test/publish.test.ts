@@ -353,6 +353,10 @@ test("a failure says which step it was and what is live", () => {
   ] as const) {
     const text = explainFailure(steps as any);
     assert.ok(text.includes(`The step that failed: ${step}`) && text.includes(live), text);
+    if (live === "The new list is live") {
+      const off = text.indexOf("If automatic updates are on, first set the variable `AUTOMATIC_UPDATES` to `off`");
+      assert.ok(off !== -1 && off < text.indexOf("in Cloudflare"), text);
+    }
     if (step !== "Delete old versions") continue;
     for (const part of [
       "The new list is live and passed its checks", "Some old versions may be left", "they do no harm", "**Re-run failed jobs**",
@@ -413,6 +417,10 @@ test("the command gives GitHub Actions its results, and exits with an error if i
   assert.equal(await run("restore", ...address), 1);
   assert.match(readFileSync(summary, "utf8"), /^## Stopped\n\nThe live resort list can't be used/);
   assert.equal(await run("restore", ...address, "--first-publish", "true"), 0);
+  assert.equal(await run("finish"), 1);
+  assert.match(readFileSync(summary, "utf8"), /what the resort job found isn't known/);
+  publishing.builds = [{ id: "one", reason: "" }];
+  publishing.writeOutcomes(new Publish(folder));
   assert.equal(await run("finish"), 0);
   assert.match(readFileSync(summary, "utf8"), /## Ready to publish/);
   assert.equal(await run("check-live", ...address), 0);
@@ -434,7 +442,16 @@ test("the command gives GitHub Actions its results, and exits with an error if i
   write(output, "");
   assert.equal(await run("restore", ...again("same"), "--build-all", "false"), 0);
   assert.equal(await run("restore", ...again("all"), "--build-all", "true"), 0);
-  assert.equal(readFileSync(output, "utf8"), "build=\nbuild=one\n");
+  assert.equal(await run("restore", ...again("chosen"), "--resorts=one"), 0);
+  assert.equal(await run("restore", ...again("unknown"), "--resorts=--one"), 1);
+  assert.equal(await run("restore", ...again("automatic"), "--automatic", "true", "--resorts="), 0);
+  assert.equal(readFileSync(output, "utf8"), "build=\nbuild=one\nbuild=one\nbuild=one\n");
+  const automatic = new Publish(join(publishing.workspace.parent, "automatic"));
+  publishing.outcomes.one = { failure: { message: "No lifts" } };
+  publishing.writeOutcomes(automatic);
+  write(output, "");
+  assert.equal(await run("finish", ...again("automatic").slice(2, 4), "--automatic", "true"), 0);
+  assert.equal(readFileSync(output, "utf8"), "held_back=one\nchanged=false\n");
 
   const deployOutput = join(publishing.workspace.parent, "deploy.txt");
   write(deployOutput, "✘ [ERROR] A request failed.\n👋 You are logged in with the account Someone@example.com's Account.\n");
