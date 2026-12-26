@@ -133,7 +133,7 @@ export async function filesToKeep(folder: string): Promise<Map<string, Buffer>> 
 }
 
 /** Stops if an ID could be lost: every ID in [resort], and in every list that was kept for it, must be in [added]. */
-export function checkNothingIsLost(added: DataArchive, resort: Uint8Array, kept: DataArchive[]): void {
+export function checkNothingIsLost(added: Pick<DataArchive, "resort" | "ids">, resort: Uint8Array, kept: DataArchive[]): void {
   const missing = missingIds(added.ids, resort, kept.filter((archive) => archive.resort === added.resort).map((archive) => archive.ids));
   if (missing.length === 0) return;
   throw new SiteError([
@@ -160,13 +160,15 @@ export interface PrepareOptions {
   /** Returns the `resort.json` of a version, or null if its package wasn't kept. */
   resortFile: (id: string, version: string) => Promise<Buffer | null>;
   buildAll?: boolean;
+  /** Resorts to build even if nothing about them has changed. */
+  chosen?: string[];
 }
 
 /**
  * Writes the files that each resort starts from, and returns the resorts to build and why. A new resort's folder is left
  * alone. If any resort can't be started, it throws before it writes anything.
  */
-export async function prepareData({ data, ids, listed, kept, packaged, resortFile, buildAll }: PrepareOptions): Promise<Build[]> {
+export async function prepareData({ data, ids, listed, kept, packaged, resortFile, buildAll, chosen }: PrepareOptions): Promise<Build[]> {
   const builds: Build[] = [];
   const ready: { id: string; start: StartingPoint; resort: Buffer | null }[] = [];
   const problems: string[] = [];
@@ -187,6 +189,7 @@ export async function prepareData({ data, ids, listed, kept, packaged, resortFil
     ready.push({ id, start, resort });
     if (buildAll) builds.push({ id, reason: "Every resort was to be built" });
     else if (!start.settings.equals(await readFile(join(data, id, "settings.json")))) builds.push({ id, reason: "Its settings have changed" });
+    else if (chosen?.includes(id)) builds.push({ id, reason: "It was named in resorts" });
     else if (resort === null) builds.push({ id, reason: "An earlier publish stopped before it kept the package" });
   }
   if (problems.length > 0) throw new SiteError([...new Set(problems)]);

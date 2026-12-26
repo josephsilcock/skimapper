@@ -6,11 +6,15 @@ const TITLE = "Uncertain, so given a new ID: ";
 const PLACE = String.raw`((?:run|lift)-[0-9a-f]{12}), (.*), starts at (-?[\d.E-]+), (-?[\d.E-]+)`;
 const PAIR = new RegExp(String.raw`^${PLACE}\. It may be ${PLACE}$`);
 
-/** Returns the lines of a resort's report that list a pair, or null if the report has no such section. */
+/** Returns the lines of a resort's report that list a pair, or null if there is no report or it has no such section. */
 export async function uncertainPairs(data: string, id: string): Promise<string[] | null> {
   const file = join(data, id, "report.txt");
-  if (!existsSync(file)) return null;
-  const lines = (await readFile(file, "utf8")).split("\n");
+  return existsSync(file) ? pairsIn(await readFile(file, "utf8")) : null;
+}
+
+/** Returns the lines of a report that list a pair, or null if it has no such section. */
+export function pairsIn(report: string): string[] | null {
+  const lines = report.split("\n");
   const title = lines.findIndex((line) => line.startsWith(TITLE));
   if (title < 0) return null;
   const after = lines.slice(title + 1);
@@ -36,6 +40,6 @@ export function describePair(line: string): string {
 }
 
 /** Shows text from OpenSkiData as it is, so that a name can't add links or formatting. */
-function code(text: string): string {
-  return `\`${text.replaceAll("`", "'")}\``;
+export function code(text: string): string {
+  return `\`${text.replaceAll("`", "'").replace(/\p{Cc}/gu, " ")}\``;
 }

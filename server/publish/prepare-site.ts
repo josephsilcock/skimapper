@@ -5,7 +5,7 @@ import { parseArgs } from "node:util";
 import { formatProblems } from "./formats.ts";
 import {
   FILE_COUNT_LIMIT, filesIn, HEADERS_FILE, LIST_PATH, type ListedResort, type Manifest, manifestProblems, parse, quote,
-  SiteError,
+  type ResortList, SiteError,
 } from "./site.ts";
 
 /** Cloudflare's limit for one of a Worker's static assets. */
@@ -24,7 +24,7 @@ export interface Folders {
   site: string;
 }
 
-interface CheckedPackage {
+export interface CheckedPackage {
   listed: ListedResort;
   fileCount: number;
   isNew: boolean;
@@ -50,7 +50,11 @@ export async function prepareSite(folders: Folders, print: (line: string) => voi
   }
   if (problems.length > 0) throw new SiteError(problems);
 
-  const list = { formatVersion: 1, resorts: checked.map((resort) => resort.listed) };
+  await addToSite(folders, checked, { formatVersion: 1, resorts: checked.map((resort) => resort.listed) }, print);
+}
+
+/** Adds the new packages in [checked] to the site and writes [list]. If there would be too many files, it throws before that. */
+export async function addToSite(folders: Folders, checked: CheckedPackage[], list: ResortList, print: (line: string) => void): Promise<void> {
   const added = checked.filter((resort) => resort.isNew);
   const siteFiles = existsSync(folders.site) ? await filesIn(folders.site) : new Map<string, number>();
   siteFiles.delete(HEADERS_FILE);
@@ -76,7 +80,7 @@ export async function resortIds(data: string): Promise<string[]> {
   return (await readdir(data)).filter((name) => existsSync(join(data, name, "settings.json"))).sort();
 }
 
-async function checkPackage(folders: Folders, id: string): Promise<CheckedPackage> {
+export async function checkPackage(folders: Folders, id: string): Promise<CheckedPackage> {
   const folder = join(folders.packages, id);
   const again = `Make the package again with:\n${packageCommand(id)}`;
   if (!existsSync(folder)) throw new SiteError([`there is no package. ${again}`]);
@@ -122,7 +126,7 @@ async function checkPackage(folders: Folders, id: string): Promise<CheckedPackag
   const published = join(folders.site, "v1", listed.package);
   const isNew = !existsSync(published);
   if (!isNew) {
-    const differences = await differentFiles(folder, sizes, published);
+    const differences = await differentFiles(folder, published);
     if (differences.length > 0) {
       throw new SiteError(
         differences.map((path) => `${quote(path)} isn't the same as in version ${listed.version} in the site. A version can't change`),
@@ -132,7 +136,9 @@ async function checkPackage(folders: Folders, id: string): Promise<CheckedPackag
   return { listed, fileCount: sizes.size, isNew };
 }
 
-async function differentFiles(folder: string, sizes: Map<string, number>, published: string): Promise<string[]> {
+/** Returns the paths of the files that aren't the same in both packages. */
+export async function differentFiles(folder: string, published: string): Promise<string[]> {
+  const sizes = await filesIn(folder);
   const publishedSizes = await filesIn(published);
   const different: string[] = [];
   for (const path of new Set([...sizes.keys(), ...publishedSizes.keys()])) {
