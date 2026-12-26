@@ -10,8 +10,6 @@ appId: io.github.josephsilcock.skimapper
 - extendedWaitUntil:
     visible: { id: route-start }
     timeout: 30000
-# TEMPORARY, to prove that a failing part blocks a merge. Removed in the next commit.
-- assertVisible: "Deliberate failure for feature 043"
 # The steps below compare the map with how it opened.
 - runFlow: steps/copy-view.yaml
 - evalScript: ${output.openingZoom = output.zoom; output.openingCentre = output.centre}
