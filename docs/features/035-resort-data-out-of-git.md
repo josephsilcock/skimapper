@@ -203,3 +203,26 @@ The pull request can be ready once 1 to 9 pass. It must not merge until the main
 - **Someone with write access could still delete a release.** Artifacts and Git's history cover that for now. A copy outside GitHub isn't worth another service yet.
 - **Deleting old versions is a separate feature,** so that the code that protects the ID lists is reviewed and used before any code that deletes them.
 - **The names** of the release, commands, input and files are suggestions, apart from the folders in part 1. The implementer can choose others.
+
+## QA
+
+Checked on 26 December 2026 from `main` at 350fcf1, from the logs of the publish runs, and by running the publish commands on copies of the 12 real archives behind a pretend GitHub and site. No release was changed.
+
+**Result: not fully tested.** Nothing failed. The status stays `built` because the first half of criterion 10 hasn't happened with the real workflow.
+
+| Criterion | Result | What was seen |
+|---|---|---|
+| 1. Files moved first | Pass | Commit f50a79f moves files and updates paths. Its types and 136 tests pass. The dry run was done only on today's `main` |
+| 2. Out of Git | Pass | Git has only `settings.json`, and CI passes without the data |
+| 3. Order, and running again | Pass | Data, then package, then deployment. After a failure at each step, nothing was lost, replaced or duplicated |
+| 4. Stops | Pass | All six cases, and damaged, empty, swapped and extra archives. No release changed |
+| 5. Undo | Pass | Automated tests. After an undo, preparing started from the earlier list |
+| 6. What is built | Pass | Changed settings built only that resort, and `build_all` built all three. Downloads are covered by tests |
+| 7. Uncertain pair | Pass | The entry from the summary worked in the next run, both as `true` and as `false` |
+| 8. Summary | Pass | A run renamed with Markdown, HTML and a mention appeared as plain text |
+| 9. `pack-data` and instructions | Pass | It made three archives from the old files, and refused a changed one. A run with the real archives built nothing and found nothing to publish |
+| 10. After merging | **Not fully tested** | See below |
+
+**Criterion 10:** the second half passes. [Run 51961738459](https://github.com/josephsilcock/skimapper/actions/runs/51961738459), with `build_all`, restored all three resorts, built them from the files that [run 51960333185](https://github.com/josephsilcock/skimapper/actions/runs/51960333185) had downloaded less than a day before, and added one data archive for each new version. All 12 archives match GitHub's checksums, and the packages match the files online.
+
+**Not tested:** step 5 of the move, a real run with no options that has nothing to publish. The data was made again instead of moved, so that run was never needed. On copies it gave the expected result in 4 seconds. To finish this, start **Publish resorts** with every option left empty. It should end with "Nothing to publish", without asking for approval. The run's summary page wasn't seen either.

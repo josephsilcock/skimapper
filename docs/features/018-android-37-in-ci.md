@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: later
 ---
 
@@ -97,3 +97,21 @@ Check these in the pull request's own CI runs, which use its version of the work
 - Command-line tools 24.0 still includes `avdmanager` and the `pixel_6` device. If not, use 22.0, the version in the comparison.
 - The emulator raises the device's memory to the 4 GB that [API 37 needs](https://developer.android.com/studio/releases/emulator) by itself, so CI doesn't set it.
 - CI keeps installing the newest stable emulator, which was 37.3.10 in December 2026. The emulator isn't pinned today, and this feature doesn't change that.
+
+## QA
+
+Checked on 26 December 2026 from `main` at 350fcf1, by reading GitHub's logs and failure artifacts. No workflow was started or run again. All five attempts are in [run 51576316590](https://github.com/josephsilcock/skimapper/actions/runs/51576316590), on commit d276b38.
+
+**Result: passed.**
+
+| Criterion | Result | What was seen |
+|---|---|---|
+| 1. API 37 | Pass | "running API 37" in all five attempts, and still in two later runs |
+| 2. Target | Pass | `target=android-37.2` |
+| 3. App test | Pass | The app installed and the whole test passed. The pull request changed only `ci.yml` and this file, so no step was removed. The steps skipped are the ones for iPhone |
+| 4. No display errors | Pass | 0 `hasReadColorBufferDma` and 0 `surfaceflinger` |
+| 5. Five in a row | Pass | 13 min 23 s, 14 min 24 s, 14 min 8 s, 16 min 14 s and 16 min 33 s |
+| 6. Wrong target | Pass | [Run 51572932976](https://github.com/josephsilcock/skimapper/actions/runs/51572932976) stopped before the app test with "The emulated device has target=android-0, but it should be target=android-37.2." |
+| 7. Failure artifact | Pass | The artifact of [run 51574018018](https://github.com/josephsilcock/skimapper/actions/runs/51574018018) has the emulator log, the Android log and Maestro's output |
+
+Found outside these criteria: the job has since grown to about 49 minutes, against a limit of 60 ([feature 043](043-android-ci-time.md)).

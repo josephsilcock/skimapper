@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -173,3 +173,22 @@ Check these by running the job and its tests. Only one version of the source exi
 - A lift replaced by a new one on the same line, with the same name or the same way, counts as the same lift. For a skier it is the same place.
 - Uncertain matches don't fail the build, because the maintainer sees them in the pull request before anything is published. Feature 021 can be stricter.
 - The names of the file and setting are suggestions. The implementer can choose others.
+
+## QA
+
+Checked on 26 December 2026 from `main` at 350fcf1, by running the job on edited copies of the real source files, as well as its tests. [Feature 035](035-resort-data-out-of-git.md) has since moved the lists out of Git, and an uncertain ID now stops a publish.
+
+**Result: passed.**
+
+| Criterion | Result | What was seen |
+|---|---|---|
+| 1. Same source | Pass | All three `resort.json` files were identical, and building again changed nothing |
+| 2. Edited or redrawn | Pass | With every OpenSkiData ID changed, all 601 runs and lifts kept theirs |
+| 3. Split, merged, longer | Pass | Tried on real Verbier runs. The larger part of a split and the longer of two merged runs kept the ID |
+| 4. Gone and back | Pass | A removed run got its old ID back. No ID left the list |
+| 5. Lifts side by side | Pass | With Médran 4 removed, Médran 2, 22 metres away, kept its own ID |
+| 6. Every ID changed | Pass | With points also moved by up to 18 metres, new way IDs and some names removed, each got its own ID or a new one, never another's |
+| 7. Report and `sameAs` | Pass | An uncertain pair was settled as `true` and as `false`. Wrong IDs in `sameAs` failed clearly |
+| 8. Damaged or missing list | Pass | Each kind of damage failed and left the files unchanged. The instructions cover all three topics |
+
+A list that is missing is made again without a warning, as a new resort's would be. Publishing can't lose IDs this way, because it stops if a live version has no list.

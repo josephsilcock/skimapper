@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -168,3 +168,24 @@ Check these on a computer, with the Worker running locally. Nothing changes in t
 - **The list has no licence field.** Its names, countries and areas come from our own settings, not from OpenSkiData. The data that does is in `resort.json`, which has its licence and credit.
 - **Cloudflare's limits and behaviour** were checked in its documentation in December 2026: 25 MiB for each file, 20,000 files on the free plan, and no partial downloads from static assets.
 - The names of commands, and the folders `server/`, `formats/` and `server/site/`, are starting points. The addresses and the list's fields are not: if the implementer has to change one, they must update this spec.
+
+## QA
+
+Checked on 26 December 2026 from `main` at 350fcf1, with the Worker on a Mac, copies of the real packages, and the real address after [feature 029](029-publish-resorts.md)'s publishes.
+
+**Result: passed.**
+
+| Criterion | Result | What was seen |
+|---|---|---|
+| 1. Two commands, every file | Pass | All 39 addresses matched on the Mac. Online, all 66 files of both versions of each resort matched their checksums. `@` works through one redirect, and `%40` directly |
+| 2. Caching and other addresses | Pass | Both caching headers are right and the `ETag` gives 304. Unknown addresses give 404, and other methods 405 |
+| 3. A corrected resort | Pass | The new version was listed, and the old one was still served unchanged. Preparing again changed nothing |
+| 4. Checks | Pass | 16 kinds of bad package stopped with a clear message and left the site unchanged. One byte over 25 MiB fails |
+| 5. Schemas | Pass | Marking a bad example as valid failed the tests on both sides |
+| 6. CI job | Pass | It ran for server changes and was skipped for two pull requests that changed only documents |
+| 7. Instructions | Pass | Followed from a clean copy. `git status` showed nothing. The deploying steps have since been replaced by feature 029's |
+| 8. Other folders unchanged | Pass | None of the four changed in the pull request |
+
+Also tried: killing the command partway. The site stayed usable and the next run finished it, leaving a `site.partial-` folder that Git ignores.
+
+Online, Cloudflare answers a few addresses itself: `/robots.txt` gives its own text, and a 405 for a file that exists has no body. A request for part of a file gets the whole file. None of this affects an app that follows the rules in `docs/development.md`.
