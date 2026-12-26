@@ -36,6 +36,10 @@ test("nothing is deployed unless the new versions were kept first", () => {
   assert.doesNotMatch(prepareJob, /wrangler deploy/);
 });
 
+test("no failure in the publish workflow is ignored", () => {
+  assert.doesNotMatch(publish, /continue-on-error/);
+});
+
 test("the workflows use the same Gradle wrapper and Node.js", () => {
   const ci = read("ci.yml");
   for (const name of ["GRADLE_WRAPPER_SHA256", "NODE_VERSION"]) {

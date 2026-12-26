@@ -20,7 +20,7 @@ import {
   SiteError,
 } from "./site.ts";
 import { sortResorts } from "./sort-resorts.ts";
-import { describePair, uncertainPairs } from "./uncertain-ids.ts";
+import { describePair, pairsIn, uncertainPairs } from "./uncertain-ids.ts";
 
 /** The steps of .github/workflows/publish.yml that need more than one command. */
 
@@ -280,7 +280,7 @@ export async function finish(publish: Publish, options: FinishOptions, print: Pr
   const dropped = deletions.packages.map(({ resort, version }) => `v1/packages/${resort}/${version}/`);
   const fileCount = [...files.keys()].filter((path) => !dropped.some((folder) => path.startsWith(folder))).length;
   const leaving = [...old.keys()].filter((id) => !next.some((resort) => resort.id === id));
-  const rows = await Promise.all(next.map((resort) => summaryRow(resort, old.get(resort.id), options.data, heldBack)));
+  const rows = await Promise.all(next.map((resort) => summaryRow(resort, old.get(resort.id), options.data, heldBack, outcomes.get(resort.id)?.report ?? null)));
   const reasons = options.automatic ? heldBack : suspicious(outcomes, old);
   const start = [
     ...(options.automatic && heldBack.length > 0 ? [
@@ -300,7 +300,7 @@ export async function finish(publish: Publish, options: FinishOptions, print: Pr
   if (reasons.length > 0) await writeNew(join(publish.reports, "held-back.md"), Buffer.from(`${describeHeldBack(reasons, Infinity)}\n`));
   for (const resort of built) {
     await writeNew(join(publish.reports, `${resort.id}.txt`), Buffer.from(resort.report));
-    await writeNew(join(publish.reports, `${resort.id}-changes.txt`), Buffer.from(describeChanges(resort)));
+    if (!resort.failed) await writeNew(join(publish.reports, `${resort.id}-changes.txt`), Buffer.from(describeChanges(resort)));
   }
   return { summary: `${start}\n\n${describeBuilt(built, SUMMARY_LIMIT - Buffer.byteLength(start))}`, changed, heldBack: heldBack.map(({ id }) => id) };
 }
@@ -426,9 +426,12 @@ async function readBuilt(
   }));
 }
 
-async function summaryRow(resort: ListedResort, old: ListedResort | undefined, data: string, heldBack: HeldBack[]): Promise<string> {
+/** [report] is from this run's build. A build that fails its checks leaves the live version's report on disk. */
+async function summaryRow(
+  resort: ListedResort, old: ListedResort | undefined, data: string, heldBack: HeldBack[], report: string | null,
+): Promise<string> {
   const change = heldBack.some(({ id }) => id === resort.id) ? "Held back" : old === undefined ? "New" : old.version === resort.version ? "None" : "Changed";
-  const uncertain = (await uncertainPairs(data, resort.id))?.length ?? "Unknown";
+  const uncertain = (report === null ? await uncertainPairs(data, resort.id) : pairsIn(report))?.length ?? "Unknown";
   const size = `${(resort.size / 1_000_000).toFixed(1)} MB`;
   return `| ${resort.id} | ${old?.version ?? "None"} | ${resort.version} | ${change} | ${size} | ${uncertain} |`;
 }

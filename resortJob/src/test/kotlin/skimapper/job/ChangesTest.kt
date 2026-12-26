@@ -8,6 +8,7 @@ import skimapper.core.Run
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** Each check that can hold back a resort because of its data, with a change that is just inside each limit. */
@@ -91,6 +92,12 @@ class ChangesTest {
     fun anyRunOrLiftThatNowGoesTheOtherWay() {
         assertFinds(with(run(1).let { it.copy(line = it.line.reversed()) }), "Runs or lifts now go the other way", "run-1")
         assertFinds(with(lift(2, At(300, 900), bottom)), "Runs or lifts now go the other way", "lift-2")
+        // Only one end has moved nearer to where the other was.
+        val straight = run(1)
+        for (line in listOf(listOf(At(30, 400).point, bottom.point), listOf(top.point, At(30, 600).point))) {
+            val problems = suspiciousChanges(live, with(straight.copy(line = line))).map { it.problem }
+            assertFalse(problems.any { "go the other way" in it }, "$problems")
+        }
         // It ends where it starts, so its ends don't show which way it goes.
         val loop = run(1).copy(line = listOf(top.point, At(300, 500).point, bottom.point, top.point))
         assertFine(with(loop), with(loop))

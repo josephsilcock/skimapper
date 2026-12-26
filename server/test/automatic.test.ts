@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { suite, test } from "node:test";
 import { packData, readData } from "../publish/data-archives.ts";
@@ -34,6 +34,15 @@ function listed(bytes: Uint8Array): any[] {
 
 function kept(publishing: Publishing): string[] {
   return [publishing.github.packages, publishing.github.data].flatMap(({ assets }) => assets.map(({ name }) => name));
+}
+
+/** Does a hand run that builds `one`, and publishes it. */
+async function publishByHand(publishing: Publishing, change: () => void): Promise<void> {
+  const publish = await publishing.start({ resorts: "one" });
+  change();
+  await publishing.finish(publish);
+  await publishing.approve(publish);
+  publishing.github.changes = [];
 }
 
 /** Does an automatic run up to the publish job. [change] stands in for the resort job. */
@@ -82,6 +91,10 @@ suite("an automatic run", () => {
     assert.match(summary, /\| same \| .* \| None \|/);
     assert.match(summary, /\| uncertain \| .* \| Held back \|/);
     assert.match(readFileSync(join(publish.reports, "held-back.md"), "utf8"), /### suspicious/);
+    // The failed build has nothing to compare, so it has no list of changes.
+    const reports = readdirSync(publish.reports);
+    assert.ok(reports.includes("broken.txt") && reports.includes("safe-changes.txt"), `${reports}`);
+    assert.ok(!reports.includes("broken-changes.txt"), `${reports}`);
 
     await publishing.approve(publish);
     const [old, now] = [listed(oldList), listed(publishing.liveList)];
@@ -113,6 +126,24 @@ suite("an automatic run", () => {
     assert.deepEqual(publishing.github.changes, []);
   });
 
+  test("compares the settings with the newest of a live version's data archives", async () => {
+    const publishing = await published("one", "two");
+    const [first] = kept(publishing).filter((name) => /^one-.{16}-/.test(name));
+    const { version, files } = readData(first!, publishing.github.data.assets.find(({ name }) => name === first)!.bytes);
+    const nameWith = (settings: string) => packData("one", version, new Map(files).set("settings.json", Buffer.from(settings))).name;
+    // The newer archive's name comes first, so the order of the names is the wrong one to use.
+    const settings = Array.from({ length: 100 }, (_, index) => JSON.stringify({ id: "one", area: AREA, lowerLimits: { lifts: index } }))
+      .find((text) => nameWith(text) < first!)!;
+
+    await publishByHand(publishing, () => rename(publishing, "one", "B"));
+    publishing.settings("one", settings);
+    await publishByHand(publishing, () => rename(publishing, "one", "Test Mountain"));
+    assert.deepEqual(kept(publishing).filter((name) => name.startsWith(`one-${version}-`)), [first, nameWith(settings)]);
+
+    const { changed, heldBack, summary } = await prepare(publishing, () => rename(publishing, "one"));
+    assert.deepEqual([changed, heldBack], [true, []], summary);
+  });
+
   test("keeps the package and data of a resort that is held back, while others get new versions", async () => {
     const publishing = await published("one", "two");
     const before = kept(publishing).filter((name) => name.startsWith("one-"));
@@ -130,14 +161,30 @@ suite("an automatic run", () => {
   });
 });
 
+/** Part of what to do for each reason, by how the reason starts. The rest are about the data. */
+const ADVICE = {
+  "It couldn't be built": "If the source is wrong, correct it in OpenStreetMap. If not, change `resort-data/one/settings.json`",
+  "It has uncertain IDs": "Then add each entry to `sameAs` in `resort-data/one/settings.json`",
+  "Its package couldn't be made": "Fix what it says, as in [If it fails]",
+  "It is a new resort": "To add it, start a hand run",
+  "It is live, but it has no settings": "To stop offering it, start a hand run",
+  "Its settings aren't those": "Check the settings, then start a hand run",
+  "Other files in its package": "Check the new style, fonts, icons or base map, then start a hand run",
+};
+const DATA_ADVICE = "If the changes are right, start a hand run with **Run workflow** and `one` in `resorts`";
+
 suite("a resort is held back", () => {
   /** Checks that only `one` is held back, with these reasons, and that nothing else is lost. */
   async function assertHeldBack(publishing: Publishing, change: () => void, ...reasons: string[]): Promise<string> {
     const list = publishing.liveList;
     const { publish, summary, changed, heldBack } = await prepare(publishing, change);
     assert.deepEqual([changed, heldBack], [false, ["one"]], summary);
-    const [, section] = /### one\n\n([^]*?)\n\n\*\*What to do:/.exec(summary)!;
+    const [, section, next] = /### one\n\n([^]*?)\n\n\*\*What to do:\*\*\n\n((?:- .*\n)+)/.exec(summary)!;
     assert.deepEqual([...section!.matchAll(/^- \*\*(.*)\*\*$/gm)].map(([, reason]) => reason), reasons);
+    const advice = reasons.map((reason) => Object.entries(ADVICE).find(([start]) => reason.startsWith(start))?.[1] ?? DATA_ADVICE);
+    const lines = next!.trimEnd().split("\n");
+    assert.equal(lines.length, advice.length, next);
+    for (const [index, part] of advice.entries()) assert.ok(lines[index]!.includes(part), `${part} is missing from: ${lines[index]}`);
     assert.deepEqual(readFileSync(publish.newList), list);
     return summary;
   }
@@ -212,7 +259,7 @@ suite("a resort is held back", () => {
   test("with every reason, if there are several", async () => {
     const publishing = await published("one", "two");
     publishing.settings("one", JSON.stringify({ id: "one", area: { ...AREA, east: 7.5 } }));
-    await assertHeldBack(
+    const summary = await assertHeldBack(
       publishing,
       () => {
         publishing.outcomes.one = { failure: { message: "No" }, findings: EASIER.findings, report: madeUp("later", "report.txt") };
@@ -221,6 +268,8 @@ suite("a resort is held back", () => {
       "It couldn't be built", "It has uncertain IDs: 1", "Its package couldn't be made", "Runs became easier",
       "Its settings aren't those that the live version was built with",
     );
+    // From the failed build's report. The one on disk is the live version's, which has none.
+    assert.match(summary, /^\| one \| .* \| Held back \| [^|]* \| 1 \|$/m);
   });
 });
 
@@ -290,6 +339,29 @@ suite("an automatic run stops, changing nothing online,", () => {
         writeFileSync(join(publish.keptData, other.name), other.bytes);
       }
     });
+  });
+
+  test("if a check fails in a way that isn't one resort's problem", async () => {
+    const publishing = await published("one", "two");
+    const [{ version }] = listed(publishing.liveList) as [{ version: string }];
+    await publishByHand(publishing, () => rename(publishing, "one", "B"));
+    // The new package is the same as an older one that was kept, which can't be read.
+    await assertStops(publishing, /EACCES/, () => rename(publishing, "one", "Test Mountain"), (publish) => {
+      chmodSync(join(publish.site, "v1/packages/one", version, "style.json"), 0);
+    });
+  });
+
+  test("if a folder isn't named with a resort's ID, which would be passed between jobs", async () => {
+    for (const name of ["two words", "--all"]) {
+      const publishing = await published("one");
+      publishing.settings(name, "{}");
+      for (const automatic of [true, false]) {
+        publishing.builds = [];
+        await assert.rejects(publishing.start({ automatic }), new RegExp(`The folder "${name}" isn't named with a resort's ID`));
+        assert.deepEqual(publishing.builds, []);
+        assert.ok(!existsSync(join(publishing.workspace.parent, `publish-${publishing.runs}`)));
+      }
+    }
   });
 
   test("if what the resort job found isn't known", async () => {

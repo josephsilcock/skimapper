@@ -245,7 +245,7 @@ If the resort doesn't join up, look at the gap on OpenSkiMap. The missing connec
 2. Merge it through a pull request.
 3. [Publish it](#publish-resorts). The workflow sees that the settings have changed and builds the resort. It uses source files up to 24 hours old, so it can bring in newer data too. The summary shows everything that changed.
 
-To bring in newer data without changing any settings, tick `build_all`.
+To bring in newer data without changing any settings, give the resort's ID in `resorts`, or tick `build_all` for every resort.
 
 ### How lines are joined
 
@@ -395,7 +395,7 @@ npm run prepare-site
 
 This checks every package, adds the new versions to `server/site/`, which Git ignores, and writes the list. It lists the resorts that have a `settings.json` in `resort-data/`.
 
-To stop offering a resort, remove its folder there. This takes effect at the next [publish](#publish-resorts). To offer it again later, put its `settings.json` back. Its IDs stay the same, because the workflow starts from the newest list that it kept.
+To stop offering a resort, remove its folder there. This takes effect at the next [hand run](#publish-resorts) that you approve. Until then, automatic runs keep the resort online and report it as [held back](#what-is-held-back). To offer it again later, put its `settings.json` back. Its IDs stay the same, because the workflow starts from the newest list that it kept.
 
 - **Old versions stay in the site**, so that a phone can finish downloading one. You can delete `server/site/` at any time, because publishing doesn't use it.
 - If any check fails, it prints each problem and leaves the site as it was. If it stops halfway, run it again. You can delete any `site.partial-` folder left beside the site.
@@ -543,6 +543,8 @@ A resort is held back if any of these is true. The limits for the data are const
   - Any run can no longer be reached or no longer has a way back to a lift, or is new and has the same problem.
 - **You haven't published it by hand.** It is a new resort, its folder was removed, its settings differ from those that the live version was built with, or its style, fonts, icons or base map have changed.
 
+Changed settings hold a resort back only if its package or its area has changed too. If a hand run finds nothing to publish, it doesn't keep the new settings. So the next change to that resort's data is held back for its settings, and needs another hand run.
+
 The checks are the only thing between wrong source data and skiers. Small mistakes can get through, such as one badly drawn new run. After you merge a change to the resort job, start a hand run with `build_all`, or its effect can go live in the next automatic run.
 
 These aren't one resort's problem, so they stop the whole run and change nothing: a live list, release or archive that is missing or damaged, source files that can't be downloaded or read, a new ID list that lacks an ID, too many files or archives, and a tool that crashes.
@@ -605,14 +607,14 @@ If an archive in the `resort-packages` release is damaged or missing, make it ag
 
 If an archive in the `resort-data` release is damaged or missing, put a good copy back:
 
-1. On GitHub, go to **Actions > Publish resorts** and open the newest run that has a `resort-data` artifact under **Artifacts**. Download it and unzip it. The archives are in `kept/` and `new/`. One in `new/` was added to the release only if that run was approved and got as far as keeping it. An artifact has every archive from before that run deleted any, so for one that has been deleted since, open older runs until you find it.
+1. On GitHub, go to **Actions > Publish resorts** and open the newest run that has a `resort-data` artifact under **Artifacts**. Download it and unzip it. The archives are in `kept/` and `new/`. One in `new/` was added to the release only if that run's **Publish** job got as far as adding it in the step **Keep the new versions in the releases**. An automatic run does this without approval. An artifact has every archive from before that run deleted any, so for one that has been deleted since, open older runs until you find it.
 2. Find the archive with the name that the message gives. If a live version has no archive, the message can't give the last 16 digits, so look for the resort and version. Don't unpack it or rename it, because its name has a checksum of its contents.
-3. Edit the `resort-data` release. Delete the damaged archive, if there is one, attach the good one, and select **Update release**. If the whole release is gone, go to **Releases > Draft a new release** and make it again with the tag `resort-data`, and every archive from `kept/`, and from `new/` if that run was published. Attach them in the order given below. The release's title and text are in `DATA` in `server/publish/release.ts`. Clear **Set as the latest release**, then select **Publish release**.
+3. Edit the `resort-data` release. Delete the damaged archive, if there is one, attach the good one, and select **Update release**. If the whole release is gone, go to **Releases > Draft a new release** and make it again with the tag `resort-data`, and every archive from `kept/`, and from `new/` if that step added them. Attach them in the order given below. The release's title and text are in `DATA` in `server/publish/release.ts`. Clear **Set as the latest release**, then select **Publish release**.
 4. Start a new run. It checks every archive before it builds anything.
 
 The workflow tells which archive is newest by when it was attached. That matters for a resort that isn't live, or a version with several archives. It also affects which old ones are deleted, but never loses an ID. For those two cases, replace every later one for that resort too, in order: check that you have it from the artifact, then delete it from the release and attach it again.
 
-To find the order, open the run that the artifact came from, and the log of its step **Restore the published versions and their data**. After the packages, it lists the data archives from `kept/`, oldest first. Any that were published from `new/` come after them. Attach them one at a time in that order, waiting for each to finish. Do the same when you make the whole release again.
+To find the order, open the run that the artifact came from, and the log of its step **Restore the published versions and their data**. After the packages, it lists the data archives from `kept/`, oldest first. Any that were added from `new/` come after them. Attach them one at a time in that order, waiting for each to finish. Do the same when you make the whole release again.
 
 If no artifact has the archive any more:
 

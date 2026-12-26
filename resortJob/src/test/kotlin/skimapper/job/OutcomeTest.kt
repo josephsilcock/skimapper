@@ -1,6 +1,7 @@
 package skimapper.job
 
 import kotlinx.serialization.json.Json
+import kotlin.io.path.createDirectories
 import kotlin.io.path.deleteIfExists
 import kotlin.io.path.exists
 import kotlin.io.path.readText
@@ -90,6 +91,39 @@ class OutcomeTest {
         file.deleteIfExists()
         assertEquals(1, build("--hold-back"))
         assertFalse(file.exists())
+    }
+
+    @Test
+    fun aFileThatCannotBeUsedIsAFault() {
+        goodAndBad()
+        assertEquals(0, build("--hold-back"))
+        val resort = workspace.data.resolve("good/$RESORT_FILE")
+        val text = resort.readText()
+        resort.writeText("{")
+        assertEquals(1, build("--hold-back"))
+        assertFault("is damaged, so its IDs can't be checked")
+
+        resort.writeText(text)
+        // The build can't write a file where there is a folder.
+        workspace.data.resolve("good/$RESORT_FILE.part").createDirectories()
+        assertEquals(1, build("--hold-back"))
+        assertFault("Its files can't be written")
+    }
+
+    @Test
+    fun aPackageThatCannotBeWrittenIsAFault() {
+        workspace.resortInTrialArea("good")
+        workspace.baseMap("good")
+        // The packages go in a folder with this name.
+        workspace.data.resolve(".packages").writeText("")
+        assertEquals(1, workspace.run("package", "--results", "$file", "--hold-back"))
+        assertFault("A file can't be read or written")
+    }
+
+    private fun assertFault(message: String) {
+        val failure = assertNotNull(outcomes().getValue("good").failure)
+        assertContains(failure.message, message)
+        assertTrue(failure.isFault)
     }
 
     @Test
