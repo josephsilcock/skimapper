@@ -16,6 +16,8 @@ private const val USAGE = """Usage:
                       <path> is where the go-pmtiles tool is.
                       With --if-needed, cut only those that are missing or can't be used
   package [resort ID] Make and check the package of one resort, or all of them, without using the network
+  app-package <folder> <output folder>
+                      Make and check the package that the apps include, from a published one. Their builds run this
 Options:
   --source <folder>   Where the downloaded files are kept. The default is resort-data/.source
   --base-maps <folder> Where the base maps are kept. The default is resort-data/.base-maps"""
@@ -25,7 +27,7 @@ internal class JobException(message: String, cause: Throwable? = null) : Excepti
 
 fun main(arguments: Array<String>) {
     val server = URI("https://tiles.openskimap.org/geojson/")
-    exitProcess(runJob(arguments.toList(), Path("resort-data"), Path("resorts/verbier"), server))
+    exitProcess(runJob(arguments.toList(), Path("resort-data"), Path("resorts/trial"), server))
 }
 
 /** Returns the exit code. [shared] has the style, fonts and icons that go in every package. */
@@ -62,6 +64,8 @@ internal fun runJob(
                 baseMaps.cut(words.getOrNull(1), Path(tool), date)
             words.firstOrNull() == "package" && words.size <= 2 ->
                 Packager(data, shared, baseMaps, print).make(words.getOrNull(1))
+            words.firstOrNull() == "app-package" && words.size == 3 ->
+                Packager(data, shared, baseMaps, print).makeForApps(Path(words[1]), Path(words[2]))
             else -> throw JobException(USAGE)
         }
         return 0

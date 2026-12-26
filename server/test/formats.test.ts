@@ -94,6 +94,6 @@ test("the committed files match the schemas", () => {
   for (const version of ["earlier", "later"] as const) {
     assert.deepEqual(formatProblems("resort", JSON.parse(madeUp(version, "resort.json"))), [], version);
   }
-  assert.deepEqual(formatProblems("resort", read(join(repository, "resorts/verbier/resort.json"))), []);
-  assert.deepEqual(formatProblems("manifest", read(join(repository, "resorts/verbier/manifest.json"))), []);
+  assert.deepEqual(formatProblems("resort", read(join(repository, "resorts/trial/resort.json"))), []);
+  assert.deepEqual(formatProblems("manifest", read(join(repository, "resorts/trial/manifest.json"))), []);
 });

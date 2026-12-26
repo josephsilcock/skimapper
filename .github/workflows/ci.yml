@@ -43,8 +43,10 @@ jobs:
           find_changes() {
             if grep -qE "$2" <<< "$files"; then echo "$1=true"; else echo "$1=false"; fi | tee -a "$GITHUB_OUTPUT"
           }
-          find_changes android "$shared|^androidApp/"
-          find_changes ios "$shared|^iosApp/"
+          # What gets the resort package that the apps include, and makes it ready for them.
+          package='^(resortJob/src/main|server/publish|formats)/|^resortJob/build\.gradle\.kts$|^server/package(-lock)?\.json$'
+          find_changes android "$shared|$package|^androidApp/"
+          find_changes ios "$shared|$package|^iosApp/"
           find_changes server '^(server|formats|resorts|resort-data|\.github/workflows|resortJob/src/test/made-up-resort)/'
 
   android:
@@ -53,7 +55,7 @@ jobs:
     # GitHub counts a skipped job as passed, so run it if finding the changes failed.
     if: ${{ !cancelled() && needs.changes.outputs.android != 'false' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,6 +65,16 @@ jobs:
         run: |
           echo "$GRADLE_WRAPPER_SHA256  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
           echo "JAVA_HOME=$JAVA_HOME_25_X64" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Get the resort package that the app includes
+        working-directory: server
+        run: |
+          npm ci
+          npm run get-package
 
       - name: Test the core on the JVM
         run: ./gradlew :core:jvmTest
@@ -123,7 +135,11 @@ jobs:
         id: app
         run: |
           "$ANDROID_HOME/platform-tools/adb" install androidApp/build/outputs/apk/debug/androidApp-debug.apk
-          test_app() { maestro test maestro/resort.yaml --test-output-dir "$RUNNER_TEMP/maestro-output/$1"; }
+          test_app() {
+            for flow in packaged-resort resort; do
+              maestro test "maestro/$flow.yaml" --test-output-dir "$RUNNER_TEMP/maestro-output/$1/$flow" || return 1
+            done
+          }
           if ! test_app first; then
             # Maestro doesn't print every error itself.
             grep -rhE --include=maestro.log '\[ERROR\]|^Caused by' "$RUNNER_TEMP/maestro-output/first" || true
@@ -172,7 +188,7 @@ jobs:
     needs: changes
     if: ${{ false && !cancelled() && needs.changes.outputs.ios != 'false' }}
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       SIMULATOR: iPhone 18 Pro
     steps:
@@ -184,6 +200,16 @@ jobs:
         run: |
           echo "$GRADLE_WRAPPER_SHA256  gradle/wrapper/gradle-wrapper.jar" | shasum -a 256 --check
           echo "JAVA_HOME=$JAVA_HOME_25_arm64" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Get the resort package that the app includes
+        working-directory: server
+        run: |
+          npm ci
+          npm run get-package
 
       - name: Install XcodeGen and Maestro
         run: |
@@ -214,7 +240,9 @@ jobs:
         run: |
           xcrun simctl bootstatus "$SIMULATOR" -b
           xcrun simctl install "$SIMULATOR" iosApp/build/Build/Products/Debug-iphonesimulator/SkiMapper.app
-          maestro test maestro/resort.yaml --test-output-dir "$RUNNER_TEMP/maestro-output"
+          for flow in packaged-resort resort; do
+            maestro test "maestro/$flow.yaml" --test-output-dir "$RUNNER_TEMP/maestro-output/$flow"
+          done
 
       - name: Keep the evidence of a failure
         if: failure()

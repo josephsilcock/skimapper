@@ -6,6 +6,7 @@ appId: io.github.josephsilcock.skimapper
 - launchApp:
     permissions: { all: unset }
     arguments:
+      resort: trial
       blockNetwork: "true"
 - extendedWaitUntil:
     visible: { id: route-start }
@@ -38,6 +39,7 @@ appId: io.github.josephsilcock.skimapper
 - launchApp:
     permissions: { all: unset }
     arguments:
+      resort: trial
       blockNetwork: "true"
 - extendedWaitUntil:
     visible: { id: route-start }
@@ -91,6 +93,7 @@ appId: io.github.josephsilcock.skimapper
 - launchApp:
     permissions: { all: allow }
     arguments:
+      resort: trial
       blockNetwork: "true"
       breakPackage: broken-style
 - extendedWaitUntil:
@@ -105,6 +108,7 @@ appId: io.github.josephsilcock.skimapper
 - launchApp:
     permissions: { all: allow }
     arguments:
+      resort: trial
       blockNetwork: "true"
 - extendedWaitUntil:
     visible: { id: location-nearest, text: "Nearest: Combe, .*" }

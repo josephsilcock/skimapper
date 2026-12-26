@@ -232,6 +232,8 @@ class PackageTest {
             "docs/development.md says where font files come from. Ask the maintainer before downloading one",
         ) {
             changeShared { it.resolve(font).deleteExisting() }
+            // The trial's base map has a place that needs the same file.
+            workspace.baseMap(bytes = workspace.baseMapOf(7 to tile("Verbier")))
             workspace.resortInTrialArea(runName = "Cœur\u001b[2J 100%", liftName = "Sœurs Ж")
         }
         assertFalse('\u001b' in output)
@@ -240,12 +242,12 @@ class PackageTest {
     @Test
     fun stopsAtAPlaceNameThatNeedsAMissingFontFile() {
         val far = "Москва"
-        workspace.baseMap(bytes = workspace.baseMapOf(6 to tile(far), 7 to tile("Verbier")))
+        workspace.baseMap(bytes = workspace.baseMapOf(4 to tile(far), 5 to tile("Verbier")))
         assertStops(
             "    Add fonts/NotoSansRegular/1024-1279.pbf\n    Names that need it: 1\n" +
-                "      Москва, a place on the base map from zoom 7\n",
+                "      Москва, a place on the base map from zoom 5\n",
         ) {
-            workspace.baseMap(bytes = workspace.baseMapOf(6 to tile(far), 7 to tile("Verbier"), 9 to tile(far), 7 to tile(far)))
+            workspace.baseMap(bytes = workspace.baseMapOf(4 to tile(far), 5 to tile("Verbier"), 9 to tile(far), 5 to tile(far)))
         }
     }
 

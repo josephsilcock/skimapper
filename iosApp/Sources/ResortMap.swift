@@ -125,7 +125,7 @@ struct ResortMap: UIViewRepresentable {
         /// inside, and so zoom in too far to show a long route on a wide, short map.
         private func bringCentreBack(_ map: MLNMapView) {
             let centre = map.centerCoordinate
-            let nearest = BaseMap.shared.AREA.nearest(to: centre)
+            let nearest = parent.resort.baseMapArea.nearest(to: centre)
             // Ignores rounding, which would move the map for ever.
             if abs(nearest.latitude - centre.latitude) + abs(nearest.longitude - centre.longitude) > 0.00001 {
                 // This ends any movement still under way, which calls `regionDidChangeAnimated` before the map is back.

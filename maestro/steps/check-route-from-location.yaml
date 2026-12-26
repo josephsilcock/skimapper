@@ -7,6 +7,7 @@ appId: io.github.josephsilcock.skimapper
 - launchApp:
     permissions: { all: unset }
     arguments:
+      resort: trial
       blockNetwork: "true"
 - extendedWaitUntil:
     visible: { id: route-start }
@@ -227,6 +228,7 @@ appId: io.github.josephsilcock.skimapper
 - launchApp:
     permissions: { all: unset }
     arguments:
+      resort: trial
       blockNetwork: "true"
 - extendedWaitUntil:
     visible: { id: route-start }

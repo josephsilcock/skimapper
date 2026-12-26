@@ -10,6 +10,7 @@ import androidx.activity.viewModels
 import androidx.compose.material3.MaterialTheme
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import skimapper.core.IncludedResort
 import skimapper.core.LaunchOption
 import skimapper.core.PackageFault
 import skimapper.core.createResortLoader
@@ -17,7 +18,8 @@ import skimapper.core.createResortLoader
 class MainActivity : ComponentActivity() {
     private val model: ResortViewModel by viewModels {
         val fault = PackageFault.fromOption(launchOption(LaunchOption.BREAK_PACKAGE))
-        val loader = createResortLoader(applicationContext, fault, launchOption(LaunchOption.COUNTRY))
+        val resort = IncludedResort.fromOption(launchOption(LaunchOption.RESORT))
+        val loader = createResortLoader(applicationContext, resort, fault, launchOption(LaunchOption.COUNTRY))
         viewModelFactory { initializer { ResortViewModel(loader) } }
     }
 

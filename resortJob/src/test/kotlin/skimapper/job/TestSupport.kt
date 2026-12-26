@@ -100,7 +100,7 @@ internal class Workspace {
     val source: Path = data.resolve(".source")
     val clock = FakeClock()
     val output = mutableListOf<String>()
-    /** The style, fonts, icons and base map that the apps include. */
+    /** The style, fonts and icons for every package, and the trial's base map. */
     var shared: Path = Path(checkNotNull(System.getenv("RESORT_PACKAGE")) { "RESORT_PACKAGE isn't set" })
     var server = URI("http://localhost:1/")
     var onPrint: (String) -> Unit = {}

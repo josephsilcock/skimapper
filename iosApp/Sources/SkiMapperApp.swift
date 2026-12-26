@@ -9,12 +9,15 @@ struct SkiMapperApp: App {
         #if DEBUG
         MapNetwork.shared.watch(block: launchOption(LaunchOption.shared.BLOCK_NETWORK) == "true")
         let fault = PackageFault.companion.fromOption(option: launchOption(LaunchOption.shared.BREAK_PACKAGE))
+        let resort = IncludedResort.companion.fromOption(option: launchOption(LaunchOption.shared.RESORT))
         let country = launchOption(LaunchOption.shared.COUNTRY)
         #else
         let fault: PackageFault? = nil
+        let resort = IncludedResort.verbier
         let country: String? = nil
         #endif
-        model = ResortModel(loader: IosResortKt.createResortLoader(fault: fault, countryOverride: country))
+        let loader = IosResortKt.createResortLoader(resort: resort, fault: fault, countryOverride: country)
+        model = ResortModel(loader: loader)
     }
 
     var body: some Scene {

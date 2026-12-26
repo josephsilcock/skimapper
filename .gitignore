@@ -33,6 +33,9 @@ resort-data/.source/
 resort-data/.base-maps/
 resort-data/.packages/
 
+# The published package that the apps are built from
+resort-data/.published/
+
 # What the resort job makes for each resort. The publish workflow keeps it in releases
 resort-data/*/resort.json
 resort-data/*/ids.json

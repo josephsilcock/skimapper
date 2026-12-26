@@ -16,18 +16,28 @@ targets:
     platform: iOS
     sources:
       - Sources
-      # The one copy of the resort package, which the Android app includes too.
-      - path: ../resorts/verbier
-        type: folder
-        buildPhase: resources
     dependencies:
       - package: MapLibre
     preBuildScripts:
-      - name: Build the shared core
+      - name: Build the shared core and the resort package
         basedOnDependencyAnalysis: false # Gradle works out what has changed.
         script: |
           cd "$SRCROOT/.."
-          ./gradlew :core:embedAndSignAppleFrameworkForXcode
+          ./gradlew :core:embedAndSignAppleFrameworkForXcode :resortJob:makeAppPackage
+    postBuildScripts:
+      - name: Include the resort package
+        basedOnDependencyAnalysis: false
+        script: |
+          set -e
+          cd "$SRCROOT/.."
+          resources="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+          rm -rf "$resources/verbier" "$resources/trial"
+          cp -R resortJob/build/app-package/verbier "$resources/"
+          # The trial resort, for the tests.
+          if [ "$CONFIGURATION" = Debug ]; then cp -R resorts/trial "$resources/"; fi
+        # Xcode signs the app again when this changes.
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/verbier/manifest.json
     settings:
       base:
         # A placeholder, to be chosen properly before the first store release.

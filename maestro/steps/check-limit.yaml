@@ -162,6 +162,7 @@ appId: io.github.josephsilcock.skimapper
 - launchApp:
     permissions: { all: deny }
     arguments:
+      resort: trial
       blockNetwork: "true"
       country: US
 - extendedWaitUntil:
@@ -172,6 +173,7 @@ appId: io.github.josephsilcock.skimapper
 - launchApp:
     permissions: { all: deny }
     arguments:
+      resort: trial
       blockNetwork: "true"
 - extendedWaitUntil:
     visible: { id: route-start }

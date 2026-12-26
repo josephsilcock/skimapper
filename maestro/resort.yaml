@@ -1,4 +1,6 @@
-# Runs against both apps, in debug builds. Maestro allows every permission unless told otherwise.
+# Runs against both apps, in debug builds. Every launch opens the trial resort, which never changes, so this can check
+# names, routes and places. packaged-resort.yaml checks the resort that people see. Maestro allows every permission unless told
+# otherwise.
 appId: io.github.josephsilcock.skimapper
 ---
 # First launch after installing, with no network.
@@ -6,6 +8,7 @@ appId: io.github.josephsilcock.skimapper
     permissions: { all: deny }
     clearState: true
     arguments:
+      resort: trial
       blockNetwork: "true"
 - runFlow: steps/check-opening.yaml
 - runFlow: steps/check-limit-choices.yaml
@@ -41,7 +44,7 @@ appId: io.github.josephsilcock.skimapper
     env:
       LOADED_FROM: Copied this launch
 
-# The map's centre stays inside the base map, whose area is in BaseMap in the core. iPhone lets it past the edge, then
+# The map's centre stays inside the base map, whose area is in the trial's manifest. iPhone lets it past the edge, then
 # slides it back.
 - repeat:
     times: 12
@@ -57,6 +60,7 @@ appId: io.github.josephsilcock.skimapper
 - launchApp:
     permissions: { all: deny }
     arguments:
+      resort: trial
       blockNetwork: "true"
 - runFlow: steps/check-opening.yaml
 - runFlow: steps/check-search.yaml
@@ -75,6 +79,7 @@ appId: io.github.josephsilcock.skimapper
 - launchApp:
     permissions: { all: deny }
     arguments:
+      resort: trial
       breakPackage: unreadable
 - extendedWaitUntil:
     visible: { id: message, text: "Couldn't load this resort." }
@@ -91,6 +96,7 @@ appId: io.github.josephsilcock.skimapper
 - launchApp:
     permissions: { all: deny }
     arguments:
+      resort: trial
       breakPackage: unreadable-once
 - extendedWaitUntil:
     visible: { id: message, text: "Couldn't load this resort." }
@@ -103,6 +109,7 @@ appId: io.github.josephsilcock.skimapper
 - launchApp:
     permissions: { all: deny }
     arguments:
+      resort: trial
       breakPackage: empty
 - extendedWaitUntil:
     visible: { id: message, text: "This resort has no runs or lifts." }
@@ -114,6 +121,7 @@ appId: io.github.josephsilcock.skimapper
 - launchApp:
     permissions: { all: deny }
     arguments:
+      resort: trial
       breakPackage: no-route
 - extendedWaitUntil:
     visible: { id: route-start }
@@ -131,6 +139,7 @@ appId: io.github.josephsilcock.skimapper
 - launchApp:
     permissions: { all: deny }
     arguments:
+      resort: trial
       breakPackage: broken-style
 - extendedWaitUntil:
     visible: { id: map-failed, text: "Couldn't load the map." }
@@ -157,6 +166,7 @@ appId: io.github.josephsilcock.skimapper
 - launchApp:
     permissions: { all: deny }
     arguments:
+      resort: trial
       country: US
 - extendedWaitUntil:
     visible: { id: key-easy, text: "Green \\(easy\\)" }
@@ -176,6 +186,7 @@ appId: io.github.josephsilcock.skimapper
 - launchApp:
     permissions: { all: deny }
     arguments:
+      resort: trial
       breakPackage: online-font
       blockNetwork: "true"
 - extendedWaitUntil:
@@ -189,6 +200,8 @@ appId: io.github.josephsilcock.skimapper
 # A normal launch recovers from all of that.
 - launchApp:
     permissions: { all: deny }
+    arguments:
+      resort: trial
 - runFlow: steps/check-opening.yaml
 - runFlow: steps/choose-route.yaml
 - runFlow: steps/check-route.yaml
