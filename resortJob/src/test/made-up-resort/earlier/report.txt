@@ -11,6 +11,7 @@ In the resort file
   Shared points added: 8
 
 Left out, wholly or partly inside the area
+  runs that aren't operating: 0
   runs that aren't for downhill skiing: 0
   runs with difficulty freeride or extreme: 0
   runs with no difficulty: 0

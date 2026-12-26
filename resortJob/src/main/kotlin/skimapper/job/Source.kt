@@ -34,11 +34,12 @@ internal data class SourceLine(
 )
 
 internal enum class LeftOut(val label: String) {
+    RUN_NOT_OPERATING("runs that aren't operating"),
     NOT_DOWNHILL("runs that aren't for downhill skiing"),
     FREERIDE("runs with difficulty freeride or extreme"),
     NO_DIFFICULTY("runs with no difficulty"),
     DRAWN_AS_AREA("runs drawn as an area"),
-    NOT_OPERATING("lifts that aren't operating"),
+    LIFT_NOT_OPERATING("lifts that aren't operating"),
     PRIVATE("private lifts"),
     RAILWAY("railways"),
 }
@@ -67,10 +68,13 @@ internal class Selection(private val area: Area) {
             "expert" -> Difficulty.EXPERT
             else -> throw SourceException("difficulty is $known, which isn't known")
         }
+        val isOperating = isOperating(feature)
+        val uses = feature.texts("uses")
         val ways = feature.sources("way")
         val relations = feature.sources("relation")
         val reason = when {
-            "downhill" !in feature.texts("uses") -> LeftOut.NOT_DOWNHILL
+            !isOperating -> LeftOut.RUN_NOT_OPERATING
+            "downhill" !in uses -> LeftOut.NOT_DOWNHILL
             known == "freeride" || known == "extreme" -> LeftOut.FREERIDE
             difficulty == null -> LeftOut.NO_DIFFICULTY
             feature.shape != "LineString" -> LeftOut.DRAWN_AS_AREA
@@ -92,10 +96,11 @@ internal class Selection(private val area: Area) {
         if (type !in LIFT_TYPES) throw SourceException("liftType is $type, which isn't known")
         val access = feature.text("access")
         if (access != null && access != "private") throw SourceException("access is $access, which isn't known")
+        val isOperating = isOperating(feature)
         val ways = feature.sources("way")
         val relations = feature.sources("relation")
         val reason = when {
-            feature.text("status") != "operating" -> LeftOut.NOT_OPERATING
+            !isOperating -> LeftOut.LIFT_NOT_OPERATING
             access != null -> LeftOut.PRIVATE
             type == "railway" -> LeftOut.RAILWAY
             else -> null
@@ -109,6 +114,12 @@ internal class Selection(private val area: Area) {
             SourceLine(id, feature.text("name"), null, ways, relations, line)
         }
         (if (points.all { it.point in area }) lifts else crossingLifts).addAll(parts)
+    }
+
+    private fun isOperating(feature: Feature) = when (val status = feature.text("status")) {
+        "operating" -> true
+        "proposed", "planned", "construction", "disused", "abandoned" -> false
+        else -> throw SourceException("status is $status, which isn't known")
     }
 
     private companion object {

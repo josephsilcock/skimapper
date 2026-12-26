@@ -63,7 +63,7 @@ Include every run and lift that is wholly inside the area, except the ones below
 | Runs with difficulty `freeride` or `extreme` | The format has no value for them, and calling them expert would understate the danger |
 | Runs with no difficulty | Guessing could send someone down a run that is too hard |
 | Runs drawn as an area, not a line | They have no line to follow |
-| Lifts that aren't operating or are private | Skiers can't use them |
+| Runs and lifts that aren't operating, and private lifts | Skiers can't use them |
 | Railways, but not funiculars | They aren't ski lifts |
 
 **Names** are copied from OpenSkiData. A run or lift with no name has none in the file.
