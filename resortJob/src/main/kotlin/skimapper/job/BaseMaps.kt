@@ -85,11 +85,11 @@ internal class BaseMaps(private val data: Path, private val chosenFolder: Path?,
         if (!tool.isRegularFile() || !tool.isExecutable()) {
             throw JobException("There is no program that can be run at $tool. $INSTRUCTIONS")
         }
-        val failed = mutableListOf<String>()
+        val failed = mutableMapOf<String, Failure>()
         for (resort in resorts) {
             tryResort(resort, failed, print) { cutOne(resort, tool, date) }
         }
-        if (failed.isNotEmpty()) throw JobException("Not cut: ${failed.joinToString()}")
+        if (failed.isNotEmpty()) throw JobException("Not cut: ${failed.keys.joinToString()}")
     }
 
     private fun cutOne(id: String, tool: Path, date: String) {

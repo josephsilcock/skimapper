@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { STEPS } from "../publish/publish.ts";
 import { repository } from "./support.ts";
 
-/** The publish workflow runs only by hand, so nothing else would show these mistakes before a publish. */
+/** CI never runs the publish workflow, so nothing else would show these mistakes before a publish. */
 
 const publish = read("publish.yml");
 
@@ -13,7 +14,7 @@ function read(name: string): string {
   return readFileSync(join(repository, ".github/workflows", name), "utf8");
 }
 
-const [prepareJob, publishJob] = publish.split(/^  publish:$/m) as [string, string];
+const [prepareJob, publishJob, heldBackJob] = publish.split(/^  (?:publish|held-back):$/m) as [string, string, string];
 
 function stepsIn(job: string): string[] {
   return job.split(/^      - /m).slice(1);
@@ -83,10 +84,15 @@ test("OpenSkiData is contacted only if something has to be built, and every atte
 test("a failed build or uncertain IDs stop the prepare job, and build_all reaches the restore step", () => {
   const check = prepare.get("Check that no resort has uncertain IDs")!;
   assert.match(check, /^        run: node server\/publish\/publish\.ts check-ids$/m);
-  assert.doesNotMatch(check, /^ *(if|continue-on-error):/m);
+  // An automatic run holds such a resort back instead.
+  assert.deepEqual(check.match(/^ *(if|continue-on-error):.*/gm), ["        if: github.event_name != 'schedule'"]);
   const build = prepare.get("Build the resorts that need it")!;
-  assert.doesNotMatch(build, /^ *continue-on-error:/m);
-  assert.match(build.trimEnd(), /\n          exit "\$status"$/);
+  // These print names from OpenSkiData too, so GitHub is told not to read commands from them.
+  for (const step of [build, prepare.get("Make the packages")!]) {
+    assert.doesNotMatch(step, /^ *continue-on-error:/m);
+    assert.match(step, /echo "::stop-commands::\$token"\n[^]*gradlew[^]*\n          echo "::\$token::"\n/);
+    assert.match(step.trimEnd(), /\n          exit "\$status"$/);
+  }
   const restore = prepare.get("Restore the published versions and their data")!;
   assert.equal(setting(restore, "BUILD_ALL"), "${{ inputs.build_all }}");
   assert.match(restore, / --build-all "\$BUILD_ALL"/);
@@ -121,4 +127,75 @@ test("old versions are deleted last, and only if the whole site was right", () =
   assert.match(explain!, /publish\.ts explain-failure/);
   assert.deepEqual(others, []);
   assert.doesNotMatch(prepareJob, /delete-old/);
+});
+
+const [settings] = publish.split(/^jobs:$/m) as [string];
+const IS_ON = "github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || vars.AUTOMATIC_UPDATES == 'on')";
+const ENVIRONMENT = "${{ github.event_name == 'schedule' && 'production-automatic' || 'production' }}";
+
+/** Runs a step's script as GitHub would. */
+function runStep(step: string, env: Record<string, string>): { status: number | null; stdout: string } {
+  const [, script] = /^        run: \|\n([^]*)/m.exec(step)!;
+  return spawnSync("bash", ["-eo", "pipefail", "-c", script!], { env: { PATH: process.env.PATH, ...env }, encoding: "utf8" });
+}
+
+test("automatic runs are weekly, and wait for other runs without cancelling any", () => {
+  assert.match(settings, /^  schedule:\n(    #.*\n)?    - cron: "17 3 \* \* 3"\n  workflow_dispatch:$/m);
+  assert.match(settings, /^concurrency:\n  group: publish\n  cancel-in-progress: false\n(  #.*\n)?  queue: max$/m);
+});
+
+test("both jobs do nothing in an automatic run unless AUTOMATIC_UPDATES is exactly on", () => {
+  assert.ok(prepareJob.includes(`\n    if: ${IS_ON}\n`));
+  assert.ok(publishJob.includes(`\n    if: ${IS_ON} && needs.prepare.outputs.changed == 'true'\n`));
+  for (const [job, before] of [[prepareJob, 0], [publishJob, 1]] as const) {
+    const steps = stepsIn(job);
+    const index = steps.findIndex((step) => step.startsWith("name: Check that automatic updates are on"));
+    assert.equal(index, before);
+    assert.match(steps[index]!, /^        if: github\.event_name == 'schedule'$/m);
+    assert.equal(setting(steps[index]!, "AUTOMATIC_UPDATES"), "${{ vars.AUTOMATIC_UPDATES }}");
+    for (const value of ["", "off", "ON", "On", " on", "on ", "true"]) assert.equal(runStep(steps[index]!, { AUTOMATIC_UPDATES: value }).status, 1, value);
+    assert.equal(runStep(steps[index]!, { AUTOMATIC_UPDATES: "on" }).status, 0);
+  }
+});
+
+test("only a run that the schedule started skips approval", () => {
+  assert.ok(publishJob.includes(`\n    environment:\n      name: ${ENVIRONMENT}\n`));
+  assert.equal(publish.match(/^ *environment:/gm)!.length, 1);
+  // Nothing else can start the workflow.
+  const events = /^on:\n([^]*?)\n\n/m.exec(settings)![1]!;
+  assert.deepEqual([...events.matchAll(/^  (\w+):$/gm)].map(([, event]) => event), ["schedule", "workflow_dispatch"]);
+  assert.match(settings, /^permissions:\n  contents: read$/m);
+  assert.doesNotMatch(prepareJob.split(/^jobs:$/m)[1]!, /^ *permissions:/m);
+});
+
+test("an automatic run holds back what fails, and never cuts a base map", () => {
+  assert.match(settings, /^  AUTOMATIC: \$\{\{ github\.event_name == 'schedule' \}\}$/m);
+  assert.match(prepareJob, /^      HOLD_BACK: \$\{\{ github\.event_name == 'schedule' && '--hold-back' \|\| '' \}\}$/m);
+  assert.match(prepare.get("Build the resorts that need it")!, /--args="build \$BUILD --results \$RUNNER_TEMP\/publish\/build-outcomes\.json \$HOLD_BACK"/);
+  assert.match(prepare.get("Make the packages")!, /--args="package --results \$RUNNER_TEMP\/publish\/package-outcomes\.json \$HOLD_BACK"/);
+  assert.match(prepare.get("Restore the published versions and their data")!, / --automatic "\$AUTOMATIC"/);
+  assert.match(prepare.get("Prepare the site and the data archives")!, / --automatic "\$AUTOMATIC"/);
+  assert.match(prepare.get("Cut the base maps that are needed")!, /^        if: github\.event_name != 'schedule'$/m);
+});
+
+test("no input is put into a shell command", () => {
+  const restore = prepare.get("Restore the published versions and their data")!;
+  assert.equal(setting(restore, "RESORTS"), "${{ inputs.resorts }}");
+  assert.match(restore, / --resorts="\$RESORTS"/);
+  for (const step of [prepareJob, publishJob, heldBackJob].flatMap(stepsIn)) {
+    assert.doesNotMatch(step.split(/^        run: /m)[1] ?? "", /\$\{\{/);
+  }
+});
+
+test("a run that held something back fails after publishing, with no permissions or secrets", () => {
+  assert.match(heldBackJob, /^    needs: \[prepare, publish\]$/m);
+  assert.ok(heldBackJob.includes("\n    if: ${{ !cancelled() && github.event_name == 'schedule' && needs.prepare.outputs.held_back != '' }}\n"));
+  assert.match(heldBackJob, /^    permissions: \{\}$/m);
+  assert.doesNotMatch(heldBackJob, /secrets\.|github\.token|uses:/);
+  assert.match(prepareJob, /^      held_back: \$\{\{ steps\.finish\.outputs\.held_back \}\}$/m);
+  const [step, ...others] = stepsIn(heldBackJob);
+  assert.deepEqual(others, []);
+  const { status, stdout } = runStep(step!, { HELD_BACK: "one two" });
+  assert.equal(status, 1);
+  assert.match(stdout, /^::error::Held back: one two\. /);
 });

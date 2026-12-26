@@ -58,12 +58,12 @@ internal fun chosenResorts(data: Path, id: String?): List<String> {
     return if (id == null) known else listOf(id)
 }
 
-/** A problem with one resort doesn't stop the others. */
-internal fun <T> tryResort(id: String, failed: MutableList<String>, print: (String) -> Unit, action: () -> T): T? = try {
+/** A problem with one resort doesn't stop the others. It is added to [failed]. */
+internal fun <T> tryResort(id: String, failed: MutableMap<String, Failure>, print: (String) -> Unit, action: () -> T): T? = try {
     action()
 } catch (error: JobException) {
     print("$id failed. ${error.message}")
-    failed += id
+    failed[id] = Failure(error.message.orEmpty(), error is FaultException)
     null
 }
 
