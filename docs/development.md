@@ -261,7 +261,7 @@ Two lines can be joined in more than one place, such as a run that goes from the
 
 Our run and lift IDs stay the same when the source changes, so other features can store them. Walking links' IDs can change, so don't store those. Store the resort's ID with them, because they are unique only within a resort, and allow for an ID that is no longer in use, because a run or lift can be removed, merged or given a new ID. OpenSkiData's own IDs change whenever a run or lift is edited, so each build compares the source with `ids.json` and looks for the same OpenSkiData ID, OpenStreetMap way, or name and line. The tables under [Recognising a run or lift](features/024-stable-resort-ids.md#recognising-a-run-or-lift) give the rules.
 
-Don't edit `ids.json`. IDs are never deleted from it, so that a run that comes back gets its old ID, and no ID is used for something else. The publish workflow [keeps every list](#where-the-files-are-kept), and stops if a new one lacks an ID that an earlier one had. If the job says that the list is missing or damaged, get it again with `npm run get-data`. Without it, the job can't tell which IDs were used before.
+Don't edit `ids.json`. IDs are never deleted from it, so that a run that comes back gets its old ID, and no ID is used for something else. The publish workflow [keeps every ID, though not every list](#what-is-kept), and stops if a new list lacks an ID that a kept one has. If the job says that the list is missing or damaged, get it again with `npm run get-data`. Without it, the job can't tell which IDs were used before.
 
 #### Settle an uncertain match
 
@@ -591,7 +591,7 @@ Installed apps can't be changed when the server is, so features 001, 007 and 008
 
 1. **Ignore fields you don't know.** The core refuses them today, which is safe only while it reads the package built into the app. Change that before releasing an app that downloads resorts.
 2. **Resolve `package` against the list's address**, as a browser does with a link. Don't work out the address yourself, because packages may move, even to another host.
-3. **If a package file isn't found, read the list again** and start with the version it gives. For a short time after a publish, some of Cloudflare's servers can have the new list and others not yet have the new files.
+3. **If a package file isn't found, read the list again** and start with the version it gives. For a short time after a publish, some of Cloudflare's servers can have the new list and others not yet have the new files. A version also goes offline for good once it is no longer [one of the two that are kept](#what-is-kept).
 4. **Check every file against the manifest's checksums**, after any decompression.
 5. **Download whole files.** Cloudflare's static assets ignore requests for part of a file, so an interrupted file starts again. The largest is 12 MB today. Files already downloaded, and those whose checksum matches the stored package, needn't be downloaded again.
 

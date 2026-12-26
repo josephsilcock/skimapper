@@ -17,6 +17,17 @@ function withExtra(ids: string): string {
   return ids.replace('"entries":[\n', `$&${JSON.stringify({ ...entry, id: EXTRA, state: "gone" })},\n`);
 }
 
+/** Adds a data archive that is older than any published one, with an ID that none of those has. */
+function addOldData(publishing: Publishing, id: string, version: string, day: number): string {
+  const newest = publishing.github.data.assets.filter(({ name }) => name.startsWith(`${id}-`)).at(-1)!;
+  const { files } = readData(newest.name, newest.bytes);
+  const ids = Buffer.from(withExtra(files.get("ids.json")!.toString()));
+  assert.ok(parseIdList(ids).lines.has(EXTRA));
+  const { name, bytes } = packData(id, version, files.set("ids.json", ids));
+  publishing.github.data.assets.unshift({ id: day, name, state: "uploaded", bytes, created: `2026-01-0${day}T00:00:00Z` });
+  return name;
+}
+
 /** Prepares a publish of each of these resorts with another name, which gives each a new version. */
 async function prepare(publishing: Publishing, name: string, ...ids: string[]): Promise<{ publish: Publish; summary: string }> {
   const publish = await publishing.start();
@@ -75,6 +86,12 @@ function namesToDelete(summary: string): string[] {
 /** Undoes the latest publish, by putting back what was online before it. */
 function undo(publishing: Publishing, before: Map<string, Buffer>): void {
   publishing.online.files = new Map(before);
+}
+
+function failDeletes(publishing: Publishing): void {
+  publishing.github.onChange = (route) => {
+    if (route.startsWith("DELETE")) throw new Error();
+  };
 }
 
 function snapshot(publishing: Publishing): string[] {
@@ -150,6 +167,40 @@ suite("the packages that are kept", () => {
     await publishNamed(publishing, "D", "one");
     assertKept(publishing, "two", live, newest);
   });
+
+  test("of a resort that didn't change are the live version and the one added last, whatever their names", async () => {
+    const low = "1111111111111111";
+    const live = "5555555555555555";
+    const high = "9999999999999999";
+    for (const [first, second] of [[low, high], [high, low]] as const) {
+      const publishing = await Publishing.start("one", "two");
+      const { workspace, github } = publishing;
+      const setVersion = (version: string) => workspace.manifest("two", (manifest) => (manifest.version = version));
+      setVersion(first);
+      await publishing.publishFirst();
+      const publishVersion = async (version: string) => {
+        const publish = await publishing.start();
+        workspace.build("two", "earlier", version);
+        workspace.package("two");
+        setVersion(version);
+        await publishing.finish(publish);
+        await publishing.approve(publish);
+      };
+      await publishVersion(second);
+      failDeletes(publishing);
+      await assert.rejects(publishVersion(live), /GitHub refused DELETE/);
+      github.onChange = () => {};
+      assert.deepEqual(packages(publishing, "two"), [low, live, high]);
+
+      const publish = await publishing.start();
+      workspace.build("one", "earlier", "Another");
+      workspace.package("one");
+      await publishing.finish(publish);
+      await publishing.approve(publish);
+      assert.equal(liveVersion(publishing, "two"), live);
+      assertKept(publishing, "two", second, live);
+    }
+  });
 });
 
 suite("the data archives that are kept", () => {
@@ -203,23 +254,32 @@ suite("the data archives that are kept", () => {
     const publishing = await Publishing.start("one", "two");
     await publishing.publishFirst();
     for (const name of ["2", "3", "4", "5"]) await publishNamed(publishing, name, "one");
-    const [first] = publishing.github.data.assets.filter(({ name }) => name.startsWith("one-"));
-    const files = readData(first!.name, first!.bytes).files;
-    const text = withExtra(files.get("ids.json")!.toString());
-    assert.ok(parseIdList(Buffer.from(text)).lines.has(EXTRA));
-    // Two old lists have it, so the newer of them is enough.
-    const [older, newer] = ["0000000000000001", "0000000000000002"].map((version) =>
-      packData("one", version, new Map(files).set("ids.json", Buffer.from(text))));
-    for (const [index, { name, bytes }] of [older!, newer!].entries()) {
-      publishing.github.data.assets.unshift({ id: 90 + index, name, state: "uploaded", bytes, created: `2026-01-0${index + 1}T00:00:00Z` });
-    }
+    // Two old lists have the ID, so the newer of them is enough.
+    const newer = addOldData(publishing, "one", "0000000000000002", 2);
+    const older = addOldData(publishing, "one", "0000000000000001", 1);
 
     const { publish, summary } = await prepare(publishing, "Another", "two");
-    assert.deepEqual(namesToDelete(summary), [older!.name]);
-    assert.ok(summary.includes(`**Kept only because no newer data archive has all their IDs:** \`${newer!.name}\``), summary);
+    assert.deepEqual(namesToDelete(summary), [older]);
+    assert.ok(summary.includes(`**Kept only because no newer data archive has all their IDs:** \`${newer}\``), summary);
     await publishing.approve(publish);
-    assert.ok(dataNames(publishing).includes(newer!.name));
-    assert.ok(!dataNames(publishing).includes(older!.name));
+    assert.ok(dataNames(publishing).includes(newer));
+    assert.ok(!dataNames(publishing).includes(older));
+  });
+
+  test("of a resort that was withdrawn are still its newest five, and an older one if only that has an ID", async () => {
+    const publishing = await Publishing.start("one", "two");
+    await publishing.publishFirst();
+    for (const name of ["2", "3", "4", "5"]) await publishNamed(publishing, name, "two");
+    const newest = dataNames(publishing, "two");
+    assert.equal(newest.length, 5);
+    const onlyCopy = addOldData(publishing, "two", "0000000000000001", 1);
+
+    rmSync(join(publishing.workspace.folders.data, "two"), { recursive: true });
+    for (const name of ["6", "7"]) {
+      await publishNamed(publishing, name, "one");
+      assert.equal(liveVersion(publishing, "two"), undefined);
+      assert.deepEqual(dataNames(publishing, "two"), [onlyCopy, ...newest]);
+    }
   });
 });
 
@@ -228,9 +288,20 @@ test("a run that is rejected or has nothing to publish deletes nothing", async (
   await publishing.publishFirst();
   await publishNamed(publishing, "B", "one");
   publishing.github.changes = [];
-  assert.equal(namesToDelete((await prepare(publishing, "C", "one")).summary).length, 1);
-  const { summary } = await prepare(publishing, "B", "one");
+  const { publish, summary: rejected } = await prepare(publishing, "C", "one");
+  assert.equal(namesToDelete(rejected).length, 1);
+  assert.deepEqual(publishing.github.changes, []);
+
+  // An old version is left, which the next publish with a change would delete.
+  failDeletes(publishing);
+  await assert.rejects(publishing.approve(publish), /GitHub refused DELETE/);
+  assert.equal(packages(publishing, "one").length, 3);
+  publishing.github.onChange = () => {};
+  publishing.github.changes = [];
+  const before = snapshot(publishing);
+  const { summary } = await prepare(publishing, "C", "one");
   assert.match(summary, /^## Nothing to publish[^]*### Will be deleted after publishing\n\nNothing\n/);
+  assert.deepEqual(snapshot(publishing), before);
   assert.deepEqual(publishing.github.changes, []);
 });
 
@@ -297,12 +368,29 @@ suite("the delete step", () => {
     await assertDeletesNothing(({ github }) => {
       github.packages.assets.splice(-2, 1);
     }, /isn't in the resort-packages release, but it is needed/);
+    await assertDeletesNothing(({ github }) => {
+      github.data.assets.splice(-2, 1);
+    }, /has no data archive in the resort-data release, but it is needed/);
   });
 
   test("deletes nothing if a needed version is on its list", async () => {
     await assertDeletesNothing((_, job) => {
       changeDeletions(job, (deletions) => deletions.packages.push(...deletions.previous));
     }, /was to be deleted, but it is needed/);
+    await assertDeletesNothing(({ github }, job) => {
+      const [previous, newest] = github.data.assets.slice(-2).map(({ name }) => name);
+      changeDeletions(job, ({ data }) => data.push({ resort: "one", name: previous, coveredBy: newest }));
+    }, /^one-\S+-\S+\.tar\.gz was to be deleted, but it is needed/);
+  });
+
+  test("deletes nothing if the newer list is to be deleted too", async () => {
+    await assertDeletesNothing(({ github }, job) => {
+      const names = github.data.assets.map(({ name }) => name);
+      changeDeletions(job, ({ data }) => {
+        data[0].coveredBy = names[1];
+        data.push({ resort: "one", name: names[1], coveredBy: names.at(-1) });
+      });
+    }, /should have all its IDs: it was to be deleted too/);
   });
 
   test("that fails after any number of archives is finished by running the job again", async () => {
@@ -342,9 +430,7 @@ suite("the delete step", () => {
 
   test("leaves what it couldn't delete for the next publish", async () => {
     const { publishing, publish } = await ready();
-    publishing.github.onChange = (route) => {
-      if (route.startsWith("DELETE")) throw new Error();
-    };
+    failDeletes(publishing);
     await assert.rejects(publishing.approve(publish), /GitHub refused DELETE/);
     assert.equal(publishing.github.packages.assets.length, 3);
     publishing.github.onChange = () => {};

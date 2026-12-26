@@ -18,7 +18,7 @@ export interface Deletions {
   previous: Version[];
   packages: Version[];
   /** Each data archive to delete, and a newer one that is kept and has all its IDs. */
-  data: { name: string; coveredBy: string }[];
+  data: { resort: string; name: string; coveredBy: string }[];
 }
 
 /**
@@ -46,7 +46,7 @@ export function chooseDeletions(
       }
       const newer = kept.find(({ ids }) => idsNotIn(ids, archive.ids).length === 0);
       if (newer !== undefined) {
-        deletions.data.push({ name: archive.name, coveredBy: newer.name });
+        deletions.data.push({ resort: id, name: archive.name, coveredBy: newer.name });
       } else {
         kept.push(archive);
         onlyCopies.push(archive.name);

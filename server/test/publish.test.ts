@@ -353,6 +353,11 @@ test("a failure says which step it was and what is live", () => {
   ] as const) {
     const text = explainFailure(steps as any);
     assert.ok(text.includes(`The step that failed: ${step}`) && text.includes(live), text);
+    if (step !== "Delete old versions") continue;
+    for (const part of [
+      "The new list is live and passed its checks", "Some old versions may be left", "they do no harm", "**Re-run failed jobs**",
+      "leave them for the next publish", "If the publish has been undone, start a new run instead",
+    ]) assert.ok(text.includes(part), `${part} is missing from: ${text}`);
   }
 });
 

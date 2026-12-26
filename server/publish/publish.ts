@@ -275,8 +275,7 @@ function describeDeletions({ packages, data }: Deletions, onlyCopies: string[]):
   const names = new Map<string, string[]>();
   const add = (resort: string, line: string) => names.set(resort, [...(names.get(resort) ?? []), line]);
   for (const { resort, version } of packages) add(resort, `  - Package \`${archiveName(resort, version)}\``);
-  // Its name is a resort, a version and a checksum.
-  for (const { name } of data) add(name.replace(/(-[0-9a-f]{16}){2}\.tar\.gz$/, ""), `  - Data archive \`${name}\``);
+  for (const { resort, name } of data) add(resort, `  - Data archive \`${name}\``);
   const lines = [...names].sort(([a], [b]) => (a < b ? -1 : 1)).map(([resort, items]) => [`- ${resort}`, ...items].join("\n"));
   return [
     "### Will be deleted after publishing",
