@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -134,3 +134,20 @@ Check these by running the job and its tests. Nothing changes in the apps.
 - **No released app reads the manifest,** so adding a field needs no new format version. An older core would refuse a manifest with the new field, but it only ever reads the one built into the same app.
 - **The apps need the base map's area, not a minimum zoom.** The core can work that out from the area and the size of the screen, in feature 027.
 - The folder names, the field's name and the margin are starting points. If the implementer changes one, they must update this spec.
+
+## QA
+
+Checked on 26 December 2026 from `main` at 350fcf1, by running the job on a Mac with copies of the real base maps. Criterion 7 was judged against [feature 031](031-name-characters.md), which replaced it.
+
+**Result: passed.** go-pmtiles isn't on the Mac that was used, so the real cutting was read in the publish workflow's logs.
+
+| Criterion | Result | What was seen |
+|---|---|---|
+| 1. Two commands | Pass | [Run 51961738459](https://github.com/josephsilcock/skimapper/actions/runs/51961738459) cut all three base maps (1.9, 4.7 and 12.2 MB). With all network access blocked, the second command made all three packages |
+| 2. Same files, same version | Pass | Identical when made again. Packages made on the Mac from the published base maps had the published versions |
+| 3. Changed style | Pass | One changed colour reached the next package and changed its version |
+| 4. Made-up resort in CI | Pass | Automated test |
+| 5. Failures | Pass | Each one failed clearly and left the last good package unchanged. So did a damaged base map and a missing licence. Exactly 25 MiB is accepted |
+| 6. Pretend go-pmtiles | Pass | It was asked for the right build and area. After an error, an unusable file, no file and a killed run, the old base map was still there |
+| 7. "Cœur" | Pass, as changed by feature 031 | The font now has the character. Without it, the package stops and names the three runs |
+| 8. Git and instructions | Pass | `git status` showed nothing. The apps and `resorts/` didn't change in the pull request |
