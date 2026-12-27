@@ -29,18 +29,18 @@ A skier who follows a route could be sent to a run that is no longer groomed, ma
 
 **Leave out a run or lift if its name has a note in brackets that contains a word for closed.** The rest of the name doesn't matter.
 
-- **Brackets** are `( )`, `[ ]` and the full-width `（ ）`.
+- **Brackets** are `( )`, `[ ]` and the full-width `（ ）`. If a bracket is never closed, the note runs to the end of the name.
 - **The words** are whole words, in any mix of capitals, anywhere in the note:
 
 | Language | Words |
 |---|---|
 | English | closed, abandoned, disused, inactive, decommissioned, out of service |
 | French | fermé, abandonné |
-| German | stillgelegt, geschlossen, außer Betrieb |
+| German | stillgelegt, geschlossen, außer Betrieb, ausser Betrieb |
 | Italian | chiuso, dismesso, abbandonato, abbandono, in disuso |
 | Other languages, as found in the source | nieczynny, nefunkční, abandonat, нефункционираща, не работает, не працює, 废弃, 休止, 廃線, 撤去, 철거 |
 
-- **Endings.** Allow for feminine and plural forms. `abandon` followed by any more letters counts, which covers French, Spanish, Romanian and the misspelling "Abandonded". `abandon` by itself doesn't. "nefunkcni" counts too, without its accents. The Chinese, Japanese and Korean words count anywhere in the note, because those languages don't put spaces between words.
+- **Endings.** Allow for feminine and plural forms. `abandon` followed by any more letters counts, which covers French, Spanish, Romanian and the misspelling "Abandonded". `abandon` by itself doesn't. "nefunkcni" counts too, without its accents. "ferme" without its accent doesn't, because it means a farm. The Chinese, Japanese and Korean words count anywhere in the note, because those languages don't put spaces between words.
 - **Accents.** An accented letter counts as a letter when finding whole words, however the source encodes it.
 - **Which name.** Use the name exactly as OpenSkiData gives it, before [feature 028](028-resort-names.md) tidies it. If a joined name has such a note in any part, leave the run out.
 - **Order.** Apply it last, after the other reasons for leaving something out, such as status or difficulty. The report then names only what this rule removed. It also applies to a run or lift that crosses the area's edge.
@@ -114,6 +114,7 @@ This was tried on every name in the source of 23 December 2026, among runs and l
 | Kitzbuehel (alt), Mutta Rodunda - Scansinas (Old Route) | Old doesn't mean closed |
 | Lifts such as "Skilift Weilerhöhe stillgelegt", "Nieczynny wyciąg narciarski" and "außer Betrieb" | No brackets. None is in the three resorts |
 | "(progetto) Ciuk-La Rocca", a lift | Planned, not closed |
+| "青龙涧索道(已废)", a lift | It uses a shorter word for abandoned that isn't in the list. It isn't in any of the three resorts |
 
 ### Acceptance criteria
 

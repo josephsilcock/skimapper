@@ -6,7 +6,7 @@ import java.text.Normalizer
 private val CLOSED_WORDS = listOf(
     "closed|disused|inactive|decommissioned|out of service", // English
     "fermée?s?", // French
-    "stillgelegt(e[mnrs]?)?|geschlossen(e[mnrs]?)?|au(ß|ss)er betrieb", // German. Capitals and Swiss spelling have "ss"
+    "stillgelegt(e[mnrs]?)?|geschlossen(e[mnrs]?)?|au(ß|ẞ|ss)er betrieb", // German. Capitals can have "ẞ" or "SS", and Swiss spelling has "ss"
     "chius[oaie]|dismess[oaie]|abbandonat[oaie]|abbandono|in disuso", // Italian
     "abandon\\p{L}+", // English, French, Spanish and Romanian. "Abandon" by itself can be part of a real name
     "nieczynn[yaei]", // Polish

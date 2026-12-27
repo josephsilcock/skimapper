@@ -59,7 +59,7 @@ class ClosedNamesTest {
         val words = listOf(
             "closed", "abandoned", "Abandonded", "disused", "inactive", "decommissioned", "out of service",
             "fermé", "fermée", "fermés", "fermées", "abandonné", "abandonnée", "abandonnés", "abandonnées",
-            "stillgelegt", "stillgelegte", "stillgelegter", "geschlossen", "geschlossene", "außer Betrieb", "ausser Betrieb",
+            "stillgelegt", "stillgelegte", "stillgelegter", "geschlossen", "geschlossene", "außer Betrieb", "ausser Betrieb", "AUẞER BETRIEB",
             "chiuso", "chiusa", "chiusi", "chiuse", "dismesso", "dismessa", "dismessi", "dismesse",
             "abbandonato", "abbandonata", "abbandonati", "abbandonate", "abbandono", "in disuso",
             "nieczynny", "nieczynna", "nieczynne", "nefunkční", "nefunkcni", "abandonat", "abandonata", "abandonado",
