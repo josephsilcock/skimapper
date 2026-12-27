@@ -18,6 +18,20 @@ appId: io.github.josephsilcock.skimapper
 - extendedWaitUntil:
     visible: { id: route-status, text: "8 steps" }
     timeout: 5000
+# Leaving with Back and opening the app again keeps the route. iPhone has no Back.
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - back
+      - assertNotVisible: { id: route-status }
+      - launchApp:
+          permissions: { all: deny }
+          stopApp: false
+          arguments:
+            blockNetwork: "true"
+      - extendedWaitUntil:
+          visible: { id: route-status, text: "8 steps" }
+          timeout: 30000
 - runFlow: steps/check-route-ends.yaml
 - runFlow: steps/check-limit.yaml
 - runFlow: steps/choose-route.yaml
