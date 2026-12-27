@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -111,3 +111,27 @@ The style goes in every package, so the published packages differ from the new o
 - The list still moves once, when the first position arrives and replaces "Finding your location…". It can also move when the "Nearest" line or a message changes to one with more lines, or at very large text sizes when "Last updated 10 minutes ago" needs one more line. These are rarer, and fixing them would mean leaving empty space.
 - This replaces the lines in [feature 006](006-my-location.md) that add "Last updated" only after 60 seconds. Older features' specs keep their old words for unnamed runs.
 - The dashed edge and its blue are a starting point, to be adjusted after use on a mountain.
+
+## QA
+
+Checked on 27 December 2026 from `main` at fcae462, using debug builds and the trial with the network blocked: the iPhone simulator (iOS 27) and the Android emulator (Android 17). No real phone was used. Colours were compared pixel by pixel between screenshots.
+
+**Result: passed.** Criterion 5 has a weak spot, described below.
+
+| Criterion | iPhone | Android | What was seen |
+|---|---|---|---|
+| 1. Blue buttons | Pass | Not needed | **Clear**, **Open Settings** and **Clear route** are all `#0088ff`. Dark mode looks the same, because the app is always light. Both buttons work |
+| 2. "Last updated" | Pass | Pass | "Just now", then "1 minute ago", then "just now". Only that line and the dot changed on the screen |
+| 3. Largest text with VoiceOver on "From" | Pass | Not needed | "From" stayed in the same place, clear of the "Route" heading, through both changes |
+| 4. Approximate location | Pass | Pass | Every pixel in the plain colours of the runs, lifts and route was the same as with location refused. The edge is dashed, and passes under the runs and lifts and over the route |
+| 5. Accurate to 150 metres | Not needed | Pass | No dot. The circle was easy to see in six of the seven places tried |
+| 6. Unnamed runs and lifts | Pass | Pass | The list and steps 1 and 7 have the expected words |
+| 7. The dot | Pass | Pass | Above lift icons, names and, on Android, the Start marker. It turns grey after a minute |
+
+**The weak spot in criterion 5.** At 46.0931, 7.2508, among several runs and beside a lift icon, the circle isn't seen at a glance. Its dashes look like loose pieces among the blue runs. It passed because the criterion names no place, and the circle was easy to see on open ground and on or beside runs elsewhere. The list also says that the location isn't accurate enough.
+
+On the simulator, **Open Settings** opens the main page of Settings, not the app's own. Check this on a real iPhone.
+
+Also tried on Android: a highlighted run inside the circle, which keeps its colours; "Nearest:" an unnamed run; a position far from any run, outside the map, and with location turned off and on again; and the largest text on a small screen while the position got old. All behaved as the spec says.
+
+The whole Maestro flow wasn't run again. It passed on iPhone and in CI for pull request 49, with the same app files.

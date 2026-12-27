@@ -15,6 +15,6 @@ Work in a git worktree at `.claude/worktrees/feature-<number>` on branch `featur
 - Never weaken a test, check or security setting to make something pass.
 - Never rerun a failed check in the hope that it passes. Find out why it failed and fix the cause, or report a blocker if you can't. You may rerun a job only if it failed before any test ran, such as when it got no runner or a download failed. Record each failure, its cause and any rerun in the pull request. CI itself runs the Android app test a second time if the emulator's connection drops. That isn't a rerun under this rule, but record it in the pull request.
 
-Set the feature file's status to `built` as part of the change, so that it takes effect when the pull request merges. Otherwise leave the spec as it is.
+Set the feature file's status to `built` and run `tools/update-feature-list.sh` as part of the change, so that both take effect when the pull request merges. Otherwise leave the spec as it is.
 
 Open the pull request against `main` with a link to the feature file, what changed, and how you checked it. Never merge it.

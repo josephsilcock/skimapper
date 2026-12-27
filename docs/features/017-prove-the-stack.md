@@ -189,3 +189,7 @@ Repeat on one iPhone and one Android phone, using debug builds.
 - The apps support iOS 18 and Android 8.0 (API 26) or later. This can change before release.
 - The app identifiers are placeholders and will be chosen properly before the first store release.
 - Text is in English only.
+
+## QA
+
+The [maintainer's check](#maintainers-check-on-real-phones) passed on a real Android phone on 27 December 2026. It hasn't been done on an iPhone, so the status stays `built`. The results are in the [tech stack](../decisions/001-tech-stack.md#prove-this-first).

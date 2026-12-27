@@ -92,12 +92,12 @@ Build a bare version of both apps that download one resort, display it from loca
 
 This proves the parts fit together before features depend on them. If the map fails, change how resorts are packaged, not the framework.
 
-**Status: not proven yet.** [Feature 017](../features/017-prove-the-stack.md) shows it working on simulators, but with files copied from inside the app, not downloaded. The [check on real phones](../development.md#check-it-on-real-phones) is still outstanding. Record its results here:
+**Status: proven on Android, but not yet on iPhone.** [Feature 017](../features/017-prove-the-stack.md) shows it working on simulators and a real Android phone, but with files copied from inside the app, not downloaded. The [check on a real iPhone](../development.md#check-it-on-real-phones) is still outstanding. Record its results here:
 
 | Phone | System version | Date | Result |
 |---|---|---|---|
 | iPhone | | | Not checked yet |
-| Android phone | | | Not checked yet |
+| OnePlus 9 Pro (LE2123) | Android 14 | 27 December 2026 | Pass, with a debug build of `main` at fcae462. In airplane mode, it opened Verbier and showed the route on the first launch ("Copied this launch") and after a restart ("Already stored"), with 0 network requests. The maintainer found one small fault, that the map can be dragged too far to the left ([feature 092](../features/092-whole-resort-map-polish.md)) |
 
 Download our own files instead of using MapLibre's offline packs, which [don't support the PMTiles format](https://maplibre.org/maplibre-native/android/examples/data/PMTiles/) our base map uses.
 
