@@ -41,6 +41,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +61,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -75,6 +77,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -241,11 +244,7 @@ private fun ResortView(
                 )
             }
         }
-        Text(
-            resort.credit,
-            Modifier.testTag(ElementId.CREDIT).padding(horizontal = 16.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.labelSmall,
-        )
+        Credit(resort.credit)
         HorizontalDivider()
         LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag(ElementId.LIST), list) {
             // These items stay when there is nothing in them. If the route's item moved, Compose would make it again,
@@ -281,6 +280,26 @@ private fun ResortView(
         }
     }
 }
+
+/** Stops growing at [LARGEST_CREDIT_SCALE]. It is always on the screen, so it would leave no room for the list. */
+@Composable
+private fun Credit(text: String) {
+    val density = LocalDensity.current
+    val limited = if (density.fontScale > LARGEST_CREDIT_SCALE) {
+        Density(density.density, LARGEST_CREDIT_SCALE)
+    } else {
+        density
+    }
+    CompositionLocalProvider(LocalDensity provides limited) {
+        Text(
+            text,
+            Modifier.testTag(ElementId.CREDIT).padding(horizontal = 16.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall,
+        )
+    }
+}
+
+private const val LARGEST_CREDIT_SCALE = 1.3f
 
 /** Where TalkBack should go. */
 private class Destination {
