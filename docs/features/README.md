@@ -44,12 +44,13 @@ The state of every feature on `main`. The [statuses](#status) are explained belo
 | [038. Keep the whole route clear of the location button](038-route-behind-button.md) | ✅ Done | first |
 | [039. Keep the route after going Back out of the Android app](039-back-loses-route.md) | ✅ Done | first |
 | [040. Keep the map's position when an Android phone is rotated](040-keep-map-position.md) | ✅ Done | first |
-| [041. Leave room for the list at large text sizes on Android](041-credit-at-large-text.md) | 🔨 Built, not fully tested | first |
-| [042. Small polish from QA of the first features](042-small-polish.md) | 🔨 Built, not fully tested | first |
+| [041. Leave room for the list at large text sizes on Android](041-credit-at-large-text.md) | ✅ Done | first |
+| [042. Small polish from QA of the first features](042-small-polish.md) | ✅ Done | first |
 | [043. Keep the Android CI job well within its time limit](043-android-ci-time.md) | ✅ Done | first |
 | [044. Check the status of lifts and runs in the source data](044-check-source-status.md) | ✅ Done | first |
 | [045. Small polish from QA of the resort data](045-small-data-polish.md) | ✅ Done | first |
 | [080. Don't suggest a hand run that would fail](080-held-back-advice.md) | ✅ Done | first |
+| [090. Leave out runs whose name says they are closed](090-runs-named-as-closed.md) | 🔨 Built, not fully tested | first |
 | [091. Put the list of runs and lifts in a useful order](091-order-the-list.md) | 📋 Ready to build | first |
 | [092. Small polish for the map of a whole resort](092-whole-resort-map-polish.md) | 📋 Ready to build | first |
 
