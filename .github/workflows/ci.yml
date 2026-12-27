@@ -341,6 +341,23 @@ jobs:
             core/build/reports
             ${{ runner.temp }}/maestro-output
 
+  feature-list:
+    name: Feature list
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check that the list of features is up to date
+        run: |
+          tools/update-feature-list.sh
+          git diff --exit-code docs/features/README.md || {
+            echo "::error::Run tools/update-feature-list.sh and commit docs/features/README.md."
+            exit 1
+          }
+
   resort-job:
     name: Resort job
     runs-on: ubuntu-24.04
