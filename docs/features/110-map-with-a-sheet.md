@@ -11,7 +11,7 @@ The app was tried on an Android phone and found cluttered and hard to navigate. 
 
 The map fills the screen. A **sheet**, a panel that slides up from the bottom, shows one thing at a time: planning a route, the route, or the run or lift that was selected.
 
-**Prototype:** [`prototypes/declutter/option-1.html`](../../prototypes/declutter/option-1.html), which opens in a browser. [`index.html`](../../prototypes/declutter/index.html) beside it compares this with the current screen and two other options. The prototype shows the layout and flow. Don't copy its code.
+**Prototype:** [`prototypes/declutter/option-1.html`](../../prototypes/declutter/option-1.html), which opens in a browser. [`index.html`](../../prototypes/declutter/index.html) beside it compares this with the current screen and two other options. The prototype shows the layout and flow. Don't copy its code. Where it differs from this file, follow this file. The prototype shows an old position as a solid grey dot, has no location button when the map fails, and leaves "Last updated just now" out of the note.
 
 The prototype shows the whole design. This feature is the layout, and it comes first. The rest is in its own files:
 
@@ -63,11 +63,11 @@ Only the steps of a route have three heights. Everything else (planning, no rout
 
 All keep today's words, except that the two sentences of the warning swap places. It becomes: "Check where you are before you set off. Your location may not be exact, and the ground in between may not be safe." The first is its main sentence.
 
-- **About the user's location:** in the note on the map, only after a tap on "Show my location". On opening, once location is allowed, only the blue dot appears. The note has **Open Settings** where that is offered now, and a cross to close it. Choosing a run, lift, start or end also closes it. At large text sizes, and on small phones, it is in the sheet. Large means over 1.3 times the normal size, and a small phone is about 320 by 569.
+- **About the user's location:** in the note on the map, only after a tap on "Show my location". On opening, once location is allowed, only the blue dot appears. The note has **Open Settings** where that is offered now, and a cross to close it. Whenever there is a position it says how old it is, as now, starting with "Last updated just now". Choosing a run, lift, start or end also closes it. At large text sizes, and on small phones, it is in the sheet. Large means over 1.3 times the normal size, and a small phone is about 320 by 569.
 - **About a route that can't be shown:** in the sheet, in place of the steps. **Update route** is there only when no route was found or the end is too close, because in the other cases the app already tries again by itself. Messages about the user's location have **Open Settings** where the note would.
-- **"My location" as the start, with no end yet:** nothing is shown until an end is chosen. The note is still there after a tap on "Show my location".
+- **"My location" as the start, with no end yet:** nothing is shown until an end is chosen. Choosing it closes the note, as for any start. Tapping "Show my location" opens the note again.
 - **On a route that was found:** "Starts on…", its distance and **Update route** come after the steps. When "You've moved" shows, **Update route** is beside that instead. What a screen reader announces for the new route includes the start and its distance.
-- **An old position:** once it is over 60 seconds old, the dot becomes a hollow grey ring, so colour isn't the only sign. The location button tells screen readers its age in today's words, such as "Last updated 2 minutes ago".
+- **An old position:** once it is over 60 seconds old, the dot becomes a hollow grey ring with a small grey dot in the middle. Colour then isn't the only sign, and it can't be taken for the rings that mark a route. The location button tells screen readers its age in today's words, such as "Last updated 2 minutes ago".
 - **If the map can't be shown,** "Show my location" stays on the screen, so that the note can still be opened.
 - **"You've moved":** above the warning, with **Update route**.
 
@@ -96,7 +96,7 @@ Buttons are the normal size for each platform. Each can be touched over at least
 | [002](002-resort-map.md) | The key moves behind a button |
 | [003](003-search.md) | Search shows the full list before anything is typed, instead of only "Type the name of a run or lift." The "Selected" section becomes the sheet |
 | [004](004-plot-route.md), [026](026-route-from-my-location.md) | The Route section becomes the sheet. **Clear route** becomes a cross beside the start and end. **Update route** goes from messages where the app already tries again by itself. The start and its distance move below the steps, so in 026's criterion 8 they are heard in the announcement, and the warning is first in the list. The warning's sentences swap places |
-| [006](006-my-location.md) | The "Your location" section becomes a note on the map, and no longer appears by itself on later openings, or on choosing "My location" as the start. An old position is a hollow ring as well as grey, and the button gives its age to screen readers. The button stays when the map can't be shown |
+| [006](006-my-location.md) | The "Your location" section becomes a note on the map, and no longer appears by itself on later openings, or on choosing "My location" as the start. An old position is a ring with a dot in the middle, as well as grey, and the button gives its age to screen readers. The button stays when the map can't be shown |
 | [033](033-screen-reader-after-clearing.md) | Closing a selected item still announces "Selection cleared." The screen reader goes to the steps' heading if a route comes back, otherwise to "Search runs and lifts". The cross that clears the route still announces "Route cleared." and goes to "From, Choose a start" in the sheet |
 | [038](038-route-behind-button.md) | Its fixed margins no longer fit. The map has to fit a route into the part that the sheet and buttons leave uncovered |
 | [039](039-back-loses-route.md) | Back still keeps the route. With a run or lift selected, Back now closes it instead of leaving the app |
