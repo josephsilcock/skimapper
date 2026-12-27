@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -92,3 +92,23 @@ Check these on Android with the Verbier package. The "small screen" is 320 by 56
 - **Limiting the credit is better than hiding or scrolling it.** The licences need it to be seen, and iPhone already does it this way.
 - **Longer credits aren't planned for.** A resort with a much longer credit would take more lines, and the limit may need looking at again.
 - Only Android 17 has to be checked, as that is what CI and the shared emulator run.
+
+## QA
+
+Checked on 27 December 2026 from `main` at fcae462, using a debug build with the network blocked: the Android emulator (Android 17). The heights before the change are from a build of the commit before it. No real phone was used, and TalkBack was checked from its on-screen speech text, not by listening.
+
+**Result: passed.**
+
+| Criterion | Android | What was seen |
+|---|---|---|
+| 1. Small screen, largest text | Pass | The list is 160 dp high, and had no room before. The whole credit is in view on 5 lines |
+| 2. Largest display size and text | Pass | The credit is 113.5 dp high and the list 252.4. Before, they were 296.3 and 69.6 |
+| 3. Text at 1.0 and 1.3 | Pass | Both have the same bounds as before, on the small and the normal screen |
+| 4. Text at 1.5, 1.8 and 2.0 | Pass | The credit is the same height and the same picture, pixel for pixel, as at 1.3 |
+| 5. Route on the small screen | Pass | All 8 steps, and the last row of the list, can be scrolled to and read |
+| 6. Small screen in landscape | Pass | The whole credit is in view on 3 lines, and rows can be scrolled to and read. See below |
+| 7. TalkBack | Pass | The credit is one item with all its words, after the map and its location button and before the "Route" heading |
+
+In landscape the list is only 64 dp high, so most rows have to be scrolled to read both of their lines. The spec expects this. Every row was checked with the trial, whose list is shorter. With Verbier, the list was scrolled in landscape to its last row, which is in full view.
+
+Also tried: changing the text size with the app open, and "Couldn't load the map." The heights were right in both.
