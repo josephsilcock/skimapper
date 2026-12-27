@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -98,3 +98,28 @@ Use copies of the source files for 1 to 4, and never publish.
 - **Stopping every resort is acceptable.** The online versions stay as they are, and an unknown difficulty or lift type already does the same. OpenSkiData works out the status itself, so a mapper's typing mistake shouldn't cause it.
 - **A closed lift can stay in the app until the maintainer acts.** That comes from feature 036, which holds back any removed lift, because a wrong removal breaks many routes.
 - **The made-up resort's test files** need changing too. Its runs have no `status`, so they need `operating`, as in the real data, and its expected reports need the new line. Changing them also runs the server's tests in CI. It doesn't trigger the iPhone or Android checks.
+
+## QA
+
+Checked on 26 December 2026 from `main` at 032c327. The resort job was run on a computer with the OpenSkiData files of 23 December 2026. For the tests with a changed status, the copies held only the runs and lifts in and around the three resorts, which build the same files as the whole ones. Nothing was published.
+
+**Result: passed.**
+
+| Criterion | Result | What was seen |
+|---|---|---|
+| 1. An unknown status stops the build | Pass | With `broken` on one Verbier lift, the job stopped with `lifts.geojson isn't as expected, at feature 4: status is broken, which isn't known`. A run gave the same with `runs.geojson`. Verbier's files didn't change |
+| 2. Missing or `null` | Pass | Both stopped the build, for a run and a lift. So did an empty status, a number, a list, `Operating` with a capital, and a long one with control characters, of which only the first line was printed |
+| 3. Runs that aren't operating are left out | Pass | Each of Arolla's 20 usable runs was changed to `abandoned` in turn. In 18 builds, only that run was missing, and the report said `runs that aren't operating: 1`. The other two runs are needed to join the resort up, so those builds failed their checks |
+| 4. All six statuses | Pass | In Verbier, `operating` was used, and each of the other five was left out and counted, for a run and a lift. An unknown or `null` status outside every area didn't stop the build. One on a run that crosses the edge, a freeride run, a private lift or a railway did. The automatic tests cover this too |
+| 5. An automatic run stops at an unknown status | Pass | With `--hold-back`, and an unknown status only in Arolla, building Verbier and Arolla failed. Neither resort's files changed, although Verbier had a change waiting |
+| 6. An automatic run handles closures | Pass | One lift that stopped operating gave "Lifts were removed". From one to seven closed runs that nothing depends on gave nothing. Eight gave "8 runs were removed. The limit is 7" |
+| 7. Nothing changes today | Pass | All three `resort.json` files, built from the whole source files, are the same byte for byte as with the code from before this change (6bc0c42). So are the `ids.json` files. The reports differ only by the new line |
+| 8. The documents | Pass | The "Left out" table and `docs/development.md` are right, and CI passed on pull request 39 |
+
+**Also checked**
+
+- With all of Arolla's runs abandoned, the build failed with "There are no runs in its area", and Arolla's files didn't change.
+- A run that is abandoned and also not for downhill skiing was counted once, as not operating.
+- A lift that closed and opened again got its old ID back, and the resort file was the same as at first.
+
+**Not seen on GitHub:** the publish workflow meeting an unknown status. The commands that it runs were tested instead.

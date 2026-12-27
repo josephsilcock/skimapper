@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -110,3 +110,24 @@ The pull request repeats these steps. The implementer doesn't edit the releases.
 - A `downloads.json` with a bad date stops `build` too, although `build` doesn't use that date. A damaged record can't be trusted for the versions of the source files either.
 - The real files of 23 December 2026 end with a bracket and a line break, so the new check accepts them.
 - The five points stay in one feature, because each is a few lines and they can be reviewed together.
+
+## QA
+
+Checked on 26 December 2026 from `main` at 032c327, by running the resort job and the publish commands on a computer, with a pretend GitHub and site. Nothing was published, and no release was changed.
+
+**Result: passed. The [step for the maintainer](#step-for-the-maintainer) hasn't been done yet**, so `resort-packages` is still marked "Latest". No criterion depends on it.
+
+| Criterion | Result | What was seen |
+|---|---|---|
+| 1. Bad IDs | Pass | `build`, `base-map` and `package` each refused all six IDs, with the file's name and what an ID must look like. They also refused an empty ID, `zermätt`, `../arolla`, and `arolla` with a space or a line break after it. One bad resort among good ones didn't stop the others being built, but the command failed |
+| 2. Good IDs | Pass | `verbier`, `crans-montana` and `4-vallees` were accepted. CI's test of the settings passed, and failed when a `Les Arcs` folder was added to a copy of the repository |
+| 3. Pre-releases | Pass | The first publish made both releases with `prerelease` as `true` and `make_latest` as `"false"`. A second publish found both and added to them, without making another |
+| 4. The guide | Pass | It no longer says that nothing is online, and its steps for making the release again say to mark it as a pre-release |
+| 5. A damaged `downloads.json` | Pass | With `yesterday`, all three commands said that the file is damaged and ended with code 1. There was no stack trace, no connection was made, and the file didn't change. An empty date, one with no time and one that doesn't exist gave the same |
+| 6. A folder named `settings.json` | Pass | `build` and `package` said that it can't be read, with its path, and ended with code 1 and no stack trace, with `--hold-back` too. So did `build` with a file that it had no permission to read |
+| 7. Text after the end | Pass | A word, a `}` and a second collection each stopped the build, for both files, and the message named the file. So did a comma, a `]` and unusual spaces. The resorts' files didn't change |
+| 8. Good endings | Pass | Files that end with the bracket, or with spaces and line breaks after it, built. From the whole files of 23 December 2026, all three `resort.json` files are the same as with the code from before this change (98da4a9). So are the ID lists and reports |
+
+**The maintainer's step** matches [GitHub's guide](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) as it was on this date: **Releases**, the pencil icon, then **Update release**. The guide names the box **This is a pre-release** in its steps for making a release, but doesn't mention it in those for editing one. GitHub's [API documentation](https://docs.github.com/en/rest/releases/releases) says that a pre-release can't be the latest. On this date both releases were full ones.
+
+**Not tested:** the edit page itself, because it needs the maintainer's sign-in, and the new request against the real GitHub, because both releases already exist.

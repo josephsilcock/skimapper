@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 fixes: "004"
 ---
@@ -100,3 +100,20 @@ This changes the core and both apps, so `docs/development.md` requires the iPhon
 - **Both sides, not only the right.** A wider margin on the right alone would draw wide routes slightly larger, but would move the route off the map's centre by an amount that depends on the zoom. The same margin on both sides keeps the centre, so other behaviour and existing checks aren't affected. It is one number to change later.
 - **84 is enough.** Markers reach 12 from their centre. The labels sit above or below their markers, and "Start", the wider one, should reach a little over 20 to each side. If a label still touches the button, make the margin a little larger and update this spec.
 - **The lowest zoom still fits.** All of the Verbier package is about 133 points wide at zoom 11, and a map 320 points wide leaves 152 between the margins. Feature 027 brings larger resorts, and has to check its own lowest zoom.
+
+## QA
+
+Checked on 27 December 2026 from `main` at 7115803, using debug builds with the network blocked: the Android emulator (Android 17) and the iOS Simulator (iOS 27). No real phone was used.
+
+**Result: passed.**
+
+| Criterion | Android | iPhone | What was seen |
+|---|---|---|---|
+| 1. Médran 2 to Mayentzet | Pass | Pass | 8 steps. Line, markers and labels are clear of the button. Zoom 13.1 on Android and 13.04 on iPhone |
+| 2. From "My location" | Pass | Pass | 3 steps. The Start label and blue dot are just left of the button, and clear of it |
+| 3. Combe, then **Clear** | Pass | Pass | The same view of the route comes back |
+| 4. Other views unchanged | Pass | Pass | Same zoom and centre as a build of a187a98, from before this change. Opening: 11.88 on Android and 11.8 on iPhone. Combe: 14.1 and 14.02. **Clear route** returns to the opening view |
+| 5. "Show my location" | Pass | Pass | Zoom 15.0, with the dot in the middle |
+| 6. Landscape | Pass | Pass | The whole route is clear, turned either way on Android and one way on iPhone |
+
+Also tried: the largest text on both, in portrait and landscape. On Android, a small screen (320 dp wide), the longest lift, and very short and very wide routes. The route was clear of the button each time.
