@@ -142,7 +142,7 @@ suite("a run starts from", () => {
     rmSync(join(publishing.workspace.folders.data, "two"), { recursive: true });
     const withdrawn = await publishing.start();
     await publishing.finish(withdrawn);
-    await publishing.approve(withdrawn);
+    await publishing.runPublishJob(withdrawn);
     assert.doesNotMatch(publishing.liveList.toString(), /"two"/);
 
     publishing.settings("two", settings);
@@ -265,7 +265,7 @@ suite("a publish", () => {
       await publishing.keep(publish).catch(() => (hasFailed = true));
       const [data, packages] = [publishing.github.data, publishing.github.packages].map(({ assets }) => [...assets]);
       assert.ok(packages!.length === 0 || data!.length === 2, "A package was kept before every data archive");
-      await publishing.approve(publish);
+      await publishing.runPublishJob(publish);
       for (const [kept, { assets }] of [[data!, publishing.github.data], [packages!, publishing.github.packages]] as const) {
         assert.equal(assets.length, 2);
         assert.deepEqual(assets.slice(0, kept.length), kept);
@@ -347,7 +347,7 @@ suite("a publish", () => {
     }
   });
 
-  test("stops before approval if the new list lacks an ID", async () => {
+  test("stops before publishing if the new list lacks an ID", async () => {
     const publishing = await published();
     const publish = await publishing.start({ buildAll: true });
     publishing.workspace.build("one", "later");
@@ -356,7 +356,7 @@ suite("a publish", () => {
     await assert.rejects(publishing.finish(publish), new RegExp(`^Error: one: the new ID list for one lacks ${NEW_IN_LATER.toSorted().join(", ")}`));
   });
 
-  test("stops before approval if there would be too many versions, even though the old ones would be deleted", async () => {
+  test("stops before publishing if there would be too many versions, even though the old ones would be deleted", async () => {
     const publishing = await published();
     const publish = await publishing.start({ buildAll: true });
     const order = JSON.parse(readFileSync(publish.order, "utf8"));
@@ -371,7 +371,7 @@ suite("a publish", () => {
     await assert.rejects(publishing.finish(publish), /There would be 1001 versions. A GitHub release can keep 1000/);
   });
 
-  test("stops before approval if there would be too many data archives", async () => {
+  test("stops before publishing if there would be too many data archives", async () => {
     const publishing = await published();
     const publish = await publishing.start({ buildAll: true });
     const [name] = readdirSync(publish.keptData);

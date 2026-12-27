@@ -192,10 +192,10 @@ export class Publishing {
   }
 
   /**
-   * Does what the publish job does after it is approved, on its own copy of what was approved. It can be run again.
+   * Does what the publish job does, on its own copy of what was prepared. It can be run again.
    * [beforeDeleting] is called with that copy once the new list is live.
    */
-  async approve(publish: Publish, live: "old" | "new" = "old", beforeDeleting: (job: Publish) => void = () => {}): Promise<void> {
+  async runPublishJob(publish: Publish, live: "old" | "new" = "old", beforeDeleting: (job: Publish) => void = () => {}): Promise<void> {
     const job = this.newFolder();
     cpSync(dirname(publish.site), dirname(job.site), { recursive: true });
     assert.equal(await whichListIsLive(job, this.online.address), live);
@@ -215,7 +215,7 @@ export class Publishing {
   async publishFirst(): Promise<Publish> {
     const publish = await this.restore({ firstPublish: true });
     await this.finish(publish);
-    await this.approve(publish);
+    await this.runPublishJob(publish);
     return publish;
   }
 
@@ -226,7 +226,7 @@ export class Publishing {
     write(this.file(id, "ids.json"), ids);
     this.workspace.package(id);
     await this.finish(publish);
-    await this.approve(publish);
+    await this.runPublishJob(publish);
     return publish;
   }
 

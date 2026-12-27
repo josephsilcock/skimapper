@@ -426,7 +426,7 @@ npm run prepare-site
 
 This checks every package, adds the new versions to `server/site/`, which Git ignores, and writes the list. It lists the resorts that have a `settings.json` in `resort-data/`.
 
-To stop offering a resort, remove its folder there. This takes effect at the next [hand run](#publish-resorts) that you approve. Until then, automatic runs keep the resort online and report it as [held back](#what-is-held-back). To offer it again later, put its `settings.json` back. Its IDs stay the same, because the workflow starts from the newest list that it kept.
+To stop offering a resort, remove its folder there. This takes effect at the next [hand run](#publish-resorts). Until then, automatic runs keep the resort online and report it as [held back](#what-is-held-back). To offer it again later, put its `settings.json` back. Its IDs stay the same, because the workflow starts from the newest list that it kept.
 
 - **Old versions stay in the site**, so that a phone can finish downloading one. You can delete `server/site/` at any time, because publishing doesn't use it.
 - If any check fails, it prints each problem and leaves the site as it was. If it stops halfway, run it again. You can delete any `site.partial-` folder left beside the site.
@@ -464,19 +464,19 @@ npm run check-site -- --site /path/to/site --address http://127.0.0.1:8787 --wai
 
 The [publish workflow](../.github/workflows/publish.yml) builds the resorts from the settings on `main`, makes their packages and puts them online. You don't need to install or sign in to anything on a computer. It can start in two ways:
 
-- **By hand**, which this guide calls a hand run. You start it, and it changes nothing until you approve it.
-- **By itself**, which it calls an automatic run. [Automatic updates](#update-resorts-automatically) are off until you turn them on. Each week they then publish newer data without approval, but hold back any resort whose changes look wrong.
+- **By hand**, which this guide calls a hand run. You start it, and it publishes whatever has changed, without asking again.
+- **By itself**, which it calls an automatic run. [Automatic updates](#update-resorts-automatically) are off until you turn them on. Each week they then publish newer data, but hold back any resort whose changes look wrong.
 
-Only one run goes at a time, and the others wait. So an automatic run waits while a hand run is waiting for your approval.
+Only one run goes at a time, and the others wait.
 
 Both kinds have the same two jobs. In a hand run:
 
-1. **Prepare** gets back every version that has been kept and its data. It builds the resorts that are new, whose settings have changed or that you named in `resorts`, stops if any IDs are uncertain, makes the packages, and writes a summary for you to read. It cuts a new base map only if a resort has none online, if its area has changed, or if you ask. It contacts OpenSkiData only if it has to build something, and never more than once a day.
-2. **Publish** waits for your approval. It keeps the new ID lists and packages, deploys the new files with the old list, checks them, then deploys the new list and checks the whole site. Last, it deletes the old versions that the summary named.
+1. **Prepare** gets back every version that has been kept and its data. It builds the resorts that are new, whose settings have changed or that you named in `resorts`, stops if any IDs are uncertain, makes the packages, and writes a summary. It cuts a new base map only if a resort has none online, if its area has changed, or if you ask. It contacts OpenSkiData only if it has to build something, and never more than once a day.
+2. **Publish** keeps the new ID lists and packages, deploys the new files with the old list, checks them, then deploys the new list and checks the whole site. Last, it deletes the old versions that the summary named.
 
 Packages are kept in this repository's `resort-packages` release, because each deployment replaces everything online. A version's ID list is kept in the `resort-data` release before the version goes online. **Don't change or delete either release or anything in them by hand**, except to [repair](#repair-a-data-archive) them, and don't turn on release immutability in the repository's settings, which would stop new versions being added.
 
-In an automatic run, **Prepare** builds every live resort and never cuts a base map, and **Publish** doesn't wait. A last job, **Say what was held back**, fails on purpose if anything was, so that GitHub emails you.
+In an automatic run, **Prepare** builds every live resort and never cuts a base map. A last job, **Say what was held back**, fails on purpose if anything was, so that GitHub emails you.
 
 The workflow compares only the resorts. If nothing in the list would change, it doesn't deploy or keep anything, even if a resort was built or the Worker's own code has changed. The new settings aren't kept either in that case, such as when only the wording of a `reason` changed. So each later run builds that resort again, from source files up to 24 hours old, until its package changes.
 
@@ -489,7 +489,7 @@ A release can hold only 1,000 files, so each publish deletes old versions. For e
 - **Packages:** the new version and the one that was live before. If those are the same, or there is only one of them, it also keeps the newest other. Any other goes offline too.
 - **Data archives:** every one for those two versions, and the newest five, whichever versions they are for. An older one is deleted only if a newer one that is kept has every ID in it.
 
-The summary names everything that will be deleted, under **Will be deleted after publishing**. It also names any data archive that is kept only because no newer one has all its IDs. Nothing is deleted if you reject the run, or if there is nothing to publish. An automatic run deletes old versions without anyone reading the list first.
+The summary names everything that will be deleted, under **Will be deleted after publishing**. It also names any data archive that is kept only because no newer one has all its IDs. Nothing is deleted if there is nothing to publish. Neither kind of run waits for anyone to read the list first.
 
 The step **Delete old versions** runs only after the whole site has passed its checks. Before it deletes anything, it checks that the new list is still live, that both releases have the new and previous versions, and that a fresh download of the newer data archive has every ID in the one to delete. If anything is wrong, it deletes nothing.
 
@@ -508,12 +508,12 @@ In Cloudflare:
 In this repository on GitHub:
 
 6. Go to **Settings > Environments > New environment**, name it `production` and select **Configure environment**.
-7. Select **Required reviewers** and add yourself. Leave **Prevent self-review** off, or you couldn't approve your own runs. Deselect **Allow administrators to bypass configured protection rules**. Select **Save protection rules**.
+7. Leave **Required reviewers** off, because both kinds of run use this environment and automatic ones can't wait.
 8. Under **Deployment branches**, choose **Selected branches and tags**, then add a rule for the branch `main`.
-9. Under **Environment secrets**, add `CLOUDFLARE_API_TOKEN` with the token. Don't add it as a repository secret, because those don't wait for approval.
+9. Under **Environment secrets**, add `CLOUDFLARE_API_TOKEN` with the token. Don't add it as a repository secret, because workflows on any branch can use those.
 10. Add `CLOUDFLARE_ACCOUNT_ID` there too, with the account ID. It isn't a password, but as a secret it is hidden in the public logs.
 
-When the token expires, create another and replace the secret. If automatic updates are set up, they have their own token, in `production-automatic`.
+When the token expires, create another and replace the secret. Any code that is merged to `main` can use the token, but it can only deploy to this one Worker.
 
 #### Publish resorts
 
@@ -529,7 +529,7 @@ This is a hand run.
    | `resorts` | You want newer data for only some resorts, or to [let through one that was held back](#let-a-change-through). Give their IDs with spaces between them, such as `arolla verbier`. They are built as well as any that are new or have changed settings |
    | `first_publish` | Nothing is online yet. The first publish also needs a date |
 
-2. Read the summary on the run's page. This is the review: nobody sees the built files before it. For each resort that was built, it says why, lists the runs and lifts that were added or removed, and has the full [report](#read-the-report). It also says why an automatic run would have held back the resort's data. Approving lets that through. If it is right, select **Review deployments**, choose `production` and select **Approve and deploy**. **Reject** publishes and keeps nothing. If nothing would change, the run ends without asking.
+2. Read the summary on the run's page. The run doesn't wait for you, so if something is wrong, [undo the publish](#undo-a-publish). For each resort that was built, it says why, lists the runs and lifts that were added or removed, and has the full [report](#read-the-report). It also says why an automatic run would have held back the resort's data. A hand run holds nothing back. If nothing would change, the run ends without publishing.
 
 If a run fails, its summary or log says what to fix. In an automatic run, the problems with only one resort [hold it back](#what-is-held-back) instead.
 
@@ -538,7 +538,7 @@ If a run fails, its summary or log says what to fix. In an automatic run, the pr
 | The run says **Held back** | It worked. [Let the changes through](#let-a-change-through), or correct them |
 | There is no resort called what you gave in `resorts` | Use the IDs of the folders in `resort-data/`, with only spaces between them. Nothing was downloaded or built |
 | `AUTOMATIC_UPDATES` must be exactly on | [Correct the variable](#turn-automatic-updates-on-or-off). Capitals and spaces count |
-| The environment needs the secrets | Finish [the setup](#set-up-publishing), or [the one for automatic updates](#turn-automatic-updates-on-or-off) if the message names `production-automatic`. Then choose **Re-run failed jobs** |
+| The environment needs the secrets | Finish [the setup](#set-up-publishing), then choose **Re-run failed jobs** |
 | Uncertain IDs | [Settle them](#settle-an-uncertain-match). The summary has a link to each place, and the entry to copy |
 | The download from OpenSkiData failed | The log says when it can be tried again, which is 24 hours after the last attempt. Until then, runs that don't build anything still work. The next weekly run tries again by itself |
 | `runs.geojson` or `lifts.geojson` isn't as expected, such as a status that isn't known | Nothing was built or changed for any resort, because OpenSkiData's format has probably changed. If the message gives an unknown value, look up what it means in [the format](https://github.com/russellporter/openskidata-format/tree/master/src). Then add it to `resortJob/src/main/kotlin/skimapper/job/Source.kt`, as one that is used or left out, with a test. No setting ignores it. Merge that, then start a hand run with `build_all` ticked. Until the fix is merged, every automatic run stops too |
@@ -558,7 +558,7 @@ If a run fails, its summary or log says what to fix. In an automatic run, the pr
 
 #### Update resorts automatically
 
-With automatic updates on, the workflow starts every Wednesday at 03:17 UTC. It builds every live resort from the newest OpenSkiData, and compares each with the version that is online. A resort that hasn't changed is left alone. One that passes every check is published without approval. Any other is **held back**: it keeps the version that is live, and nothing from its new build is published or kept in the releases. If nothing passes with a change, nothing is deployed, kept or deleted.
+With automatic updates on, the workflow starts every Wednesday at 03:17 UTC. It builds every live resort from the newest OpenSkiData, and compares each with the version that is online. A resort that hasn't changed is left alone. One that passes every check is published. Any other is **held back**: it keeps the version that is live, and nothing from its new build is published or kept in the releases. If nothing passes with a change, nothing is deployed, kept or deleted.
 
 If anything was held back, the run fails after it has published the rest, and GitHub emails you. The run's summary starts with each resort's reasons and what to do. You get the email again each week until it is dealt with.
 
@@ -583,11 +583,11 @@ These aren't one resort's problem, so they stop the whole run and change nothing
 
 ##### Let a change through
 
-This is always a hand run, which you approve.
+This is always a hand run. It publishes what you let through without asking again, so check the changes in the held-back run's summary first.
 
 | Reason | What to do |
 |---|---|
-| The data looks wrong, but it is right | Start a hand run with the resort's ID in `resorts`. Read the summary and approve it |
+| The data looks wrong, but it is right | Start a hand run with the resort's ID in `resorts` |
 | The data is wrong | Correct it in OpenStreetMap or in the settings. Until then, do nothing |
 | Uncertain IDs, or a check that needs a setting | Change the settings, merge, then start a hand run |
 | A new or removed resort, changed settings, or new style, fonts or icons | Start a hand run. A new resort or a larger area also needs a base map date |
@@ -598,15 +598,13 @@ If the resort also couldn't be made or has uncertain IDs, fix that first. Until 
 
 To turn them on the first time:
 
-1. **Check that deletion works.** Start a hand run with `recut_all` ticked and a newer `base_map_date` than last time, so that every resort gets a new version. Check what the summary says will be deleted, then approve it. **Delete old versions** should pass, and `resort-packages` should then have two versions of each resort. Don't go on until this has worked.
-2. **Make a second Cloudflare token**, so that it can be withdrawn without affecting hand runs. In Cloudflare, go to **Manage account > Account API tokens > Create token**, and use the same choices as step 5 of [Set up publishing](#set-up-publishing).
-3. **Make the environment.** In GitHub, go to **Settings > Environments > New environment** and name it `production-automatic`. Don't add required reviewers. Under **Deployment branches**, choose **Selected branches and tags** and add `main`. Under **Environment secrets**, add `CLOUDFLARE_API_TOKEN` with the new token, and `CLOUDFLARE_ACCOUNT_ID`. Don't change `production`.
-4. **Check that failures are emailed to you.** In your own GitHub settings, go to **Notifications** and look at **Actions**.
-5. **Turn it on.** Go to **Settings > Secrets and variables > Actions > Variables > New repository variable**. Name it `AUTOMATIC_UPDATES`, with the value `on`, in lower case.
+1. **Turn off approval.** In GitHub, go to **Settings > Environments > production**. Deselect **Required reviewers** and select **Save protection rules**. Check that **Deployment branches** still allows only `main`.
+2. **Check that failures are emailed to you.** In your own GitHub settings, go to **Notifications** and look at **Actions**.
+3. **Turn it on.** Go to **Settings > Secrets and variables > Actions > Variables > New repository variable**. Name it `AUTOMATIC_UPDATES`, with the value `on`, in lower case.
 
-Then look at the first automatic run: its summary, the list online and both releases. Any code that is merged to `main` can use `production-automatic` without approval, but its token can only deploy to this one Worker.
+Then look at the first automatic run: its summary, the list online and both releases.
 
-To turn them off, change the variable to `off`. That also stops a publish job that hasn't started. To stop one that has, cancel the run. Hand runs still work. To withdraw the access too, delete the second token in Cloudflare.
+To turn them off, change the variable to `off`. That also stops a publish job that hasn't started. To stop one that has, cancel the run. Hand runs still work.
 
 **After 60 days without activity in the repository, GitHub turns the workflow off**, including hand runs. What is online stays. To turn it back on, go to **Actions > Publish resorts > Enable workflow**.
 
@@ -635,13 +633,13 @@ If an archive in the `resort-packages` release is damaged or missing, make it ag
 
    Don't pack the folder in another way. The workflow refuses folders and the extra files that `tar` adds on a Mac.
 2. On GitHub, edit the `resort-packages` release. Delete the damaged archive, if there is one, attach the new one, and select **Update release**.
-3. Start a new run. It checks every file against the version's manifest before it asks for approval.
+3. Start a new run. It checks every file against the version's manifest before it publishes anything.
 
 #### Repair a data archive
 
 If an archive in the `resort-data` release is damaged or missing, put a good copy back:
 
-1. On GitHub, go to **Actions > Publish resorts** and open the newest run that has a `resort-data` artifact under **Artifacts**. Download it and unzip it. The archives are in `kept/` and `new/`. One in `new/` was added to the release only if that run's **Publish** job got as far as adding it in the step **Keep the new versions in the releases**. An automatic run does this without approval. An artifact has every archive from before that run deleted any, so for one that has been deleted since, open older runs until you find it.
+1. On GitHub, go to **Actions > Publish resorts** and open the newest run that has a `resort-data` artifact under **Artifacts**. Download it and unzip it. The archives are in `kept/` and `new/`. One in `new/` was added to the release only if that run's **Publish** job got as far as adding it in the step **Keep the new versions in the releases**. An artifact has every archive from before that run deleted any, so for one that has been deleted since, open older runs until you find it.
 2. Find the archive with the name that the message gives. If a live version has no archive, the message can't give the last 16 digits, so look for the resort and version. Don't unpack it or rename it, because its name has a checksum of its contents.
 3. Edit the `resort-data` release. Delete the damaged archive, if there is one, attach the good one, and select **Update release**. If the whole release is gone, go to **Releases > Draft a new release** and make it again with the tag `resort-data`, and every archive from `kept/`, and from `new/` if that step added them. Attach them in the order given below. The release's title and text are in `DATA` in `server/publish/release.ts`. Tick the pre-release box below the description, which may say **This is a pre-release** or **Set as a pre-release**, so that GitHub can't mark the release as the latest. Then select **Publish release**.
 4. Start a new run. It checks every archive before it builds anything.
