@@ -65,6 +65,7 @@ Include every run and lift that is wholly inside the area, except the ones below
 | Runs drawn as an area, not a line | They have no line to follow |
 | Runs and lifts that aren't operating, and private lifts | Skiers can't use them |
 | Railways, but not funiculars | They aren't ski lifts |
+| Runs and lifts with a note in brackets in their name that says they are closed, such as "(abandonné)" | Some mappers write it there and leave the status as operating. [Feature 090](090-runs-named-as-closed.md) has the rule |
 
 **Names** are copied from OpenSkiData. A run or lift with no name has none in the file.
 

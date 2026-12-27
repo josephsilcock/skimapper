@@ -19,6 +19,8 @@ Left out, wholly or partly inside the area
   lifts that aren't operating: 0
   private lifts: 0
   railways: 0
+  runs whose name says they are closed: 0
+  lifts whose name says they are closed: 0
   runs that cross its edge: 0
   lifts that cross its edge: 0
 
@@ -50,6 +52,8 @@ Runs with no way back to a lift: 0
 Runs that cross the area's edge: 0
 
 Lifts that cross the area's edge: 0
+
+Left out because their name says they are closed: 0
 
 Reversed, because they were mapped the wrong way round: 0
 

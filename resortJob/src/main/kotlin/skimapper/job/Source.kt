@@ -54,6 +54,10 @@ internal class Selection(private val area: Area) {
     val crossingRuns = mutableListOf<SourceLine>()
     val crossingLifts = mutableListOf<SourceLine>()
 
+    /** Runs and lifts left out only because their name says they are closed. */
+    val closedRuns = mutableListOf<SourceLine>()
+    val closedLifts = mutableListOf<SourceLine>()
+
     fun addRun(feature: Feature) {
         val points = feature.lines.flatten()
         if (points.none { it.point in area }) return
@@ -85,7 +89,12 @@ internal class Selection(private val area: Area) {
             return
         }
         val run = SourceLine(feature.id, feature.text("name"), difficulty, ways, relations, points)
-        (if (points.all { it.point in area }) runs else crossingRuns).add(run)
+        val list = when {
+            isNamedAsClosed(run.name) -> closedRuns
+            points.all { it.point in area } -> runs
+            else -> crossingRuns
+        }
+        list.add(run)
     }
 
     fun addLift(feature: Feature) {
@@ -109,11 +118,17 @@ internal class Selection(private val area: Area) {
             leftOut.merge(reason, 1, Int::plus)
             return
         }
+        val name = feature.text("name")
         val parts = feature.lines.mapIndexed { index, line ->
             val id = if (feature.lines.size == 1) feature.id else "${feature.id} part ${index + 1}"
-            SourceLine(id, feature.text("name"), null, ways, relations, line)
+            SourceLine(id, name, null, ways, relations, line)
         }
-        (if (points.all { it.point in area }) lifts else crossingLifts).addAll(parts)
+        val list = when {
+            isNamedAsClosed(name) -> closedLifts
+            points.all { it.point in area } -> lifts
+            else -> crossingLifts
+        }
+        list.addAll(parts)
     }
 
     private fun isOperating(feature: Feature) = when (val status = feature.text("status")) {
