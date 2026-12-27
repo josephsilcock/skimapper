@@ -32,6 +32,7 @@ struct LocationSection: View {
             // An iPhone app can only open its own settings.
             if location.settings == .app {
                 Button(Wording.shared.OPEN_SETTINGS) { openURL(URL(string: UIApplication.openSettingsURLString)!) }
+                    .foregroundStyle(.tint)
                     .accessibilityIdentifier(ElementId.shared.OPEN_SETTINGS)
             }
         }

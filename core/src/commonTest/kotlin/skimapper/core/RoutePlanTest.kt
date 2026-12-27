@@ -108,7 +108,7 @@ class RoutePlanTest {
             ListRow("step-4", "4. Route des Ruinettes", "Run, Blue (easy)"),
             ListRow("step-5", "5. Les Profs", "Run, Black (advanced)"),
             ListRow("step-6", "6. Combe", "Run, Red (intermediate)"),
-            ListRow("step-7", "7. Unnamed run", "Run, Red (intermediate)"),
+            ListRow("step-7", "7. Unnamed run", "Red (intermediate)"),
             ListRow("step-8", "8. Walk", "About 20 metres"),
         )
         for (found in listOf(exampleRoute(), start.chooseEnd(mayentzet).chooseStart(medran).withRouteFound())) {
@@ -328,7 +328,7 @@ class RoutePlanTest {
                 "3. Mix, Run, Red (intermediate)",
                 "4. Route des Ruinettes, Run, Blue (easy)",
                 "5. Combe, Run, Red (intermediate)",
-                "6. Unnamed run, Run, Red (intermediate)",
+                "6. Unnamed run, Red (intermediate)",
                 "7. Walk, About 20 metres",
             ),
             found.route.steps.map { it.label },

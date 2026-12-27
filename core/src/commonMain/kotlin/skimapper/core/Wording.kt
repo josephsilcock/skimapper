@@ -97,8 +97,11 @@ object Wording {
     /** Rounded up to the next 10 metres, and at least 10. */
     private fun roundedMetres(centimetres: Long): Long = ((centimetres + 999) / 1000 * 10).coerceAtLeast(10)
 
-    internal fun lastUpdated(minutes: Long): String =
-        if (minutes == 1L) "Last updated 1 minute ago" else "Last updated $minutes minutes ago"
+    internal fun lastUpdated(minutes: Long): String = when (minutes) {
+        0L -> "Last updated just now"
+        1L -> "Last updated 1 minute ago"
+        else -> "Last updated $minutes minutes ago"
+    }
 
     internal fun resultCount(count: Int): String = if (count == 1) "1 result" else "$count results"
 

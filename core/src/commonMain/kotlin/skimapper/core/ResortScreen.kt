@@ -59,10 +59,15 @@ data class MapArea(val west: Double, val south: Double, val east: Double, val no
 
 internal fun runRow(id: String, name: String?, difficulties: List<Difficulty>, country: String?): ListRow {
     val words = difficulties.distinct().sorted().map { signFor(it, country).words }
-    return ListRow(id, name ?: Wording.UNNAMED_RUN, (listOf(Wording.RUN) + words).joinToString(", "))
+    return if (name == null) {
+        ListRow(id, Wording.UNNAMED_RUN, words.joinToString(", "))
+    } else {
+        ListRow(id, name, (listOf(Wording.RUN) + words).joinToString(", "))
+    }
 }
 
-internal fun liftRow(id: String, name: String?) = ListRow(id, name ?: Wording.UNNAMED_LIFT, Wording.LIFT)
+internal fun liftRow(id: String, name: String?): ListRow =
+    if (name == null) ListRow(id, Wording.UNNAMED_LIFT, detail = null) else ListRow(id, name, Wording.LIFT)
 
 /** The name and kind of the run or lift that has this [id] in the resort file. */
 internal fun ResortFile.rowOf(id: String): ListRow =
