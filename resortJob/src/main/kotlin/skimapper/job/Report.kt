@@ -40,6 +40,8 @@ internal fun report(
     appendLine()
     appendLine("Left out, wholly or partly inside the area")
     for (reason in LeftOut.entries) appendLine("  ${reason.label}: ${selection.leftOut[reason] ?: 0}")
+    appendLine("  runs whose name says they are closed: ${selection.closedRuns.size}")
+    appendLine("  lifts whose name says they are closed: ${selection.closedLifts.size}")
     appendLine("  runs that cross its edge: ${selection.crossingRuns.size}")
     appendLine("  lifts that cross its edge: ${selection.crossingLifts.size}")
     appendLine()
@@ -99,6 +101,10 @@ internal fun report(
     section("Runs with no way back to a lift", result.network.runsWithNoWayBack.map(::describe))
     section("Runs that cross the area's edge", selection.crossingRuns.map(::describe).sorted())
     section("Lifts that cross the area's edge", selection.crossingLifts.map(::describe).sorted())
+    section(
+        "Left out because their name says they are closed",
+        selection.closedLifts.map { "Lift: ${describe(it)}" }.sorted() + selection.closedRuns.map { "Run: ${describe(it)}" }.sorted(),
+    )
     section("Reversed, because they were mapped the wrong way round", directions.reversed.sorted())
     section("Kept in the mapped direction, though it seems slightly wrong", directions.unclear.sorted())
     section("Kept in the mapped direction, because their heights aren't known", directions.unknown.sorted())
