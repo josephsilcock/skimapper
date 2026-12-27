@@ -12,7 +12,7 @@ import skimapper.core.ResortLoader
 import skimapper.core.ResortScreen
 import skimapper.core.SearchState
 
-/** Keeps the resort loaded, what is searched for and chosen, and the user's position, when the phone is rotated. */
+/** Keeps the resort, what is searched for and chosen, and the user's position, when Android restarts the screen. */
 class ResortViewModel(private val loader: ResortLoader) : ViewModel() {
     var screen: ResortScreen by mutableStateOf(ResortScreen.Loading)
         private set
