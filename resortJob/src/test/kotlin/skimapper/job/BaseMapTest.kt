@@ -1,5 +1,6 @@
 package skimapper.job
 
+import skimapper.core.MapArea
 import java.nio.file.Path
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.exists
@@ -167,5 +168,34 @@ class BaseMapTest {
         )) {
             assertContains(assertFailsWith<JobException>(message) { check(bytes) }.message.orEmpty(), message)
         }
+    }
+
+    @Test
+    fun theMapFillsTheScreenOnEverySideOfTheFirstResorts() {
+        for (area in listOf(
+            MapArea(west = 7.15, south = 46.0275, east = 7.42, north = 46.215), // Verbier
+            MapArea(west = 7.43, south = 46.2845, east = 7.58, north = 46.405), // Crans-Montana
+            MapArea(west = 7.42, south = 45.975, east = 7.53, north = 46.055), // Arolla
+        )) assertEquals(emptyList(), shortSides(area), "$area")
+    }
+
+    /** The zoom 7 tile around the trial goes from 5.625 to 8.4375 degrees east, and 45.089 to 47.0402 degrees north. */
+    @Test
+    fun saysWhichSideTheMapMayNotFill() {
+        val area = MapArea(west = 7.19, south = 46.064, east = 7.282, north = 46.122)
+        fun assertShort(side: String, points: Int, area: MapArea) = assertEquals(
+            listOf(
+                "the map may not fill the screen on the $side side. It reaches $points points past the base map at zoom 9, " +
+                    "and a large phone can need 480",
+            ),
+            shortSides(area),
+        )
+        assertShort("west", 3, area.copy(west = 5.63))
+        assertShort("east", 1, area.copy(east = 8.435))
+        assertShort("north", 0, area.copy(north = 47.04))
+        assertShort("south", 1, area.copy(south = 45.0905))
+        // 480 points at zoom 9 are 0.65918 degrees.
+        assertShort("west", 479, area.copy(west = 5.625 + 0.659))
+        assertEquals(emptyList(), shortSides(area.copy(west = 5.625 + 0.6593)))
     }
 }

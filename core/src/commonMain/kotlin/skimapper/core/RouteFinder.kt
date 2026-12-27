@@ -176,12 +176,14 @@ internal class RouteFinder(private val resort: ResortFile) {
 
 internal fun lengthInMetres(line: List<Point>): Double = line.zipWithNext(::metresBetween).sum()
 
+internal const val EARTH_RADIUS_METRES = 6_371_008.8
+
 /** Accurate to well under a metre at the size of a ski resort. */
 internal fun metresBetween(a: Point, b: Point): Double {
     val radians = PI / 180
     val north = (b.latitude - a.latitude) * radians
     val east = (b.longitude - a.longitude) * radians * cos((a.latitude + b.latitude) / 2 * radians)
-    return sqrt(north * north + east * east) * 6_371_008.8
+    return sqrt(north * north + east * east) * EARTH_RADIUS_METRES
 }
 
 /** Whether any part of one line is within [metres] of any part of the other. */

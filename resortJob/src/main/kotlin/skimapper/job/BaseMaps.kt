@@ -1,5 +1,6 @@
 package skimapper.job
 
+import skimapper.core.BaseMap
 import skimapper.core.MapArea
 import java.io.IOException
 import java.math.BigDecimal
@@ -20,8 +21,14 @@ import kotlin.io.path.fileSize
 import kotlin.io.path.inputStream
 import kotlin.io.path.isExecutable
 import kotlin.io.path.isRegularFile
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.asinh
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.pow
 import kotlin.math.roundToLong
+import kotlin.math.tan
 
 private const val BUILDS = "https://build.protomaps.com"
 private const val INSTRUCTIONS = "docs/development.md says how to get go-pmtiles"
@@ -33,6 +40,9 @@ private const val MARGIN_NORTH_SOUTH = 150_000L
 private const val HEADER_SIZE = 127
 private const val VECTOR_TILES = 1
 internal const val MAX_ZOOM = 15
+
+/** How far past the base map a large phone can show, in points: half its width in landscape. */
+private const val REACH_NEEDED = 480
 
 /** The base maps cut from Protomaps' map of the world, one for each resort. They are in [chosenFolder] if it isn't null. */
 internal class BaseMaps(private val data: Path, private val chosenFolder: Path?, private val print: (String) -> Unit) {
@@ -174,6 +184,28 @@ internal fun checkBaseMap(file: Path, area: MapArea): MapArea {
 private fun mapArea(covered: List<Long>): MapArea {
     val (west, south, east, north) = covered.map { it / 1e7 }
     return MapArea(west = west, south = south, east = east, north = north)
+}
+
+/**
+ * The apps fill the screen past a base map with the rest of its tiles from [BaseMap.WIDE_ZOOM].
+ *
+ * @return a warning for each side where those don't go far enough past [area] when the map is zoomed right out.
+ */
+internal fun shortSides(area: MapArea): List<String> {
+    val tiles = 2.0.pow(BaseMap.WIDE_ZOOM)
+    fun across(longitude: Double) = (longitude + 180) / 360 * tiles
+    fun down(latitude: Double) = (1 - asinh(tan(latitude * PI / 180)) / PI) / 2 * tiles
+    val pointsPerTile = 512 * 2.0.pow(BaseMap.MIN_ZOOM - BaseMap.WIDE_ZOOM)
+    return listOf(
+        "west" to across(area.west).let { it - floor(it) },
+        "east" to across(area.east).let { ceil(it) - it },
+        "north" to down(area.north).let { it - floor(it) },
+        "south" to down(area.south).let { ceil(it) - it },
+    ).map { (side, reach) -> side to (reach * pointsPerTile).toInt() }.filter { (_, points) -> points < REACH_NEEDED }
+        .map { (side, points) ->
+            "the map may not fill the screen on the $side side. It reaches $points points past the base map at zoom " +
+                "${BaseMap.MIN_ZOOM.toInt()}, and a large phone can need $REACH_NEEDED"
+        }
 }
 
 /**
