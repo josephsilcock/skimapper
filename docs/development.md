@@ -163,10 +163,10 @@ Simulators can't prove that this works with no signal on a mountain. Repeat this
 
 1. Connect the phone and install the app as described above, without opening it. For the iPhone, use Product > Build in Xcode, then add the built app to the phone in Window > Devices and Simulators.
 2. Turn on airplane mode. Check that Wi-Fi and Bluetooth are off too.
-3. Open the app. The base map, runs, lifts and icons should all appear. Under Route, check that Hardest runs says "No limit", and choose it if it doesn't. Choose the bottom of Médran 2 as the start and the bottom of Mayentzet as the end. The route should appear on the map with its steps in the list, and run names once you zoom in. Diagnostics should say "Copied this launch". If the iPhone won't open the app because the developer isn't trusted or can't be verified, go online, trust it in Settings, open it once, and carry on from step 4.
+3. Open the app. The map should show the whole resort, with the base map, runs and lifts, but only a few lift icons. More icons appear as you zoom in, and all of them are drawn from zoom 12. Under Route, check that Hardest runs says "No limit", and choose it if it doesn't. Choose the bottom of Médran 2 as the start and the bottom of Mayentzet as the end. The route should appear on the map with its steps in the list, and run names once you zoom in. Diagnostics should say "Copied this launch". If the iPhone won't open the app because the developer isn't trusted or can't be verified, go online, trust it in Settings, open it once, and carry on from step 4.
 4. Restart the phone, leaving airplane mode on.
 5. Open the app again, check that Hardest runs still says "No limit", choose the same start and end, and check the same things. Diagnostics should say "Already stored" and 0 network requests.
-6. Pan and zoom around the resort. Nothing should be missing, and movement should be smooth.
+6. Pan and zoom around the resort. Nothing should be missing, apart from names, and below zoom 12 lift icons, that don't fit until you zoom in. Movement should be smooth.
 7. Record the phone model, system version and result in the table under [Prove this first](decisions/001-tech-stack.md#prove-this-first). If something failed, take a screenshot of the map and diagnostics.
 
 ## Resort data
