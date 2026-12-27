@@ -292,7 +292,7 @@ private class Destination {
 @Composable
 private fun ClearingAnnouncement(clearing: Clearing?, list: LazyListState, control: Destination) {
     val view = LocalView.current
-    // The phone can be turned after something was cleared, which starts this again.
+    // Android can restart the screen after something was cleared, such as for a new text size, which starts this again.
     var last by remember { mutableStateOf(clearing) }
     LaunchedEffect(clearing) {
         if (clearing === last) return@LaunchedEffect

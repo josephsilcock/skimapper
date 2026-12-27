@@ -6,11 +6,11 @@ appId: io.github.josephsilcock.skimapper
 - assertTrue: ${output.routeCentre != output.openingCentre}
 
 # The map shows the whole route in landscape too, so it has the same centre. The view is read back in portrait, where
-# there is room to scroll the list. Android makes the map again when the phone turns, which shows the whole route again,
-# so only iPhone tests how the route fits in landscape.
+# there is room to scroll the list. Turning the phone keeps the zoom, so it isn't the one that portrait would choose.
 - scrollUntilVisible: { element: { id: route-start }, direction: UP, timeout: 60000, speed: 80 }
-- swipe: { from: { id: list }, direction: DOWN, duration: 100 }
 - setOrientation: LANDSCAPE_LEFT
+# Android keeps the status line in view when the list gets shorter, because it has focus. So go back to the top.
+- swipe: { from: { id: list }, direction: DOWN, duration: 100 }
 - tapOn: { id: route-start }
 - inputText: medran 2
 - pressKey: Enter
@@ -24,10 +24,7 @@ appId: io.github.josephsilcock.skimapper
 - setOrientation: PORTRAIT
 - runFlow: copy-view.yaml
 - assertTrue: ${output.centre == output.routeCentre}
-- runFlow:
-    when: { platform: iOS }
-    commands:
-      - assertTrue: ${output.zoom != output.routeZoom}
+- assertTrue: ${output.zoom != output.routeZoom}
 
 # Each run or lift gives its two ends, and cancelling changes nothing.
 - scrollUntilVisible: { element: { id: route-start }, direction: UP, timeout: 60000, speed: 80 }
