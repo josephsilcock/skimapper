@@ -16,4 +16,4 @@ Write what you tested and the result of each criterion under `## QA` in the feat
 - **Something fails:** set the status to `qa-failed`. Add a new feature file with the next free number, status `ready` and `fixes` set to the original number, giving the steps, expected result, actual result and evidence. If the original already has `fixes`, use status `needs-input` instead so the maintainer looks at it.
 - **You couldn't test something:** say so and leave the status as `built`.
 
-Open a pull request with these changes. Squash-merge it yourself only if every changed file is in `docs/features/`. Never report an untested criterion as passed, and never fix the code yourself.
+Run `tools/update-feature-list.sh`, then open a pull request with these changes. Squash-merge it yourself only if every changed file is in `docs/features/`. Never report an untested criterion as passed, and never fix the code yourself.
