@@ -139,7 +139,7 @@ private fun MapLibreMap.show(resort: ResortScreen.Ready) {
     uiSettings.isLogoEnabled = false
 
     setMinZoomPreference(BaseMap.MIN_ZOOM)
-    setLatLngBoundsForCameraTarget(BaseMap.AREA.toBounds())
+    setLatLngBoundsForCameraTarget(resort.baseMapArea.toBounds())
 
     setStyle(Style.Builder().fromJson(resort.mapStyle)) { style ->
         style.getSourceAs<GeoJsonSource>(MapSource.RESORT)?.setGeoJson(resort.resortGeoJson)

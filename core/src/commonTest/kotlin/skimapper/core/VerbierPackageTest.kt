@@ -24,7 +24,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.measureTimedValue
 
-/** Checks the resort package itself, and its example route. */
+/** Checks the trial package, which has the style, fonts and icons for every resort, and its example route. */
 class VerbierPackageTest {
     private val manifest = PackageManifest.decode(realPackage.read(PackageManifest.PATH))
     private val resort = realResort
@@ -63,7 +63,7 @@ class VerbierPackageTest {
     fun findsTheExpectedPlacesToStart() {
         fun nearest(latitude: Double, longitude: Double): List<String> {
             val time = 0L
-            return LocationState(resort)
+            return LocationState(resort, trialBaseMapArea)
                 .checked(LocationAccess.PRECISE, time)
                 .located(Position(latitude, longitude, accuracyMetres = 5.0, time, isFallback = false), time)
                 .rows.map { it.label }
@@ -145,12 +145,6 @@ class VerbierPackageTest {
         for ((path, checksum) in manifest.files) {
             assertEquals(checksum, sha256(realPackage.read(path)), "Run update-manifest.sh, because $path has changed")
         }
-    }
-
-    /** The core has to read manifests from before the area was added. */
-    @Test
-    fun manifestHasNoBaseMapArea() {
-        assertNull(manifest.baseMapArea)
     }
 
     @Test
@@ -266,6 +260,13 @@ class VerbierPackageTest {
     }
 
     @Test
+    fun liftIconsGiveWayToEachOtherWhenZoomedOutSoThatTheyDontHideTheRuns() {
+        val icons = style.getValue("layers").jsonArray.map { it.jsonObject }.single { it.getValue("id").jsonPrimitive.content == "lift-icons" }
+        val overlap = icons.getValue("layout").jsonObject.getValue("icon-allow-overlap")
+        assertEquals("""["step",["zoom"],false,12,true]""", overlap.toString())
+    }
+
+    @Test
     fun styleHasTheSourcesThatTheAppsFill() {
         val overlay = searchState(resort).overlay
         val sources = style.getValue("sources").jsonObject.keys
@@ -287,19 +288,20 @@ class VerbierPackageTest {
     private fun hex(rgb: Int) = "#" + rgb.toString(16).padStart(6, '0')
 
     @Test
-    fun cameraLimitsMatchTheBaseMap() {
+    fun manifestHasTheBaseMapsArea() {
         // A PMTiles header holds west, south, east and north from byte 102, in ten-millionths of a degree.
         val header = realPackage.read("basemap.pmtiles").copyOf(127)
         val bounds = (0..3).map { side ->
             (0..3).fold(0) { number, byte -> number or ((header[102 + side * 4 + byte].toInt() and 0xff) shl (8 * byte)) } / 1e7
         }
-        assertEquals(bounds, BaseMap.AREA.run { listOf(west, south, east, north) })
+        assertEquals(bounds, manifest.baseMapArea?.run { listOf(west, south, east, north) })
+        assertEquals(trialBaseMapArea, manifest.baseMapArea)
     }
 
     @Test
     fun cameraLimitsLeaveRoomForTheWholeResort() {
         val area = MapArea.around(resort.runs.flatMap { it.line } + resort.lifts.flatMap { it.line })
-        val limit = BaseMap.AREA
+        val limit = trialBaseMapArea
         assertTrue(area.west > limit.west && area.east < limit.east)
         assertTrue(area.south > limit.south && area.north < limit.north)
 

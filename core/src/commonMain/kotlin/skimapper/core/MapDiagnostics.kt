@@ -64,6 +64,9 @@ object LaunchOption {
 
     /** Set to a country's code, such as "US", to see the resort with that country's signs. */
     const val COUNTRY = "country"
+
+    /** Set to "trial" to open [IncludedResort.TRIAL]. */
+    const val RESORT = "resort"
 }
 
 /**

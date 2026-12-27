@@ -40,7 +40,7 @@ class RouteFromLocationTest {
     private val moved = "You've moved. Update the route to start from where you are now."
 
     private fun phone(access: LocationAccess = LocationAccess.PRECISE, resort: ResortFile = verbier) =
-        LocationState(resort).started(0).checked(access, 0)
+        LocationState(resort, trialBaseMapArea).started(0).checked(access, 0)
 
     private fun LocationState.at(point: Point, accuracy: Double = 5.0, time: Long = 0, now: Long = time) =
         located(Position(point.latitude, point.longitude, accuracy, time, isFallback = false), now)

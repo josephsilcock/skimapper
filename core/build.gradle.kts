@@ -43,8 +43,8 @@ kotlin {
     }
 }
 
-// The tests read the same resort package that the apps include.
-val resortPackage = rootProject.layout.projectDirectory.dir("resorts/verbier")
+// The tests read the trial package, which never changes.
+val resortPackage = rootProject.layout.projectDirectory.dir("resorts/trial")
 
 tasks.withType<Test>().configureEach {
     inputs.dir(resortPackage).withPathSensitivity(PathSensitivity.RELATIVE)

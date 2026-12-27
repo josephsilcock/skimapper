@@ -1,0 +1,72 @@
+# Part of resort.yaml. Checks the resort that people see, which can change with each publish. So it must not depend on
+# the name, ID or number of any run, lift or place. The other parts check everything else, on the trial.
+# Maestro allows every permission unless told otherwise.
+appId: io.github.josephsilcock.skimapper
+---
+# First launch after installing, with no network.
+- launchApp:
+    permissions: { all: deny }
+    clearState: true
+    arguments:
+      blockNetwork: "true"
+- extendedWaitUntil:
+    visible: { id: route-start, text: "From, Choose a start" }
+    timeout: 30000
+- assertVisible: { id: map, text: "Map of Verbier" }
+- assertVisible: { id: credit, text: ".*OpenSkiData.*OpenSkiMap.org.*OpenStreetMap contributors.*ODbL.*Protomaps.*" }
+
+# The diagnostics are after every lift and run, so it is a long way down.
+- scrollUntilVisible: { element: { id: diagnostic-centre }, timeout: 300000, speed: 80 }
+- scrollUntilVisible: { element: { id: diagnostic-resort, text: "Resort: Copied this launch" }, direction: UP, speed: 15 }
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: diagnostic-map, TEXT: "Map: ready" } }
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: drawn-base-map, TEXT: "Base map: drawn" } }
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: drawn-runs, TEXT: "Runs: drawn" } }
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: drawn-lifts, TEXT: "Lifts: drawn" } }
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: drawn-highlight, TEXT: "Highlight: not drawn" } }
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: diagnostic-network, TEXT: "Network requests: 0" } }
+
+# It opens on the whole resort. The trial is much smaller, so it opens closer in, at about zoom 12.
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: diagnostic-zoom, TEXT: ".*" } }
+- assertVisible: { id: diagnostic-zoom, text: "Zoom: (9|10)\\..*" }
+
+# The map pans further east than the trial's edge at 7.282.
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: diagnostic-centre, TEXT: ".*" } }
+- repeat:
+    times: 3
+    commands:
+      - swipe: { from: { id: map }, direction: LEFT }
+- extendedWaitUntil:
+    visible: { id: diagnostic-centre, text: "Centre: .*, 7\\.[3-9]\\d*" }
+    timeout: 10000
+
+# Both ends of a route, from the first result for one letter. Any answer will do, and the two could be the same place.
+- tapOn: { id: search }
+- inputText: a
+- assertVisible: { id: search-status, text: "\\d+ results?" }
+- tapOn: { id: "result-(run|lift)-.*", index: 0 }
+- assertVisible: { id: selected, text: ".*, (Run|Lift).*" }
+- runFlow:
+    file: steps/choose-end.yaml
+    env:
+      BUTTON: route-start
+      TYPED: a
+      RESULT: "result-(run|lift)-.*"
+      LABEL: "From, (Top|Bottom) of .*"
+- runFlow:
+    file: steps/choose-end.yaml
+    env:
+      BUTTON: route-end
+      TYPED: m
+      RESULT: "result-(run|lift)-.*"
+      LABEL: "To, (Top|Bottom) of .*"
+- extendedWaitUntil:
+    visible: { id: route-status, text: "\\d+ steps?|No route found\\..*|The start and end are the same place\\." }
+    timeout: 5000
+
+# Choosing a run or lift highlights it.
+- tapOn: { id: search }
+- inputText: a
+- tapOn: { id: "result-(run|lift)-.*", index: 0 }
+- scrollUntilVisible: { element: { id: diagnostic-centre }, timeout: 300000, speed: 80 }
+- scrollUntilVisible: { element: { id: drawn-highlight, text: "Highlight: drawn" }, direction: UP, speed: 15 }
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: diagnostic-network, TEXT: "Network requests: 0" } }

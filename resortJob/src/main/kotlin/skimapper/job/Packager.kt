@@ -30,6 +30,10 @@ import kotlin.io.path.writeBytes
 private const val BASE_MAP_FILE = "basemap.pmtiles"
 private val LICENCE_FILES = listOf("fonts/OFL.txt", "sprites/LICENSE-maki.txt")
 
+/** How to get the package that [Packager.makeForApps] needs. */
+internal const val GET_PACKAGE = "Run \"npm ci\" and then \"npm run get-package\" in server/"
+private const val GET_NEWER_PACKAGE = "$GET_PACKAGE, in case a newer one has been published"
+
 /** The largest file that a Cloudflare Worker can publish, in bytes. */
 internal const val FILE_LIMIT = 25L * 1024 * 1024
 
@@ -48,15 +52,52 @@ internal class Packager(
         val failed = mutableMapOf<String, Failure>()
         for (resort in chosen) {
             tryResort(resort, failed, print) {
-                try {
-                    makeOne(resort)
-                } catch (error: IOException) {
-                    throw FaultException("A file can't be read or written: ${error::class.simpleName}, ${error.message}", error)
-                }
+                explainingFileProblems { makeOne(resort) }
             }
         }
         return chosen.associateWith { Outcome(failed[it], findings = emptyList(), report = null) }
     }
+
+    /**
+     * Makes the package that the apps include, in [finished], from a published package in the folder [published]. Only
+     * its resort file, base map and area are used, so a change to the style can be tried before it is published.
+     */
+    fun makeForApps(published: Path, finished: Path) = explainingFileProblems {
+        val manifestFile = published.resolve(PackageManifest.PATH)
+        if (!manifestFile.exists()) throw JobException("There is no downloaded package in $published. $GET_PACKAGE")
+        val manifest = try {
+            PackageManifest.decode(manifestFile.readBytes())
+        } catch (error: IllegalArgumentException) { // Includes SerializationException.
+            throw JobException("$manifestFile can't be read. $GET_PACKAGE", error)
+        }
+        for (path in listOf(RESORT_FILE, BASE_MAP_FILE)) {
+            val file = published.resolve(path)
+            if (!file.exists() || sha256(file.readBytes()) != manifest.files[path]) {
+                throw JobException("$file is missing or damaged. $GET_PACKAGE")
+            }
+        }
+        val area = manifest.baseMapArea ?: throw JobException("$manifestFile has no baseMapArea")
+        val parts = Parts(
+            published.resolve(RESORT_FILE), published.resolve(BASE_MAP_FILE),
+            resortHelp = GET_NEWER_PACKAGE, baseMapHelp = GET_NEWER_PACKAGE,
+        ) { checkBaseMap(it, area) }
+        assemble(finished.name, parts, finished)
+    }
+
+    private fun explainingFileProblems(action: () -> Unit) = try {
+        action()
+    } catch (error: IOException) {
+        throw FaultException("A file can't be read or written: ${error::class.simpleName}, ${error.message}", error)
+    }
+
+    /** What differs between packages, how to get each part again, and a check that the base map is the right one. */
+    private class Parts(
+        val resortFile: Path,
+        val baseMap: Path,
+        val resortHelp: String,
+        val baseMapHelp: String,
+        val checkBaseMap: (Path) -> MapArea,
+    )
 
     private fun makeOne(id: String) {
         val settings = readSettings(data, id)
@@ -64,17 +105,26 @@ internal class Packager(
         if (!resortFile.exists()) throw JobException("There is no $resortFile. $GET_AGAIN, or build the resort")
         val baseMap = baseMaps.file(id)
         if (!baseMap.exists()) throw JobException("There is no base map at $baseMap. Cut one with:\n${baseMaps.command(id)}")
+        val parts = Parts(
+            resortFile, baseMap,
+            resortHelp = "$GET_AGAIN, or build the resort",
+            baseMapHelp = "Cut it again with:\n${baseMaps.command(id)}",
+        ) { checkBaseMap(it, settings.area) }
+        assemble(id, parts, packages.resolve(id))
+    }
 
-        packages.createDirectories()
-        val temporary = createTempDirectory(packages, ".$id-")
+    /** Puts a package together and checks it, then replaces [finished] with it. */
+    private fun assemble(id: String, parts: Parts, finished: Path) {
+        finished.createParentDirectories()
+        val temporary = createTempDirectory(finished.parent, ".$id-")
         try {
             print("$id: packaging")
             val part = temporary.resolve("part")
             fun add(file: Path, path: String) {
                 file.copyTo(part.resolve(path).createParentDirectories())
             }
-            add(resortFile, RESORT_FILE)
-            add(baseMap, BASE_MAP_FILE)
+            add(parts.resortFile, RESORT_FILE)
+            add(parts.baseMap, BASE_MAP_FILE)
             for (path in sharedFiles()) add(shared.resolve(path), path)
 
             print("$id: checking")
@@ -84,9 +134,9 @@ internal class Packager(
                 if (size > FILE_LIMIT) throw JobException("$path is $size bytes. The limit is $FILE_LIMIT")
             }
             fun unusable(error: Exception) =
-                JobException("$baseMap can't be used: ${error.message}. Cut it again with:\n${baseMaps.command(id)}", error)
+                JobException("${parts.baseMap} can't be used: ${error.message}. ${parts.baseMapHelp}", error)
             val area = try {
-                checkBaseMap(part.resolve(BASE_MAP_FILE), settings.area)
+                parts.checkBaseMap(part.resolve(BASE_MAP_FILE))
             } catch (error: JobException) {
                 throw unusable(error)
             }
@@ -94,7 +144,7 @@ internal class Packager(
             for (path in LICENCE_FILES) if (path !in paths) throw JobException("$path is missing. It is a licence")
             val manifest = manifest(paths.associateWith { sha256(part.resolve(it).readBytes()) }, area)
             part.resolve(PackageManifest.PATH).writeBytes(manifest.encode())
-            val resort = readWithCore(part, temporary)
+            val resort = readWithCore(part, temporary, parts.resortHelp)
             val places = try {
                 readMapTexts(part.resolve(BASE_MAP_FILE).readBytes(), text.fromBaseMap)
             } catch (error: DamagedException) {
@@ -102,7 +152,6 @@ internal class Packager(
             }
             Fonts.read(text.fonts, paths) { part.resolve(it).readBytes() }.checkCanDraw(shownNames(resort, places))
 
-            val finished = packages.resolve(id)
             finished.toFile().deleteRecursively()
             Files.move(part, finished, ATOMIC_MOVE)
             printSizes(id, finished, manifest.version)
@@ -128,7 +177,7 @@ internal class Packager(
     }
 
     /** Stores the package as a phone would, which checks every checksum, then reads the resort and finds its route. */
-    private fun readWithCore(part: Path, temporary: Path): ResortFile {
+    private fun readWithCore(part: Path, temporary: Path, help: String): ResortFile {
         val source = object : PackageSource {
             override fun read(path: String) = part.resolve(path).readBytes()
         }
@@ -141,10 +190,10 @@ internal class Packager(
         val resort = try {
             ResortFile.decode(store.read(RESORT_FILE))
         } catch (error: ResortFormatException) {
-            throw JobException("$RESORT_FILE can't be used: ${error.message}. $GET_AGAIN, or build the resort", error)
+            throw JobException("$RESORT_FILE can't be used: ${error.message}. $help", error)
         }
         if (RouteFinder(resort).find(resort.route).isNullOrEmpty()) {
-            throw JobException("$RESORT_FILE can't be used: the core finds no example route. Build it again")
+            throw JobException("$RESORT_FILE can't be used: the core finds no example route. $help")
         }
         return resort
     }

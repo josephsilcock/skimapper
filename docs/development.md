@@ -1,6 +1,6 @@
 # Development
 
-Both apps show one small resort, to [prove the stack](features/017-prove-the-stack.md). They can [search](features/003-search.md) for its runs and lifts, and [plot a route](features/004-plot-route.md) between them, within a [limit on how hard the runs are](features/005-difficulty-limits.md). They can also [show where the user is](features/006-my-location.md), and [plot a route from there](features/026-route-from-my-location.md).
+Both apps show one resort, the [packaged Verbier](features/027-show-packaged-resorts.md). They can [search](features/003-search.md) for its runs and lifts, and [plot a route](features/004-plot-route.md) between them, within a [limit on how hard the runs are](features/005-difficulty-limits.md). They can also [show where the user is](features/006-my-location.md), and [plot a route from there](features/026-route-from-my-location.md).
 
 ## Layout
 
@@ -9,12 +9,12 @@ Both apps show one small resort, to [prove the stack](features/017-prove-the-sta
 | `core/` | The shared Kotlin core: storing and reading the resort and the difficulty limit, finding the route, searching, the nearest run or lift to the user, and the state and wording of the screen |
 | `androidApp/` | The Android app |
 | `iosApp/` | The iPhone app. `project.yml` describes the Xcode project, which isn't committed |
-| `resorts/verbier/` | The resort package. Both apps include this one copy |
+| `resorts/trial/` | The [trial](#the-trial): a small part of Verbier that never changes, for the tests. It also has the one copy of the style, fonts and icons that go in every package |
 | `resortJob/` | The job that turns OpenSkiData into resort files, and makes a package for each resort. See [Resort data](#resort-data) |
-| `resort-data/` | Each resort's settings. The job puts the resort file, ID list and report that it makes here too, but Git ignores them. See [Where the files are kept](#where-the-files-are-kept) |
-| `server/` | The Cloudflare Worker that serves the packages, in `worker/`, and the commands that prepare, publish and check them, in `publish/`. See [Resort server](#resort-server) |
+| `resort-data/` | Each resort's settings. The job puts the resort file, ID list and report that it makes here too, but Git ignores them. See [Where the files are kept](#where-the-files-are-kept). `.published/` has the [package that the apps include](#get-the-package-for-the-apps) |
+| `server/` | The Cloudflare Worker that serves the packages, in `worker/`, and the commands that prepare, publish, check and download them, in `publish/`. See [Resort server](#resort-server) |
 | `formats/` | JSON Schemas for the files that the server gives to apps, with examples. See [Change a format](#change-a-format) |
-| `maestro/` | The test that runs against both apps |
+| `maestro/` | The tests that run against both apps |
 | `tools/` | The script that updates a resort package's checksums, and the source of the lift icon |
 
 ## Tools
@@ -22,11 +22,27 @@ Both apps show one small resort, to [prove the stack](features/017-prove-the-sta
 - Java 25, with `JAVA_HOME` set to it
 - For Android: the Android SDK, with `ANDROID_HOME` set to it. Gradle downloads the parts it needs, once you have accepted the SDK's licences
 - For iPhone, on a Mac with Apple silicon: Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49 or later
-- For the app test: [Maestro](https://docs.maestro.dev) 2.14 or later
-- For the server: [Node.js](https://nodejs.org) 26, which includes npm
+- For the app tests: [Maestro](https://docs.maestro.dev) 2.14 or later
+- For the server, and to get the package for the apps: [Node.js](https://nodejs.org) 26, which includes npm
 - To cut a resort's base map: go-pmtiles 1.31.2. See [Get go-pmtiles](#get-go-pmtiles)
 
 Use `./gradlew`, not a Gradle you installed yourself. Kotlin limits which Gradle, Android Gradle plugin and Xcode versions work together, so check its [compatibility guide](https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html) before upgrading any of them.
+
+## Get the package for the apps
+
+Both apps include the published package of Verbier, which isn't in Git. Get it before you first build either app, and again whenever you want the latest one:
+
+```sh
+cd server
+npm ci
+npm run get-package
+```
+
+This downloads about 13 MB to `resort-data/.published/verbier/`, checks every file, and needs no sign-in. If that version is already there, it downloads nothing. A build never downloads a package. If there is none, it stops and says to run this.
+
+Each build uses only the resort file, base map and area from the download. It adds the style, fonts and icons from `resorts/trial/`, so you can try a change to them before it is published, and runs [the same checks](#make-a-package) as for a published package. The result isn't compared with `settings.json`, so a new area can be merged before it is published.
+
+To try a package that you [made yourself](#make-a-package), copy its folder over `resort-data/.published/verbier/`. `npm run get-package` puts the published one back.
 
 ## Run the Android app
 
@@ -73,13 +89,15 @@ npm test         # The schemas, the Worker, and the commands that prepare, publi
 
 If both an emulator and a simulator are running, choose one with `maestro --device <id> test …`. Set `MAESTRO_CLI_NO_ANALYTICS=1` to stop Maestro sending usage data.
 
+No test reads the name, ID, place or number of any run or lift in the published Verbier, so a publish can't make one fail. Tests that need them use [the trial](#the-trial). Add `resort: trial` to the arguments of every launch in the app test, except in `packaged-resort.yaml`, which checks the published Verbier.
+
 Maestro allows every permission unless told otherwise, so launch the app with `permissions: { all: deny }` in a flow that isn't about location.
 
-When a pull request changes the Android app or something both apps use, CI tests the core on the JVM, then builds and lints the Android app, then runs each [part of the app test](#parts-of-the-app-test) on its own emulator. The `changes` job in `.github/workflows/ci.yml` lists the paths, so update it when you add code somewhere new. Another job checks the server in the same way, when `server/`, `formats/`, `resorts/`, `resort-data/`, the made-up resort or a workflow changes. A separate job tests the resort job on every pull request.
+When a pull request changes the Android app or something both apps use, CI gets the published package, tests the core on the JVM, then builds and lints the Android app, then runs each [part of the app test](#parts-of-the-app-test) on its own emulator. If the build job stops at the step that gets the package, the site may be down, so run it again later. The `changes` job in `.github/workflows/ci.yml` lists the paths, so update it when you add code somewhere new. Another job checks the server in the same way, when `server/`, `formats/`, `resorts/`, `resort-data/`, the made-up resort or a workflow changes. A separate job tests the resort job on every pull request.
 
-No test needs a real resort's files. `resortJob/src/test/made-up-resort/` has a small made-up one, with its source and what the job makes from it. The resort job's tests build it and compare every byte, and the server's tests read the same files. After a change to the job that is meant to change its files, run the tests, check the new files in `resortJob/build/made-up-resort/`, and copy them over the old ones. `later/outcomes.json` is what the job tells the publish workflow about that build. If `ids.json` changes, update `undone/ids.json` too. It is the list that the server's tests expect after `later` is published and undone.
+Apart from the published package in the app builds, no test needs a real resort's files. `resortJob/src/test/made-up-resort/` has a small made-up one, with its source and what the job makes from it. The resort job's tests build it and compare every byte, and the server's tests read the same files. After a change to the job that is meant to change its files, run the tests, check the new files in `resortJob/build/made-up-resort/`, and copy them over the old ones. `later/outcomes.json` is what the job tells the publish workflow about that build. If `ids.json` changes, update `undone/ids.json` too. It is the list that the server's tests expect after `later` is published and undone.
 
-The iPhone job is [skipped for now](features/019-iphone-job-in-ci.md). If a pull request changes the iPhone app or something both apps use, run the iPhone checks on a Mac before merging, on the commit to be merged. They stop at the first failure:
+The iPhone job is [skipped for now](features/019-iphone-job-in-ci.md). If a pull request changes the iPhone app or something both apps use, run the iPhone checks on a Mac before merging, on the commit to be merged. [Get the package](#get-the-package-for-the-apps) first. They stop at the first failure:
 
 ```sh
 (
@@ -100,7 +118,7 @@ maestro test maestro/resort.yaml
 
 ### Parts of the app test
 
-`maestro/resort.yaml` is the whole test, and lists its parts. CI reads that list and runs the parts at the same time, so that a pull request doesn't wait for one after another. To run one part, install a debug build and name its file, such as `maestro test maestro/routes.yaml`. On an iPhone simulator that has never shown its keyboard, run `opening.yaml` or `routes.yaml` before `location.yaml`, because they close the keyboard's introduction.
+`maestro/resort.yaml` is the whole test, and lists its parts. CI reads that list and runs the parts at the same time, so that a pull request doesn't wait for one after another. To run one part, install a debug build and name its file, such as `maestro test maestro/routes.yaml`. On an iPhone simulator that has never shown its keyboard, run `opening.yaml` or `routes.yaml` before the other parts, because they close the keyboard's introduction.
 
 - **To add a check,** put it in the part it fits, or in a file in `maestro/steps/` that the part runs. CI needs no change.
 - **To add a part,** put its file directly in `maestro/` and add a `- runFlow: <part>.yaml` line to `resort.yaml`. CI fails if the file isn't listed, or if `resort.yaml` has anything else in it. Start the part by clearing the app's stored data, and don't rely on what another part did.
@@ -122,6 +140,7 @@ The list ends with a diagnostics section, which says where the resort was loaded
 
 | Option | Value | Effect |
 |---|---|---|
+| `resort` | `trial` | Opens [the trial](#the-trial), which only debug builds include. It is stored apart from Verbier, so the next launch without this opens Verbier as it was |
 | `blockNetwork` | `true` | Every request fails, and is still counted |
 | `breakPackage` | `unreadable` | The package fails its checksum |
 | | `unreadable-once` | The same, but only for the first load, so **Try again** works |
@@ -144,10 +163,10 @@ Simulators can't prove that this works with no signal on a mountain. Repeat this
 
 1. Connect the phone and install the app as described above, without opening it. For the iPhone, use Product > Build in Xcode, then add the built app to the phone in Window > Devices and Simulators.
 2. Turn on airplane mode. Check that Wi-Fi and Bluetooth are off too.
-3. Open the app. The base map, runs, lifts and icons should all appear. Under Route, check that Hardest runs says "No limit", and choose it if it doesn't. Choose the bottom of Médran 2 as the start and the bottom of Mayentzet as the end. The route should appear on the map with its steps in the list, and run names once you zoom in. Diagnostics should say "Copied this launch". If the iPhone won't open the app because the developer isn't trusted or can't be verified, go online, trust it in Settings, open it once, and carry on from step 4.
+3. Open the app. The map should show the whole resort, with the base map, runs and lifts, but only a few lift icons. More icons appear as you zoom in, and all of them are drawn from zoom 12. Under Route, check that Hardest runs says "No limit", and choose it if it doesn't. Choose the bottom of Médran 2 as the start and the bottom of Mayentzet as the end. The route should appear on the map with its steps in the list, and run names once you zoom in. Diagnostics should say "Copied this launch". If the iPhone won't open the app because the developer isn't trusted or can't be verified, go online, trust it in Settings, open it once, and carry on from step 4.
 4. Restart the phone, leaving airplane mode on.
 5. Open the app again, check that Hardest runs still says "No limit", choose the same start and end, and check the same things. Diagnostics should say "Already stored" and 0 network requests.
-6. Pan and zoom around the resort. Nothing should be missing, and movement should be smooth.
+6. Pan and zoom around the resort. Nothing should be missing, apart from names, and below zoom 12 lift icons, that don't fit until you zoom in. Movement should be smooth.
 7. Record the phone model, system version and result in the table under [Prove this first](decisions/001-tech-stack.md#prove-this-first). If something failed, take a screenshot of the map and diagnostics.
 
 ## Resort data
@@ -292,7 +311,7 @@ The pair doesn't have to be one that the report lists as uncertain. A run that m
 
 ### Make a package
 
-A package is everything the apps need for a resort: the resort file, a base map, and the style, fonts and icons, which are the same for every resort. The job reads those three from `resorts/verbier/` each time, so change them only there. The apps don't use these packages until [feature 027](features/027-show-packaged-resorts.md).
+A package is everything the apps need for a resort: the resort file, a base map, and the style, fonts and icons, which are the same for every resort. The job reads those three from `resorts/trial/` each time, so change them only there. The apps include [the published package of Verbier](#get-the-package-for-the-apps).
 
 Git ignores the base maps and packages, because they are large and anyone can make them again.
 
@@ -340,14 +359,14 @@ The last good base map or package is left as it was.
 | There is no base map, or it can't be used | Cut it again with the command that the job prints |
 | There is no `resort.json`, or it can't be used | [Build it](#build), or [get the published one](#where-the-files-are-kept) |
 | A file is over the limit | Cloudflare can't publish a file over 25 MiB (26,214,400 bytes). For a base map, make the resort's area smaller |
-| A file is missing, or the style is wrong | Fix it in `resorts/verbier/`, where every package gets its style, fonts, icons and licences |
+| A file is missing, or the style is wrong | Fix it in `resorts/trial/`, where every package gets its style, fonts, icons and licences |
 | The map can't draw every character in the names | [Add the font file](#add-a-font-file) that the job names. If the font has no drawing for a character, or font files don't go that far, ask the maintainer what to do |
 | A font file can't be read | Restore it from Git |
 | The job can't tell what a layer of the style shows | Give the layer in `style.json` a `source-layer` and a plain `text-field`, such as `["get", "name"]`, or teach the job to follow the new kind |
 
 #### Names and fonts
 
-The map draws letters from font files in the package, each with 256 characters. There are two in `resorts/verbier/fonts/NotoSansRegular/`:
+The map draws letters from font files in the package, each with 256 characters. There are two in `resorts/trial/fonts/NotoSansRegular/`:
 
 | File | Characters |
 |---|---|
@@ -357,27 +376,27 @@ The map draws letters from font files in the package, each with 256 characters. 
 The `package` command stops if the font can't draw a character in any of these:
 
 - **Runs and lifts:** every name in the resort file.
-- **Places:** the text that the style shows from the base map, which is `name` in its `places` layer. The job checks everything in that layer from zoom 7 to 15, even places that the style leaves out. The apps can't zoom out past 11, but MapLibre loads tiles four zooms lower too, so this follows `BaseMap.MIN_ZOOM`. A zoom 7 tile covers a few hundred kilometres, so a place far from the resort can stop its package.
+- **Places:** the text that the style shows from the base map, which is `name` in its `places` layer. The job checks everything in that layer from zoom 5 to 15, even places that the style leaves out. The apps can't zoom out past 9, but MapLibre loads tiles four zooms lower too, so this follows `BaseMap.MIN_ZOOM`. A zoom 5 tile covers most of a thousand kilometres, so a place far from the resort can stop its package.
 
 #### Add a font file
 
 **Ask the maintainer before downloading one.** The job never downloads fonts. Each file makes both apps and every package bigger, by about 128 KB for the last one.
 
 1. Find the file that the job names in `fonts/Noto Sans Regular/` in [protomaps/basemaps-assets](https://github.com/protomaps/basemaps-assets). `256-511.pbf` came from commit `028c18f713baecad011301ff7a69acc39bcc2ae7`. Use the same commit, so that the letters match.
-2. Put it in `resorts/verbier/fonts/NotoSansRegular/`. That folder's name has no spaces.
-3. Give the package that the apps include a new version, made of today's date and a number:
+2. Put it in `resorts/trial/fonts/NotoSansRegular/`. That folder's name has no spaces.
+3. Give the trial a new version, made of today's date and a number:
 
    ```sh
-   tools/update-manifest.sh verbier 2026-12-25.1
+   tools/update-manifest.sh trial 2026-12-26.1
    ```
 
 4. Make the packages again.
 
-The font is under the SIL Open Font License, which is in `resorts/verbier/fonts/OFL.txt`.
+The font is under the SIL Open Font License, which is in `resorts/trial/fonts/OFL.txt`.
 
 ## Resort server
 
-A Cloudflare Worker serves the [packages](#make-a-package), with a list of the resorts, so that apps can download them. The apps don't use it yet. You can run it on your computer, and [publish it](#publish) with GitHub Actions. Its address is `https://skimapper.skimapper-app.workers.dev`.
+A Cloudflare Worker serves the [packages](#make-a-package), with a list of the resorts, so that apps can download them. The apps' builds [get their package from it](#get-the-package-for-the-apps), but the apps themselves don't use it yet. You can run it on your computer, and [publish it](#publish) with GitHub Actions. Its address is `https://skimapper.skimapper-app.workers.dev`.
 
 | Address | Contents |
 |---|---|
@@ -688,7 +707,7 @@ The schemas in `formats/` describe the resort list, the manifest and the resort 
 
 | Change | What to do |
 |---|---|
-| A new optional field | Stay on `v1`. Add it to the schema, an example and, for the manifest or resort file, the core's class (`PackageManifest` or `ResortFile`). The resort job's tests fail until the core has it |
+| A new optional field | Stay on `v1`. Add it to the schema, an example and, for the manifest or resort file, the core's class (`PackageManifest` or `ResortFile`). The resort job's tests fail until the core has it. Once a package with it is published, app builds fail on branches without the core's change, so merge `main` into them |
 | A field removed, renamed, now required or with a new meaning, or a style that needs a newer map library | Publish it under `/v2/` beside `/v1/`. Keep serving `/v1/` while installed apps use it |
 
 The examples in `formats/examples/` keep the TypeScript and Kotlin sides the same. The server's tests check them against the schemas. The resort job's tests check that the core reads and writes back the valid ones, and refuses the invalid ones. The core can't read the resort list yet, so only the server's tests cover that. Give each invalid example one mistake, which the core refuses too.
@@ -697,26 +716,28 @@ The examples in `formats/examples/` keep the TypeScript and Kotlin sides the sam
 
 | File | Contents |
 |---|---|
-| `manifest.json` | The package's version, and a SHA-256 checksum for each file. In the job's packages, `baseMapArea` also gives the area that the base map covers, in degrees |
+| `manifest.json` | The package's version, and a SHA-256 checksum for each file. `baseMapArea` is the area that the base map covers, in degrees. The apps keep the map's centre inside it, and can't load a package without it |
 | `resort.json` | The resort's country, runs, lifts, walking links, the ends of an example route for the tests, and the credit. Published under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `basemap.pmtiles` | The base map |
 | `style.json` | The map style. The core replaces `{package}` with the folder the package is stored in |
 | `fonts/` | Noto Sans, characters 0 to 511, under the SIL Open Font License |
 | `sprites/` | The lift icon, from Maki, under CC0 |
 
-After changing any file in `resorts/verbier/`, give the package a new version and update the checksums. Phones copy it again when the version or a checksum changes.
+Phones copy a package again when its version or a checksum changes. The resort job works out both. After changing any file in `resorts/trial/`, give the trial a new version and update its checksums:
 
 ```sh
-tools/update-manifest.sh verbier 2026-12-24.4
+tools/update-manifest.sh trial 2026-12-26.1
 ```
 
 `country` in `resort.json` is optional: a two-letter ISO 3166-1 code in capitals, such as `"CH"`. `Signs.kt` in the core turns it and a run's difficulty into a colour and words. A country that isn't listed there gets the European ones.
 
 The key takes its lift, route and land colours from `MapKey.kt` in the core, so change them there and in `style.json` together.
 
-The package in `resorts/verbier/`, which both apps include, is a trial that was prepared by hand. The [resort job](#make-a-package) makes packages with the same layout for whole resorts, and [feature 027](features/027-show-packaged-resorts.md) will use its Verbier in the apps.
+### The trial
 
-### How Verbier was made
+The package in `resorts/trial/` is a small part of Verbier that was prepared by hand. The tests check its exact names, IDs and routes, so **don't bring its resort file or base map up to date**. Debug builds include it beside the published Verbier, and open it with [the launch option](#debug-builds) `resort`. Release builds don't have it.
+
+It was made like this:
 
 - **Runs and lifts** come from one manual download of OpenSkiData's `runs.geojson` and `lifts.geojson` on 23 December 2026, built that morning. To get newer files, use the resort job's [download command](#download-the-source-files), which keeps to OpenSkiData's limit of one a day.
   - It has the 50 downhill runs and 10 lifts wholly between latitudes 46.078 and 46.108 and longitudes 7.210 and 7.262. Ski touring routes, freeride routes and anything crossing the edge were left out.
@@ -729,10 +750,10 @@ The package in `resorts/verbier/`, which both apps include, is a trial that was 
   pmtiles extract https://build.protomaps.com/20261223.pmtiles basemap.pmtiles --bbox=7.190,46.064,7.282,46.122
   ```
 
-  `BaseMap` in the core holds the same area, which both apps keep the camera within, and the minimum zoom. The resort job's tests check that the packaged font can draw every place name in this base map that phones can load. See [Names and fonts](#names-and-fonts).
+  The resort job's tests check that the packaged font can draw every place name in this base map that phones can load. See [Names and fonts](#names-and-fonts).
 
 - **The font** is from [protomaps/basemaps-assets](https://github.com/protomaps/basemaps-assets), commit `028c18f`. Its folder has no spaces in its name, because spaces would need escaping in file addresses.
-- **The lift icon** is [Maki](https://github.com/mapbox/maki)'s `aerialway`, commit `28e2a36`, on a white circle. `tools/lift-icon.svg` was drawn at 24 and 48 pixels.
+- **The lift icon** is [Maki](https://github.com/mapbox/maki)'s `aerialway`, commit `28e2a36`, on a white circle. `tools/lift-icon.svg` was drawn at 24 and 48 pixels. Below zoom 12 the map hides icons that don't fit, because on a whole resort they would cover the runs. The step is at a whole zoom because MapLibre works this setting out for each map tile, and tiles only have whole zooms.
 
 ## Things to know about MapLibre
 

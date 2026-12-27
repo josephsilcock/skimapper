@@ -29,13 +29,41 @@ android {
         compose = true
     }
 
-    // The one copy of the resort package, which the iPhone app includes too.
-    sourceSets.named("main") {
+    // The trial resort, for the tests.
+    sourceSets.named("debug") {
         assets.directories.add("../resorts")
     }
 }
 
+val appPackage = configurations.dependencyScope("appPackage")
+val appPackageFiles = configurations.resolvable("appPackageFiles") { extendsFrom(appPackage.get()) }
+
+abstract class CopyAppPackage @Inject constructor(private val files: FileSystemOperations) : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val source: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        files.sync {
+            from(source)
+            into(assets)
+        }
+    }
+}
+
+// The Android Gradle plugin can only add a folder made by a task in this project, so this copies the resort job's.
+val copyAppPackage = tasks.register<CopyAppPackage>("copyAppPackage") { source.from(appPackageFiles) }
+
+androidComponents {
+    onVariants { it.sources.assets?.addGeneratedSourceDirectory(copyAppPackage, CopyAppPackage::assets) }
+}
+
 dependencies {
+    appPackage(project(path = ":resortJob", configuration = "appPackage"))
     implementation(project(":core"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.material3)

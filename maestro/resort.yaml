@@ -5,3 +5,4 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: opening.yaml
 - runFlow: routes.yaml
 - runFlow: location.yaml
+- runFlow: packaged-resort.yaml

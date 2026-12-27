@@ -13,7 +13,7 @@
       "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
     },
     "baseMapArea": {
-      "description": "The area that the base map covers. Every published package has it. The one built into the apps doesn't.",
+      "description": "The area that the base map covers. Every published package has it, and the apps can't show a package without it.",
       "$ref": "#/$defs/area"
     }
   },

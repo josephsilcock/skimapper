@@ -12,6 +12,8 @@ sealed interface ResortScreen {
     /** The map and list. */
     class Ready internal constructor(
         resort: ResortFile,
+        /** Where there is a base map. Both apps keep the map's centre within this, because there is nothing beyond it. */
+        val baseMapArea: MapArea,
         /** The map style as JSON, with file locations filled in. */
         val mapStyle: String,
         val loadedFrom: String,
@@ -33,7 +35,7 @@ sealed interface ResortScreen {
         val search: SearchState = SearchState(resort, mapArea, limits)
 
         /** The user's position as it is when the resort opens, which is unknown. */
-        val location: LocationState = LocationState(resort)
+        val location: LocationState = LocationState(resort, baseMapArea)
     }
 }
 

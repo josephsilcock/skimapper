@@ -101,7 +101,7 @@ internal class RouteFinder(private val resort: ResortFile) {
         val start = indexes[ends.start] ?: return null
         val end = indexes[ends.end] ?: return null
 
-        // Dijkstra's algorithm. Scanning for the nearest point is fast enough for one small resort.
+        // Dijkstra's algorithm. Scanning for the nearest point is fast enough for a resort the size of Verbier.
         val times = LongArray(points.size) { Long.MAX_VALUE }
         val arrivals = arrayOfNulls<Edge>(points.size)
         val done = BooleanArray(points.size)

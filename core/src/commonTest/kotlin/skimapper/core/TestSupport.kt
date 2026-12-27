@@ -10,13 +10,15 @@ import kotlin.random.Random
 
 expect fun environmentVariable(name: String): String?
 
-/** The package that the apps include, read from the repository. */
+/** The trial package, read from the repository. */
 internal val realPackage: PackageSource = object : PackageSource {
     override fun read(path: String): ByteArray = readFile(Path(realPackageLocation, path))
 }
 
 internal val realPackageLocation: Path
     get() = Path(checkNotNull(environmentVariable("RESORT_PACKAGE")) { "RESORT_PACKAGE isn't set" })
+
+internal val trialBaseMapArea = MapArea(west = 7.190, south = 46.064, east = 7.282, north = 46.122)
 
 internal val realResort: ResortFile get() = ResortFile.decode(realPackage.read(RESORT_PATH))
 
@@ -82,7 +84,7 @@ internal fun searchState(resort: ResortFile, limits: LimitStore = LimitStore(tem
 }
 
 /** For tests that don't start from the user's location. */
-internal val unknownLocation = LocationState(resort(at(0, 0), at(0, 1)))
+internal val unknownLocation = LocationState(resort(at(0, 0), at(0, 1)), trialBaseMapArea)
 
 internal fun SearchState.withLimit(words: String, location: LocationState = unknownLocation): SearchState =
     limited(route.limitChoices.single { it.words == words }, location)

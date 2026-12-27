@@ -18,7 +18,8 @@ class ResortLoaderTest {
         fault: PackageFault? = null,
         source: PackageSource = realPackage,
         country: String? = null,
-    ) = ResortLoader(source, directory.toString(), fault, country).load()
+        included: IncludedResort = IncludedResort.VERBIER,
+    ) = ResortLoader(source, directory.toString(), fault, country, included).load()
 
     @Test
     fun showsTheResortFromItsStoredCopy() = runTest {
@@ -133,6 +134,51 @@ class ResortLoaderTest {
         assertEquals(listOf(RESORT_PATH), source.copied)
         load(source = source)
         assertEquals(listOf(RESORT_PATH, RESORT_PATH), source.copied, "Trying again should copy it again")
+    }
+
+    @Test
+    fun cannotLoadAPackageThatDoesNotSayWhatAreaItsBaseMapCovers() = runTest {
+        val files = PackageManifest.decode(realPackage.read(PackageManifest.PATH)).files.keys
+        val source = FakePackage(files = files.associateWithTo(mutableMapOf()) { realPackage.read(it) })
+        assertEquals(ResortScreen.Message("Couldn't load this resort.", canRetry = true), load(source = source))
+
+        source.area = MapArea(west = 7.1, south = 46.0, east = 7.4, north = 46.2)
+        val screen = assertIs<ResortScreen.Ready>(load(source = source))
+        assertEquals(source.area, screen.baseMapArea)
+    }
+
+    /** Between the trial's base map and the edge of this one. */
+    @Test
+    fun thePackageDecidesWhatIsOutsideTheMap() = runTest {
+        suspend fun words(source: PackageSource): String {
+            val position = Position(46.16, 7.36, accuracyMetres = 5.0, time = 0, isFallback = false)
+            return assertIs<ResortScreen.Ready>(load(source = source)).location
+                .checked(LocationAccess.PRECISE, 0).located(position, 0).rows.single().title
+        }
+        assertEquals("You're outside the area of this map.", words(realPackage))
+
+        val larger = object : PackageSource {
+            override fun read(path: String) = realPackage.read(path).let {
+                if (path != PackageManifest.PATH) return@let it
+                PackageManifest.decode(it).copy(baseMapArea = MapArea(7.15, 46.0275, 7.42, 46.215)).encode()
+            }
+        }
+        assertEquals("No runs or lifts within 500 metres.", words(larger))
+    }
+
+    @Test
+    fun keepsTheTrialApartFromVerbier() = runTest {
+        load()
+        assertEquals("Copied this launch", assertIs<ResortScreen.Ready>(load(included = IncludedResort.TRIAL)).loadedFrom)
+        assertEquals("Already stored", assertIs<ResortScreen.Ready>(load(included = IncludedResort.TRIAL)).loadedFrom)
+        assertEquals("Already stored", assertIs<ResortScreen.Ready>(load()).loadedFrom)
+    }
+
+    @Test
+    fun refusesAnUnknownResort() {
+        assertEquals(IncludedResort.VERBIER, IncludedResort.fromOption(null))
+        assertEquals(IncludedResort.TRIAL, IncludedResort.fromOption("trial"))
+        assertFailsWith<IllegalArgumentException> { IncludedResort.fromOption("trail") }
     }
 
     @Test

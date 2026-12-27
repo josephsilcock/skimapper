@@ -44,7 +44,7 @@ class MapMove internal constructor(
  * It holds the user's position, so it must never be saved, logged or sent anywhere.
  */
 class LocationState private constructor(private val source: Source, private val facts: Facts) {
-    private class Source(val resort: ResortFile) {
+    private class Source(val resort: ResortFile, val baseMapArea: MapArea) {
         val startingPlaces = StartingPlaces(resort)
     }
 
@@ -69,7 +69,8 @@ class LocationState private constructor(private val source: Source, private val 
         val announcement: String? = null,
     )
 
-    internal constructor(resort: ResortFile) : this(Source(resort), Facts())
+    internal constructor(resort: ResortFile, baseMapArea: MapArea) :
+        this(Source(resort, baseMapArea), Facts())
 
     val access: LocationAccess get() = facts.access
 
@@ -253,7 +254,7 @@ class LocationState private constructor(private val source: Source, private val 
     private val Position.point get() = Point(longitude, latitude)
     private val Position.isAccurate get() = accuracyMetres <= ACCURATE_METRES
     private val Position.isOnMap
-        get() = BaseMap.AREA.run { longitude in west..east && latitude in south..north }
+        get() = source.baseMapArea.run { longitude in west..east && latitude in south..north }
 
     private companion object {
         const val ACCURATE_METRES = 100.0

@@ -14,11 +14,12 @@ class ResortLoader internal constructor(
     storageDirectory: String,
     fault: PackageFault?,
     private val countryOverride: String? = null,
+    included: IncludedResort = IncludedResort.VERBIER,
 ) {
     private val store = PackageStore(
         source = if (fault == null) source else FaultyPackageSource(source, fault),
         parent = Path(storageDirectory),
-        name = "verbier",
+        name = included.folder,
     )
     private val limits = LimitStore(Path(storageDirectory))
 
@@ -45,8 +46,10 @@ class ResortLoader internal constructor(
         if (resort.runs.isEmpty() && resort.lifts.isEmpty()) {
             return ResortScreen.Message(Wording.NO_RUNS_OR_LIFTS, canRetry = false)
         }
+        val baseMapArea = checkNotNull(store.readManifest().baseMapArea) { "The manifest has no baseMapArea" }
         return ResortScreen.Ready(
             resort = resort,
+            baseMapArea = baseMapArea,
             mapStyle = fillStyle(store.read(STYLE_PATH).decodeToString(), store.location),
             loadedFrom = if (copied) Wording.COPIED_THIS_LAUNCH else Wording.ALREADY_STORED,
             limits = limits,

@@ -19,14 +19,14 @@ class BaseMapTextTest {
     }
 
     @Test
-    fun startsFourZoomsFurtherOutThanTheApps() = assertEquals(7, LOWEST_ZOOM)
+    fun startsFourZoomsFurtherOutThanTheApps() = assertEquals(5, LOWEST_ZOOM)
 
     @Test
     fun findsEachNameOnceWithItsLowestZoom() {
         val baseMap = workspace.baseMapOf(
-            6 to tile("Far", "Verbier"), 7 to tile("Verbier"), 7 to tile("Sion", "Bagnes"), 8 to tile("Sion"), 10 to tile("Médran"),
+            4 to tile("Far", "Verbier"), 5 to tile("Verbier"), 5 to tile("Sion", "Bagnes"), 6 to tile("Sion"), 10 to tile("Médran"),
         )
-        assertEquals(mapOf("Verbier" to 7, "Sion" to 7, "Bagnes" to 7, "Médran" to 10), read(baseMap))
+        assertEquals(mapOf("Verbier" to 5, "Sion" to 5, "Bagnes" to 5, "Médran" to 10), read(baseMap))
         assertEquals(emptyMap(), readMapTexts(baseMap, setOf(MapText("water", "name"))))
         assertEquals(setOf("дорога"), readMapTexts(baseMap, setOf(MapText("roads", "name"))).keys)
     }
@@ -38,11 +38,11 @@ class BaseMapTextTest {
     fun findsATileThatRepeatsFromFurtherOut() {
         val repeated = gzip(tile("Verbier"))
         fun baseMap(count: Long): ByteArray {
-            val root = directory(listOf(DirectoryEntry(firstTile(6), count, repeated)))
+            val root = directory(listOf(DirectoryEntry(firstTile(4), count, repeated)))
             return workspace.archive(gzip(root), ByteArray(0), repeated)
         }
-        assertEquals(mapOf("Verbier" to 7), read(baseMap(4097)))
-        assertEquals(emptyMap(), read(baseMap(4096)))
+        assertEquals(mapOf("Verbier" to 5), read(baseMap(257)))
+        assertEquals(emptyMap(), read(baseMap(256)))
     }
 
     @Test

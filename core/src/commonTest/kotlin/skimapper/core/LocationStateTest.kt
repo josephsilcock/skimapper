@@ -18,7 +18,7 @@ class LocationStateTest {
     private val run = run("a", metres(-200, 0), metres(200, 0), name = "Combe", difficulty = Difficulty.INTERMEDIATE)
     private val lift = lift("Médran", metres(0, 300), metres(0, 600))
     private val resort = resort(run.line.first(), run.line.last(), listOf(run), listOf(lift))
-    private val opened = LocationState(resort)
+    private val opened = LocationState(resort, trialBaseMapArea)
 
     private val finding = "Finding your location…"
     private val stillFinding = "Still finding your location. This can take longer indoors."
@@ -158,7 +158,7 @@ class LocationStateTest {
             // The tap has been answered, so coming back to the map later doesn't move it.
             assertNull(tapped.located(position(time = 1000), 1000).move)
         }
-        val edge = BaseMap.AREA
+        val edge = trialBaseMapArea
         assertEquals(listOf("accuracy", "dot"), allowed().located(position(Point(edge.west, edge.south)), 0).drawn)
         assertEquals(emptyList(), allowed().located(position(Point(edge.west - 0.0001, edge.south)), 0).drawn)
     }

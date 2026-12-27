@@ -13,7 +13,7 @@ internal data class PackageManifest(
     val version: String,
     /** The SHA-256 checksum of each file, by its path within the package. */
     val files: Map<String, String>,
-    /** The area that the base map covers. The package built into the apps doesn't say. */
+    /** The area that the base map covers. The format doesn't need it, but the apps can't show a resort without it. */
     val baseMapArea: MapArea? = null,
 ) {
     fun encode(): ByteArray = Json.encodeToString(this).encodeToByteArray()
@@ -46,10 +46,12 @@ internal class PackageStore(private val source: PackageSource, parent: Path, nam
 
     fun read(path: String): ByteArray = readFile(Path(stored, path))
 
+    fun readManifest(): PackageManifest = PackageManifest.decode(read(PackageManifest.PATH))
+
     fun delete() = deleteTree(stored)
 
     private fun isStored(manifest: PackageManifest): Boolean = try {
-        PackageManifest.decode(read(PackageManifest.PATH)) == manifest &&
+        readManifest() == manifest &&
             manifest.files.all { (path, checksum) -> sha256(read(path)) == checksum }
     } catch (_: Exception) {
         // Anything missing or unreadable means the package has to be copied again.

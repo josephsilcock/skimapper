@@ -38,7 +38,7 @@
     },
     {
       "id": "lift-icons", "type": "symbol", "source": "resort", "filter": ["==", ["get", "kind"], "lift-icon"],
-      "layout": { "icon-image": "lift", "icon-size": 0.8, "icon-allow-overlap": true }
+      "layout": { "icon-image": "lift", "icon-size": 0.8, "icon-allow-overlap": ["step", ["zoom"], false, 12, true] }
     },
     {
       "id": "run-labels", "type": "symbol", "source": "resort", "filter": ["all", ["==", ["get", "kind"], "run"], ["has", "name"]],

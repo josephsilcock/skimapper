@@ -151,12 +151,38 @@ private fun withMargin(area: Area): List<Long> {
 }
 
 /**
- * Checks a base map's header, which is described at https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md.
+ * Checks a base map's header.
  *
  * @return the area that it covers.
  * @throws JobException if it isn't the right base map for a resort with this [area].
  */
 internal fun checkBaseMap(file: Path, area: Area): MapArea {
+    val covered = checkHeader(file)
+    // go-pmtiles rounds down, so a number can be one less than it should be.
+    if (covered.zip(withMargin(area)).any { (actual, expected) -> abs(actual - expected) > 1 }) {
+        throw JobException("it covers a different area, because the resort's settings have changed since it was cut")
+    }
+    return mapArea(covered)
+}
+
+/** Checks a base map's header, for a package that says that it covers this [area]. */
+internal fun checkBaseMap(file: Path, area: MapArea): MapArea {
+    if (mapArea(checkHeader(file)) != area) throw JobException("it covers a different area from the one in its package's manifest")
+    return area
+}
+
+private fun mapArea(covered: List<Long>): MapArea {
+    val (west, south, east, north) = covered.map { it / 1e7 }
+    return MapArea(west = west, south = south, east = east, north = north)
+}
+
+/**
+ * Checks everything in the header but the area. https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md
+ * describes it.
+ *
+ * @return the west, south, east and north of the area, in ten-millionths of a degree.
+ */
+private fun checkHeader(file: Path): List<Long> {
     val size = file.fileSize()
     val header = ByteBuffer.wrap(file.inputStream().use { it.readNBytes(HEADER_SIZE) }).order(ByteOrder.LITTLE_ENDIAN)
     if (header.limit() < HEADER_SIZE || header.array().decodeToString(0, 7) != "PMTiles") {
@@ -179,11 +205,5 @@ internal fun checkBaseMap(file: Path, area: Area): MapArea {
     }
     if (ends.max() != size) throw JobException("it is $size bytes long, but its header says ${ends.max()}")
 
-    val covered = listOf(102, 106, 110, 114).map { header.getInt(it).toLong() }
-    // go-pmtiles rounds down, so a number can be one less than it should be.
-    if (covered.zip(withMargin(area)).any { (actual, expected) -> abs(actual - expected) > 1 }) {
-        throw JobException("it covers a different area, because the resort's settings have changed since it was cut")
-    }
-    val (west, south, east, north) = covered.map { it / 1e7 }
-    return MapArea(west = west, south = south, east = east, north = north)
+    return listOf(102, 106, 110, 114).map { header.getInt(it).toLong() }
 }
