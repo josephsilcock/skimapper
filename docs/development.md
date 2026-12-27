@@ -237,8 +237,19 @@ Some runs and lifts are left out on purpose. The report counts them, and the tab
 - **New, back and gone** runs and lifts are compared with the last build from a different version of the source files. **Back** means that something returned after being gone, and got its old ID again. The first version has nothing to compare with.
 - **Uncertain** ones may be an old run or lift that was redrawn. [Settle them](#settle-an-uncertain-match), because a publish stops if there are any, or holds the resort back if it is automatic.
 - **Lines that cross the area's edge** aren't in the file. If one belongs to the resort, make the area bigger.
+- **Left out because their name says they are closed** lists each run or lift with a note in brackets such as "(abandonné)" or "(CLOSED FOR 2027)", even if the note is only about part of a year. If one is wrong, see [below](#correct-a-run-that-is-left-out-as-closed).
 
 Each line gives a place as latitude and longitude, so that you can find it on a map such as [OpenSkiMap](https://openskimap.org).
+
+#### Correct a run that is left out as closed
+
+The words that mean closed are at the top of `resortJob/src/main/kotlin/skimapper/job/ClosedNames.kt`, with a line for each language. They count only inside brackets. [Feature 090](features/090-runs-named-as-closed.md#the-rule) has the whole rule. No setting keeps or leaves out one run.
+
+- **If the run is open,** remove the note from its name in OpenStreetMap, if a source its rules allow shows that it is wrong. The run comes back with its old ID in the first build whose source files have the change.
+- **If the note doesn't mean closed,** make the word's pattern narrower, and add the name to `keepsRealNames` in `ClosedNamesTest`.
+- **To add a word,** put it in its language's line with its feminine and plural endings, or add a line. Put a word from a language with no spaces between words in the list below instead. Add it to `leavesOutEveryWordInAnyCapitalsAndBrackets` too. Then build every resort and check what this section of each report names.
+
+After you merge a change to the words, [publish by hand](#publish-resorts) with `build_all`.
 
 ### Add a resort
 
