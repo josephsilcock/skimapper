@@ -38,7 +38,7 @@ A skier who has stopped on the mountain wants to know where they are. Signs are 
 
 **On later openings,** if location is already allowed, the position and section appear without a tap. The map still opens on the whole resort, and doesn't move until the user taps the button.
 
-**On the map,** the position is a blue dot with a white edge, above everything else, including the route's "Start" and "End" markers. A pale blue circle around it shows how accurate it is. If the accuracy is worse than 100 metres, only the circle is drawn, and tapping the button centres the map without zooming.
+**On the map,** the position is a blue dot with a white edge, above everything else, including the route's "Start" and "End" markers. A pale blue circle around it, with a dashed blue edge, shows how accurate it is. The circle and its edge are drawn under the runs and lifts. If the accuracy is worse than 100 metres, only the circle is drawn, and tapping the button centres the map without zooming.
 
 **The "Your location" section** is above the "Route" section, and below feature 003's "Selected" section when there is one. It appears only once location is allowed, or after a tap that couldn't show it. It says, for example, "Nearest: Combe, Run, Red (intermediate)" and "About 10 metres away". It updates as the user moves. It can leave little room for the "Route" section on a small screen. After a start or end is chosen, the list then scrolls on to it, as in feature 004.
 
@@ -63,7 +63,7 @@ The distance shown is a straight line, rounded up to the next 10 metres, and at 
 | Precise location allowed, but accuracy worse than 100 metres | The circle, and "Your location isn't accurate enough yet to show the nearest run or lift." |
 | Nothing within 500 metres | The dot, and "No runs or lifts within 500 metres." |
 | Outside the base map's area | "You're outside the area of this map." Nothing is drawn, and tapping doesn't move the map |
-| No update for over 60 seconds | The dot turns grey, and "Last updated 2 minutes ago" is added. It goes when a new position arrives |
+| No update for over 60 seconds | The dot turns grey, and "Last updated just now" changes to "Last updated 1 minute ago" and so on, until a new position arrives. The row is there whenever there is a position, since [feature 042](042-small-polish.md) |
 | Offline | No difference from online, except that the first position can take longer |
 | Map fails to load | No button. If location is already allowed, the section still works, and so do search and the route |
 | Resort loading, can't be read, or empty | No button or section, and location isn't used |
