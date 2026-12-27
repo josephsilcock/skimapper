@@ -41,7 +41,7 @@ async function publishByHand(publishing: Publishing, change: () => void): Promis
   const publish = await publishing.start({ resorts: "one" });
   change();
   await publishing.finish(publish);
-  await publishing.approve(publish);
+  await publishing.runPublishJob(publish);
   publishing.github.changes = [];
 }
 
@@ -85,7 +85,7 @@ suite("an automatic run", () => {
       "start a hand run with **Run workflow** and `suspicious` in `resorts`",
       "### uncertain\n\n- **It has uncertain IDs: 1**\n  - New: `run-4076da3137a3, Blue Run`",
       '    { "old": "run-88dd5137088d", "new": "run-4076da3137a3", "same": TRUE_OR_FALSE, "reason": "WHY" }',
-      "so they go live without approval",
+      "so they go live now",
       "The build failed its checks.\n\n<details><summary>Full report</summary>\n\n<pre>\nMade-up",
     ]) assert.ok(summary.includes(part), `${part} is missing from: ${summary}`);
     assert.match(summary, /\| same \| .* \| None \|/);
@@ -96,7 +96,7 @@ suite("an automatic run", () => {
     assert.ok(reports.includes("broken.txt") && reports.includes("safe-changes.txt"), `${reports}`);
     assert.ok(!reports.includes("broken-changes.txt"), `${reports}`);
 
-    await publishing.approve(publish);
+    await publishing.runPublishJob(publish);
     const [old, now] = [listed(oldList), listed(publishing.liveList)];
     assert.deepEqual(now.map(({ id }) => id), ids);
     for (const [index, resort] of now.entries()) {
@@ -119,7 +119,7 @@ suite("an automatic run", () => {
     assert.ok(reports.includes("safe.txt"), `${reports}`);
     assert.ok(!reports.includes("broken.txt") && !reports.includes("broken-changes.txt"), `${reports}`);
 
-    await publishing.approve(publish);
+    await publishing.runPublishJob(publish);
     assert.deepEqual(listed(publishing.liveList).map(({ name }) => name === "Renamed"), [false, true]);
   });
 
@@ -128,7 +128,7 @@ suite("an automatic run", () => {
     const same = await prepare(publishing);
     assert.deepEqual([same.changed, same.heldBack], [false, []]);
     assert.match(same.summary, /^## Nothing to publish/);
-    assert.doesNotMatch(same.summary, /approval|Held back/);
+    assert.doesNotMatch(same.summary, /go live now|Held back/);
 
     const list = publishing.liveList;
     const held = await prepare(publishing, () => {
@@ -170,7 +170,7 @@ suite("an automatic run", () => {
         publishing.outcomes.one = { findings: EASIER.findings };
       });
       assert.deepEqual(heldBack, ["one"]);
-      await publishing.approve(publish);
+      await publishing.runPublishJob(publish);
     }
     assert.deepEqual(kept(publishing).filter((name) => name.startsWith("one-")), before);
     assert.equal(publishing.github.packages.assets.filter(({ name }) => name.startsWith("two-")).length, 2);
@@ -190,7 +190,7 @@ const ADVICE = {
   "Its settings aren't those": "Check the settings, then start a hand run with **Run workflow**. If the area has changed, it also needs `base_map_date`.",
   "Other files in its package": "Check the new style, fonts, icons or base map, then start a hand run with **Run workflow**.",
 };
-const DATA_ADVICE = "If the changes are right, start a hand run with **Run workflow** and `one` in `resorts`, read its summary and approve it. " +
+const DATA_ADVICE = "If the changes are right, start a hand run with **Run workflow** and `one` in `resorts`. It publishes them without asking. " +
   "If they are wrong, correct them in OpenStreetMap or in the settings. Until then, do nothing.";
 
 /** The reasons that stop a hand run until something is fixed. */
@@ -199,7 +199,7 @@ const BLOCKING = ["It couldn't be built", "It has uncertain IDs", "Its package c
 const BLOCKED_ADVICE = {
   ...ADVICE,
   "Its settings aren't those": "Check the settings. If the area has changed, the hand run also needs `base_map_date`.",
-  "Other files in its package": "Check the new style, fonts, icons or base map before you approve the hand run.",
+  "Other files in its package": "Check the new style, fonts, icons or base map before you start the hand run.",
 };
 const BLOCKED_DATA_ADVICE = "If the changes are wrong, correct them in OpenStreetMap or in the settings. " +
   "If they are right, first fix what stops the resort being made, then include `one` in `resorts` in the hand run.";
@@ -240,7 +240,7 @@ suite("a resort is held back", () => {
     rmSync(join(both.workspace.folders.data, "one"), { recursive: true });
     const withdrawn = await both.start();
     await both.finish(withdrawn);
-    await both.approve(withdrawn);
+    await both.runPublishJob(withdrawn);
     both.settings("one", settings);
     await assertHeldBack(both, () => {}, "It is a new resort, so it isn't live");
   });
@@ -474,8 +474,8 @@ suite("a resort that was held back", () => {
     const { summary, changed, heldBack } = await publishing.finish(publish);
     assert.deepEqual([changed, heldBack], [true, []]);
     assert.match(summary, /^## Ready to publish\n\n\|/);
-    assert.match(summary, /## An automatic run would have held these back\n\n.*Approving this run lets them through\.\n\n### one\n\n- \*\*Runs became easier\*\*\n  - `run-/);
-    await publishing.approve(publish);
+    assert.match(summary, /## An automatic run would have held these back\n\n.*This run publishes them anyway\. If they are wrong, undo it\.\n\n### one\n\n- \*\*Runs became easier\*\*\n  - `run-/);
+    await publishing.runPublishJob(publish);
     assert.equal(listed(publishing.liveList)[0].name, "Renamed");
 
     publishing.outcomes = {};

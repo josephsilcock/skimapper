@@ -16,6 +16,8 @@ This follows [feature 035](035-resort-data-out-of-git.md), which moves the data 
 
 **Decided by the maintainer on 26 December 2026:** resorts that pass every check go live by themselves, without approval. The automatic checks are then the only thing between bad source data and skiers, and old versions are deleted without anyone reading the list first.
 
+**Decided by the maintainer on 27 December 2026:** hand runs don't wait for approval either. Both kinds of run use the environment `production`, with one Cloudflare token. This replaces the separate `production-automatic` environment that was first built, and every mention below of a hand run waiting for approval.
+
 ## Spec
 
 ### Problem
@@ -145,20 +147,16 @@ The implementer writes these steps in `docs/development.md`, but doesn't do any 
 
 **To turn it on:**
 
-1. **Check that deletion works.** Start a hand run with `recut_all` ticked and a newer `base_map_date` than last time, so that every resort gets a new version. Check what the summary says will be deleted, then approve it. **Delete old versions** should pass, and `resort-packages` should then have two versions of each resort. Don't go on until this has worked.
-2. **Make a second Cloudflare token**, so that it can be withdrawn without affecting hand runs. In Cloudflare, go to **Manage account > Account API tokens > Create token**, and use the same choices as step 5 of [Set up publishing](../development.md#set-up-publishing).
-3. **Make the environment.** In GitHub, go to **Settings > Environments > New environment** and name it `production-automatic`. Don't add required reviewers. Under **Deployment branches**, choose **Selected branches and tags** and add `main`. Under **Environment secrets**, add `CLOUDFLARE_API_TOKEN` with the new token, and `CLOUDFLARE_ACCOUNT_ID`. Don't change `production`.
-4. **Check that failures are emailed to you.** In your own GitHub settings, go to **Notifications** and look at **Actions**.
-5. **Turn it on.** Go to **Settings > Secrets and variables > Actions > Variables > New repository variable**. Name it `AUTOMATIC_UPDATES`, with the value `on`.
+The steps are in [Turn automatic updates on or off](../development.md#turn-automatic-updates-on-or-off).
 
-**To turn it off:** change that variable to `off`. Hand runs still work. To withdraw its access too, delete the second token in Cloudflare.
+**To turn it off:** change that variable to `off`. Hand runs still work.
 
 ### Acceptance criteria
 
 **Before merging.** All are tested against local stand-ins for GitHub, OpenSkiData and the site, with made-up resorts. Nobody publishes, or changes a real release or setting.
 
 1. **Off by default.** An automatic run does nothing unless `AUTOMATIC_UPDATES` is `on`. Workflow tests show that both jobs check it.
-2. **Hand runs still wait for approval.** Only a run that the schedule started uses `production-automatic`. Every other kind of run uses `production`. The prepare job's token stays read-only, and it has no secrets.
+2. **Only the publish job gets secrets.** It uses `production`, whichever kind of run it is. The prepare job's token stays read-only, and it has no secrets.
 3. **One problem doesn't stop the others.** In one automatic run with several resorts, one fails to build, one has uncertain IDs, one can't be packaged, one has a suspicious change, one is unchanged and one has a small, safe change. Only the last is published. The entries of the others in the list are exactly as they were, and neither release gets anything from their builds.
 4. **Every check works.** For each row in the three tables under [What is held back](#what-is-held-back), a test shows a resort being held back with the right reason. For each limit, another shows a change just inside it going through.
 5. **Faults that affect everything stop the run.** For each item under [What still stops the whole run](#what-still-stops-the-whole-run), no release or site changes.
@@ -172,7 +170,7 @@ The implementer writes these steps in `docs/development.md`, but doesn't do any 
 
 - **Cost.** Nothing. Actions is free for a public repository. No new service, library or action.
 - **Security.** Text from OpenSkiData is untrusted in logs, summaries and shell commands. Only resort IDs that match the known pattern pass between jobs. The job that fails on purpose gets no permissions or secrets. Actions stay GitHub-owned and pinned.
-- **A consequence to know about.** Code merged to `main` can use `production-automatic` without approval. That comes with going live automatically. Its token can only deploy to this one Worker.
+- **A consequence to know about.** Code merged to `main` can use `production` without approval. That comes with going live automatically. Its token can only deploy to this one Worker.
 - **Speed.** The jobs keep their time limits of 60 and 20 minutes. Preparing three resorts takes about three minutes today.
 - **Failures are shown.** No new retries.
 - **Accessibility and analytics.** Not applicable, because no screen changes.
@@ -205,7 +203,7 @@ Checked on 26 December 2026 from `main` at b98d09d, by running the resort job an
 | Criterion | Result | What was seen |
 |---|---|---|
 | 1. Off by default | Pass | The variable isn't set, so both jobs would be skipped. Both jobs' own check accepts only `on`. With `ON`, the run would fail with a message and do nothing. With `off`, it would be skipped |
-| 2. Hand runs wait | Pass | Read from the workflow. Only the schedule uses `production-automatic`. The prepare job can only read, and gets no secrets |
+| 2. Only the publish job gets secrets | Pass | Read from the workflow. The prepare job can only read, and gets no secrets. The environment was changed after this, on 27 December |
 | 3. One problem doesn't stop the others | Pass | In one run, 5 resorts with small changes were published, 21 were held back and 1 was unchanged. The other entries in the list stayed the same, and the releases got files only for the 5 |
 | 4. Every check | Pass | Each row held back a resort with the right reason. Two runs added, removed or renamed, a harder run and a line moved by 8 metres went through. The tests cover the 2% and 80% limits |
 | 5. Faults that stop the run | Pass | Source files that were missing, cut short, a web page or had an unknown difficulty, a missing or damaged list, and missing or damaged archives. A failed download, tried without a network, also stopped. The tests cover the lost ID and the limits on files and archives |
@@ -224,10 +222,9 @@ Also tried:
 **What only the maintainer can confirm, after the setup:**
 
 1. GitHub starts the workflow on a Wednesday, and skips it while the variable isn't set.
-2. `production-automatic` publishes without asking, and a hand run still asks.
-3. The second Cloudflare token works.
-4. An automatic run and a hand run wait for each other.
-5. A run that holds something back sends an email.
+2. Both kinds of run publish without asking.
+3. An automatic run and a hand run wait for each other.
+4. A run that holds something back sends an email.
 
 **Found, but not a failure of these criteria:**
 

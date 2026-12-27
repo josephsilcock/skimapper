@@ -332,10 +332,10 @@ async function addSafeResorts(
 function headline(changed: boolean, automatic: boolean): string {
   if (automatic) {
     return changed
-      ? "## Ready to publish\n\nThe changed resorts passed every check, so they go live without approval."
+      ? "## Ready to publish\n\nThe changed resorts passed every check, so they go live now."
       : "## Nothing to publish\n\nNo resort has a change that can go live, so nothing is deployed, kept or deleted.";
   }
-  return changed ? "## Ready to publish" : "## Nothing to publish\n\nWhat is online already matches this commit, so this run doesn't ask for approval.";
+  return changed ? "## Ready to publish" : "## Nothing to publish\n\nWhat is online already matches this commit.";
 }
 
 /** What an automatic run would have held back for its data. A resort that isn't live has nothing to be compared with. */
@@ -346,7 +346,7 @@ function suspicious(outcomes: Map<string, Outcome>, live: Map<string, ListedReso
 
 function describeSuspicious(resorts: HeldBack[]): string {
   if (resorts.length === 0) return "**An automatic run would not have held back the data of any resort that was built.**";
-  return "## An automatic run would have held these back\n\nTheir data changed in ways that can be wrong. Approving this run lets them through.\n\n" +
+  return "## An automatic run would have held these back\n\nTheir data changed in ways that can be wrong. This run publishes them anyway. If they are wrong, undo it.\n\n" +
     describeHeldBack(resorts, SUMMARY_LIMIT / 2, false);
 }
 

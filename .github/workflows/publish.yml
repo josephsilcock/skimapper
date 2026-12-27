@@ -1,7 +1,7 @@
 name: Publish resorts
 
-# Started by the schedule, which does nothing unless the variable AUTOMATIC_UPDATES is on, or by hand, which always waits for
-# approval. docs/development.md says how each works, and what to set up first.
+# Started by the schedule, which does nothing unless the variable AUTOMATIC_UPDATES is on, or by hand. Neither
+# waits for approval. docs/development.md says how each works, and what to set up first.
 on:
   schedule:
     # Wednesdays at 03:17 UTC.
@@ -203,7 +203,7 @@ jobs:
           name: publish
           path: ${{ runner.temp }}/publish
           if-no-files-found: error
-          # An approval can wait for 30 days.
+          # GitHub lets a job be run again for 30 days.
           retention-days: 31
           # So that all the jobs can be run again.
           overwrite: true
@@ -214,18 +214,16 @@ jobs:
     if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || vars.AUTOMATIC_UPDATES == 'on') && needs.prepare.outputs.changed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    # Only production waits for the maintainer's approval.
     environment:
-      name: ${{ github.event_name == 'schedule' && 'production-automatic' || 'production' }}
+      name: production
       url: https://skimapper.skimapper-app.workers.dev/v1/resorts.json
     permissions:
       contents: write
     env:
       WRANGLER_SEND_METRICS: false
       WRANGLER_HIDE_BANNER: true
-      ENVIRONMENT: ${{ github.event_name == 'schedule' && 'production-automatic' || 'production' }}
     steps:
-      # GitHub makes a missing environment with no approval rule, so this also stops a run from before the setup.
+      # GitHub makes a missing environment by itself, so this also stops a run from before the setup.
       - name: Check the Cloudflare settings
         id: setup
         env:
@@ -233,7 +231,7 @@ jobs:
           HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
         run: |
           if [ "$HAS_TOKEN" != true ] || [ "$HAS_ACCOUNT" != true ]; then
-            echo "::error::The $ENVIRONMENT environment needs the secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. This attempt changed nothing online."
+            echo "::error::The production environment needs the secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. This attempt changed nothing online."
             exit 1
           fi
 

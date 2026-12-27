@@ -26,7 +26,7 @@ suite("a publish", () => {
     assert.match(summary, /Versions kept, with any new ones: 2 of at most 1000/);
     assert.match(summary, /Files in the site: 11 of at most 20000/);
 
-    await publishing.approve(publish);
+    await publishing.runPublishJob(publish);
     assert.equal(publishing.github.packages.release.tag_name, "resort-packages");
     assert.equal(publishing.github.packages.release.prerelease, true);
     assert.equal(publishing.github.packages.release.make_latest, "false");
@@ -59,7 +59,7 @@ suite("a publish", () => {
     assert.ok(summary.includes(`| two | ${same.version} | ${same.version} | None |`), summary);
 
     const kept = [...publishing.github.packages.assets];
-    await publishing.approve(publish);
+    await publishing.runPublishJob(publish);
     assert.deepEqual(publishing.github.packages.assets.slice(0, 2), kept);
     assert.equal(publishing.github.packages.assets.length, 3);
   });
@@ -97,7 +97,7 @@ suite("a publish", () => {
     publishing.resort("one", undefined, "A bad base map");
     const publish = await publishing.restore();
     await publishing.finish(publish);
-    await publishing.approve(publish);
+    await publishing.runPublishJob(publish);
     assert.equal(publishing.github.packages.assets.length, 2);
     await publishing.restore();
     assert.deepEqual([...contents(publishing.baseMaps)], [["one.pmtiles", Buffer.from("A bad base map")]]);
@@ -207,7 +207,7 @@ suite("running the publish job again", () => {
     await publishing.finish(publish);
     const { address } = publishing.online;
     assert.equal(await whichListIsLive(publish, address), "old");
-    await publishing.approve(publish);
+    await publishing.runPublishJob(publish);
     assert.equal(await whichListIsLive(publish, address), "new");
 
     publishing.online.files.set("v1/resorts.json", Buffer.from('{"formatVersion":1,"resorts":[]}'));
@@ -223,7 +223,7 @@ suite("running the publish job again", () => {
     publishing.resort("one", "Corrected");
     const second = await publishing.restore();
     await publishing.finish(second);
-    await publishing.approve(second);
+    await publishing.runPublishJob(second);
 
     publishing.online.files.set("v1/resorts.json", firstList);
     assert.equal(await whichListIsLive(first, publishing.online.address), "new");

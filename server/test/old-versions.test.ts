@@ -50,7 +50,7 @@ async function prepare(publishing: Publishing, name: string, ...ids: string[]): 
 
 async function publishNamed(publishing: Publishing, name: string, ...ids: string[]): Promise<Publish> {
   const { publish } = await prepare(publishing, name, ...ids);
-  await publishing.approve(publish);
+  await publishing.runPublishJob(publish);
   return publish;
 }
 
@@ -146,7 +146,7 @@ suite("the packages that are kept", () => {
 
     const beforeC = await prepare(publishing, "C", "one");
     let filesWithOldList = new Map<string, Buffer>();
-    await publishing.approve(beforeC.publish, "old", () => {
+    await publishing.runPublishJob(beforeC.publish, "old", () => {
       filesWithOldList = new Map(publishing.online.files).set("v1/resorts.json", readFileSync(beforeC.publish.oldList));
     });
     const c = liveVersion(publishing, "one");
@@ -192,7 +192,7 @@ suite("the packages that are kept", () => {
         workspace.package("two");
         setVersion(version);
         await publishing.finish(publish);
-        await publishing.approve(publish);
+        await publishing.runPublishJob(publish);
       };
       await publishVersion(second);
       failDeletes(publishing);
@@ -204,7 +204,7 @@ suite("the packages that are kept", () => {
       workspace.build("one", "earlier", "Another");
       workspace.package("one");
       await publishing.finish(publish);
-      await publishing.approve(publish);
+      await publishing.runPublishJob(publish);
       assert.equal(liveVersion(publishing, "two"), live);
       assertKept(publishing, "two", second, live);
     }
@@ -232,7 +232,7 @@ suite("the data archives that are kept", () => {
 
     const [, ...others] = dataNames(publishing);
     const { publish, summary } = await prepare(publishing, "Eighth", "one");
-    await publishing.approve(publish);
+    await publishing.runPublishJob(publish);
     assert.deepEqual(dataNames(publishing).slice(0, 4), others.slice(1));
     assert.equal(dataNames(publishing).length, 5);
     assert.match(summary, /Versions kept, with any new ones: 2 of/);
@@ -249,7 +249,7 @@ suite("the data archives that are kept", () => {
     for (const name of ["2", "3", "4", "5", "6", "7"]) {
       const before = snapshot(publishing);
       const { publish, summary } = await prepare(publishing, name, "one");
-      await publishing.approve(publish);
+      await publishing.runPublishJob(publish);
       assert.deepEqual(before.filter((archive) => !snapshot(publishing).includes(archive)).sort(), namesToDelete(summary));
       assert.deepEqual(deletedNames(publishing), namesToDelete(summary));
       if (name === "2") assert.match(summary, /### Will be deleted after publishing\n\nNothing\n/);
@@ -269,7 +269,7 @@ suite("the data archives that are kept", () => {
     const { publish, summary } = await prepare(publishing, "Another", "two");
     assert.deepEqual(namesToDelete(summary), [older]);
     assert.ok(summary.includes(`**Kept only because no newer data archive has all their IDs:** \`${newer}\``), summary);
-    await publishing.approve(publish);
+    await publishing.runPublishJob(publish);
     assert.ok(dataNames(publishing).includes(newer));
     assert.ok(!dataNames(publishing).includes(older));
   });
@@ -302,7 +302,7 @@ test("a run that is rejected or has nothing to publish deletes nothing", async (
 
   // An old version is left, which the next publish with a change would delete.
   failDeletes(publishing);
-  await assert.rejects(publishing.approve(publish), /GitHub refused DELETE/);
+  await assert.rejects(publishing.runPublishJob(publish), /GitHub refused DELETE/);
   assert.equal(packages(publishing, "one").length, 3);
   publishing.github.onChange = () => {};
   publishing.github.changes = [];
@@ -331,7 +331,7 @@ suite("the delete step", () => {
   }
 
   /**
-   * [change] gets the publish job's copy of what was approved, after the new list has gone live, and what the prepare job
+   * [change] gets the publish job's copy of what was prepared, after the new list has gone live, and what the prepare job
    * made. Returns the error's message.
    */
   async function assertDeletesNothing(
@@ -340,7 +340,7 @@ suite("the delete step", () => {
     const { publishing, publish } = await ready();
     let before: string[] = [];
     let text = "";
-    await assert.rejects(publishing.approve(publish, "old", (job) => {
+    await assert.rejects(publishing.runPublishJob(publish, "old", (job) => {
       change(publishing, job, publish);
       before = snapshot(publishing);
       publishing.github.changes = [];
@@ -443,7 +443,7 @@ suite("the delete step", () => {
         if (route.startsWith("DELETE")) deletes++;
       };
       let error: Error | undefined;
-      await publishing.approve(publish).catch((caught) => (error = caught));
+      await publishing.runPublishJob(publish).catch((caught) => (error = caught));
       assert.equal(deletes, Math.min(failing, 2));
       if (failing === 1) {
         assert.equal(publishing.github.packages.assets.length, 2, "The package wasn't deleted first");
@@ -451,7 +451,7 @@ suite("the delete step", () => {
       }
 
       publishing.github.changes = [];
-      await publishing.approve(publish, "new");
+      await publishing.runPublishJob(publish, "new");
       const after = snapshot(publishing);
       assert.equal(new Set(after).size, after.length);
       assert.deepEqual(before.filter((name) => !after.includes(name)).sort(), namesToDelete(summary));
@@ -470,7 +470,7 @@ suite("the delete step", () => {
   test("leaves what it couldn't delete for the next publish", async () => {
     const { publishing, publish } = await ready();
     failDeletes(publishing);
-    await assert.rejects(publishing.approve(publish), /GitHub refused DELETE/);
+    await assert.rejects(publishing.runPublishJob(publish), /GitHub refused DELETE/);
     assert.equal(publishing.github.packages.assets.length, 3);
     publishing.github.onChange = () => {};
     await publishNamed(publishing, "7", "one");
@@ -480,11 +480,11 @@ suite("the delete step", () => {
 
   test("doesn't stop the job from noticing what another run added, or a data archive that is missing", async () => {
     const { publishing, publish } = await ready();
-    await publishing.approve(publish);
+    await publishing.runPublishJob(publish);
     const [asset] = publishing.github.data.assets.splice(1, 1);
-    await assert.rejects(publishing.approve(publish, "new"), new RegExp(`no longer has ${asset!.name}`));
+    await assert.rejects(publishing.runPublishJob(publish, "new"), new RegExp(`no longer has ${asset!.name}`));
     publishing.github.data.assets.splice(1, 0, asset!);
     publishing.github.packages.keep("one-0123456789abcdef.tar.gz", Buffer.alloc(0));
-    await assert.rejects(publishing.approve(publish, "new"), /prepared without: one-0123456789abcdef\.tar\.gz/);
+    await assert.rejects(publishing.runPublishJob(publish, "new"), /prepared without: one-0123456789abcdef\.tar\.gz/);
   });
 });

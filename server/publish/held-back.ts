@@ -11,7 +11,7 @@ const NEXT = {
   ids: (id: string) => "Each new run or lift may be an old one redrawn. Compare the two places. Then add each entry to `sameAs` in " +
     `\`resort-data/${id}/settings.json\`, with \`true\` if they are the same or \`false\` if not, and why. Merge that, then ${HAND_RUN}.`,
   package: () => `Fix what it says, as in [If it fails](${GUIDE}#if-it-fails). Merge that, then ${HAND_RUN}.`,
-  data: (id: string) => `If the changes are right, ${HAND_RUN} and \`${id}\` in \`resorts\`, read its summary and approve it. ` +
+  data: (id: string) => `If the changes are right, ${HAND_RUN} and \`${id}\` in \`resorts\`. It publishes them without asking. ` +
     "If they are wrong, correct them in OpenStreetMap or in the settings. Until then, do nothing.",
   new: () => `To add it, ${HAND_RUN}. A new resort also needs \`base_map_date\`.`,
   removed: () => `To stop offering it, ${HAND_RUN}. If that isn't what you want, put its folder back.`,
@@ -27,7 +27,7 @@ const NEXT_IF_BLOCKED: Partial<typeof NEXT> = {
   data: (id) => "If the changes are wrong, correct them in OpenStreetMap or in the settings. " +
     `If they are right, first fix what stops the resort being made, then include \`${id}\` in \`resorts\` in the hand run.`,
   settings: () => "Check the settings. If the area has changed, the hand run also needs `base_map_date`.",
-  files: () => "Check the new style, fonts, icons or base map before you approve the hand run.",
+  files: () => "Check the new style, fonts, icons or base map before you start the hand run.",
 };
 
 const FIX_ALL = "Fix everything that stops the resort being made before you start the hand run. It stops if anything is left.";

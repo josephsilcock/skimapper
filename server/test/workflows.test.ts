@@ -135,7 +135,6 @@ test("old versions are deleted last, and only if the whole site was right", () =
 
 const [settings] = publish.split(/^jobs:$/m) as [string];
 const IS_ON = "github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || vars.AUTOMATIC_UPDATES == 'on')";
-const ENVIRONMENT = "${{ github.event_name == 'schedule' && 'production-automatic' || 'production' }}";
 
 /** Runs a step's script as GitHub would. */
 function runStep(step: string, env: Record<string, string>): { status: number | null; stdout: string } {
@@ -162,8 +161,8 @@ test("both jobs do nothing in an automatic run unless AUTOMATIC_UPDATES is exact
   }
 });
 
-test("only a run that the schedule started skips approval", () => {
-  assert.ok(publishJob.includes(`\n    environment:\n      name: ${ENVIRONMENT}\n`));
+test("only the schedule or a person can start a publish, and only the publish job gets the environment's secrets", () => {
+  assert.ok(publishJob.includes(`\n    environment:\n      name: production\n`));
   assert.equal(publish.match(/^ *environment:/gm)!.length, 1);
   // Nothing else can start the workflow.
   const events = /^on:\n([^]*?)\n\n/m.exec(settings)![1]!;
