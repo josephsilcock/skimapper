@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -179,20 +179,20 @@ Check these by running the job. Nothing changes in the apps.
 
 Checked on 26 December 2026 from `main` at 350fcf1, by running the job on a Mac with the source files of 23 December 2026. [Feature 035](035-resort-data-out-of-git.md) has since moved the job's files out of Git, so criteria 1 and 3 were judged against that: the files are made, but not committed.
 
-**Result: not fully tested.** Nothing failed. The status stays `built` because of criterion 4.
+**Result: every criterion passed.** The maintainer checked criterion 4.
 
 | Criterion | Result | What was seen |
 |---|---|---|
 | 1. One command, no network | Pass | With all network access blocked, all three were built in 17 seconds, and matched the last files that were in Git byte for byte |
 | 2. Same again | Pass | Identical |
 | 3. The core reads the files | Pass | The job reads each file back with the core and finds its example route. Verbier's goes from Médran 2 to Mayentzet in 8 steps. CI now tests a made-up resort instead of the committed files |
-| 4. Three places on OpenSkiMap | **Not fully tested** | See below |
+| 4. Three places on OpenSkiMap | Pass | All three look right. See below |
 | 5. Gaps, direction and what is left out | Pass | Automated tests |
 | 6. A resort that doesn't join up | Pass | Automated tests, and seen with a real one: Zinal, with 9 of 17 lifts joined, failed with a clear report and no resort file |
 | 7. Downloads | Pass | With a pretend server: no request at 23 h 59 min, one at 24 h. After a dropped connection, a 404, no server and a killed download, the old files were unchanged and still built |
 | 8. Instructions and CI | Pass | Zinal was added by following them. It built once it had `lowerLimits`. The job's tests run in CI |
 
-**Not tested:** OpenSkiMap itself wasn't opened. The three places listed in pull request 10 were compared with OpenSkiData, which OpenSkiMap draws. Each has a walking link of the right length: 36 metres from the top of Médran 2 to Mix, 16 from the bottom of Lac des Vaux 1 to Col, and 24 from the top of Chaux-Express to Bleue à Fernand. The pull request says the maintainer compared them on the map on 24 December. To finish this, open those three places on OpenSkiMap.
+**Criterion 4:** the maintainer compared the three places listed in [pull request 10](https://github.com/josephsilcock/skimapper/pull/10) on OpenSkiMap on 24 December 2026, and all look right. In this QA they were also compared with OpenSkiData, which OpenSkiMap draws. Each has a walking link of the right length: 36 metres from the top of Médran 2 to Mix, 16 from the bottom of Lac des Vaux 1 to Col, and 24 from the top of Chaux-Express to Bleue à Fernand.
 
 Also tried: source files that were empty, cut short, web pages, or had missing or wrong fields, and more than a dozen kinds of mistake in `settings.json`. Every one stopped the build and left the resort's files unchanged.
 
