@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -141,3 +141,29 @@ The steps in Cloudflare don't change: roll back to the latest publish's "files, 
 - **Limits are still checked before anything is dropped.** With three versions of a resort during a publish, the release's 1,000 files run out before the Worker's 20,000 do, so the check of the site's files needn't change.
 - **A rollback brings back that version's files,** as feature 029 assumes.
 - **Names** of the step, command and saved file are up to the implementer.
+
+## QA
+
+Checked on 27 December 2026 from `main` at 20517b0, with a real publish ([run 52095269737](https://github.com/josephsilcock/skimapper/actions/runs/52095269737)) and the server's tests.
+
+**Result: passed.**
+
+The publish had every option empty. A new map style gave all three resorts a new version, the third for each.
+
+- **The summary was right.** It named the oldest package of each resort and no data archives, which the maintainer checked before approving.
+- **Only those were deleted.** The `resort-packages` release now has two versions of each resort: the new one and the one that was live before. `resort-data` has all nine of its archives, because no resort has more than five.
+- **The site agrees.** The live list has the three new versions. The manifests of the six kept versions can be downloaded, and those of the three deleted ones give 404.
+- **Both releases have the new text.**
+
+| Criterion | Result | How it was checked |
+|---|---|---|
+| 1. Two packages for each resort | Pass | The real publish. Tests cover several publishes, and resorts that didn't change or were withdrawn |
+| 2. After an undone publish | Pass | Tests only |
+| 3. Newest five data archives | Pass | Tests only |
+| 4. No ID is lost | Pass | Tests only |
+| 5. The summary is what gets deleted | Pass | The real publish and tests |
+| 6. The delete step's place and access | Pass | It ran last in the real publish. Tests cover its conditions and token |
+| 7. Finishing a failed deletion | Pass | Tests only |
+| 8. Documents, text and checks | Pass | The type check and all 231 tests passed |
+
+"Tests only" means with local stand-ins for GitHub and the site. No data archive has been deleted from the real release yet. That first happens when a resort gets its sixth version.
