@@ -51,13 +51,19 @@ appId: io.github.josephsilcock.skimapper
     visible: { id: location-nearest, text: "Nearest: Combe, Run, Red \\(intermediate\\), About 10 metres away" }
     timeout: 30000
 - assertVisible: "Your location"
+# The iPhone simulator sends a position only once, so it may be old by now.
+- assertVisible: { id: location-updated, text: "Last updated (just now|\\d+ minutes? ago)" }
 - assertNotVisible: { id: open-settings }
 - runFlow: copy-view.yaml
 - assertTrue: '${output.zoom == "Zoom: 15.0" && output.centre == "Centre: 46.0931, 7.2508"}'
 - runFlow: { file: check-drawn-location.yaml, env: { DRAWN: drawn } }
 
 # Moving changes the section without a tap, and leaves the map alone.
+# Scrolling stops as soon as any part of the row shows. The message below is shorter than the row it replaces, so it could
+# be above the top of the list. The swipe goes to the top. Scrolling to the heading isn't enough, because iPhone keeps it
+# in view while its rows scroll under it.
 - scrollUntilVisible: { element: { id: location-nearest }, direction: UP, timeout: 60000, speed: 80 }
+- swipe: { from: { id: list }, direction: DOWN, duration: 100 }
 - setLocation: { latitude: 46.0936, longitude: 7.2336 }
 - extendedWaitUntil:
     visible: { id: location-nearest, text: "Nearest: Médran 2, Lift, About 10 metres away" }

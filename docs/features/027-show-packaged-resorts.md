@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -132,3 +132,53 @@ Check each on both iPhone and Android, unless it says otherwise. Use builds with
 - An overview is enough at the opening zoom. Names that don't fit are hidden by the map until the user zooms in, as now. Lift icons weren't: the style drew all of them at every zoom, so at the opening zoom they would cover nearly all of the runs. The style now hides icons that don't fit below zoom 12, and draws them all from there.
 - The published resort file's format is one that the core on `main` can read. A new format is published beside the old one, as [Change a format](../development.md#change-a-format) says.
 - This wasn't split. Neither getting the package nor reading its area shows a skier anything alone.
+
+## QA
+
+Checked on 27 December 2026 from `main` at 8fcd9f8, on the Android emulator (Android 17) and the iOS Simulator (iOS 27.0). Debug builds were used, and release builds for the speeds. No real phone was used, so how smoothly the map moves on one is unknown. Screen readers were checked by reading their captions or log, not by listening.
+
+The builds included a package made on a Mac on 25 December, version e6792033a548eb53. It isn't the live one, which was 383c2bd9216a13b6 when CI ran for [the pull request](https://github.com/josephsilcock/skimapper/pull/36). `npm run get-package` wasn't run here.
+
+**Result: every criterion passed.** Part of 7 and part of 8 rest on evidence from the pull request.
+
+| Criterion | Android | iPhone | What was seen |
+|---|---|---|---|
+| 1. First launch, no network | Pass | Pass | Opens from Bruson to Thyon, with runs, lifts and base map drawn and 0 network requests. Android was in airplane mode. The simulator has none, so `blockNetwork` was used |
+| 2. Zoom and edges | Pass | Pass | Stops at 9.0. Dragged far east, the centre comes to rest at 7.42 |
+| 3. Whole resort in list and search | Pass | Pass | "tracouet" finds the lift and a run. Accents, capitals and "œ" typed as "oe" work |
+| 4. Routes | Pass | Pass | Médran 2 to Mayentzet has 8 steps. Outside the trial's area, Prarion-Plan-du-Fou to Siviez has 7, and Piccolo to Tracouet has 41. Lines and steps are shown |
+| 5. Location | Pass | Pass | "Nearest: Tsa", about 300 metres away, then "You're outside the area of this map." |
+| 6. Update from the trial | Pass | Pass | Opens the whole of Verbier, then says "Already stored" after reopening |
+| 7. The trial | Pass | Pass | `resort=trial` opens it, and the next launch opens Verbier. The release builds don't contain it, and the iPhone one ignored the option. **From the pull request, not run here:** the whole Maestro flow on the trial passed at 83c25ad, which has the same files, on iPhone by hand and on Android in CI |
+| 8. No downloaded package | Pass | Pass | Both builds stop and name `npm run get-package`. **From CI's logs:** the command got the live package, and both flows passed on Android |
+
+`maestro/packaged-resort.yaml` was also run here on both, and passed.
+
+**Also tried, with no fault found:**
+
+- Turning an Android phone with the whole of Verbier open, including nine quick turns with a 41-step route. The map's position and zoom, the route and the app all stayed.
+- TalkBack on 11 runs and the main controls, and VoiceOver on the first 9 runs. Each was read properly and the list scrolled along.
+- Every difficulty limit, two places with no route between them, and the same place as start and end. The number of steps agreed with a separate calculation.
+- The largest text, landscape, and quick zooming in and out. Lift icons came back each time.
+- A full Android phone: "Couldn't load this resort.", and **Try again** worked once there was space.
+- Portrait screens of 375 by 667, 360 by 640 and 320 by 569 points on Android. At the smallest the resort only just fits, and two names are cut off at the edges.
+
+**Speed**, in release builds, timed from screen recordings. Route times run from when the search screen closes to when the answer is on screen.
+
+| | Target | iPhone simulator | Android emulator |
+|---|---|---|---|
+| Opening for the first time | None | 2.3 s | 2.0 s |
+| Opening a stored resort | 3 s | 1.1 s | 2.1 to 2.4 s |
+| Route answer | 1 s | 0.02 to 0.5 s, for 5 routes | 0.3 to 0.6 s in 15 of 16 tries |
+
+The other Android try took 2.8 seconds. It was the first search after opening, while other work on the Mac was heavy (its load average reached 54 within a few minutes). The keyboard still covered the answer for that time, so the recording can't show whether the search itself was slow. Four more first searches, at a load of 7 to 13, took 0.3 to 0.5 seconds. A busy Mac is the likely cause, here and in the pull request's two slow searches, but that isn't proved.
+
+**The opening map** shows where each area is, how they link up, and the runs' colours. The runs around Verbier and Thyon are too close together to tell apart until you zoom in.
+
+**Found outside the criteria.** None stops anyone using the app. The first is in [feature 091](091-order-the-list.md), the second in [feature 090](090-runs-named-as-closed.md) and the rest in [feature 092](092-whole-resort-map-polish.md):
+
+1. **The list is in no useful order.** It has 428 runs and lifts in the order of their IDs, and 161 have no name. The first rows are "Unnamed lift". Search is the only practical way to find something.
+2. **Three runs are named "(abandonné)"**, which is French for abandoned: Les Chottes, La Meina and Piste Noire Greppon Blanc 3. They are drawn like open runs, and can be chosen as a start or end. No quickest route between the bottoms of any two named lifts uses them.
+3. **"Mont-Fort" looks like the name of the wrong run on the opening map.** It is beside a black run further east that has no name and joins nothing. The real Mont-Fort lift and runs are mostly hidden by names.
+4. **"Show my location" can show an empty map.** At 46.16, 7.36 the nearest run is about 300 metres away, which is off the screen at that zoom.
+5. **Plain strips beside the map.** Zoomed right out, the base map ends before the left edge on iPhone, and before both sides in landscape on both.

@@ -253,6 +253,7 @@ private struct ResortView: View {
                 Section(Wording.shared.SELECTED_HEADING) {
                     ListRowView(row: selected).accessibilityFocused($focused, equals: selected.id)
                     Button(Wording.shared.CLEAR) { search = search.cleared() }
+                        .foregroundStyle(.tint)
                         .accessibilityIdentifier(ElementId.shared.CLEAR)
                 }
             }

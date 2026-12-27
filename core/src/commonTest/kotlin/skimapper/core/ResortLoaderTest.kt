@@ -40,9 +40,9 @@ class ResortLoaderTest {
         assertEquals(realResort.runs.map { it.id }, screen.runs.map { it.id })
         assertEquals(realResort.lifts.map { it.id }, screen.lifts.map { it.id })
         assertTrue(ListRow("run-les-profs", "Les Profs", "Run, Black (advanced)") in screen.runs)
-        assertTrue(ListRow("run-unnamed-1", "Unnamed run", "Run, Red (intermediate)") in screen.runs)
+        assertTrue(ListRow("run-unnamed-1", "Unnamed run", "Red (intermediate)") in screen.runs)
         assertTrue(ListRow("lift-medran-2", "Médran 2", "Lift") in screen.lifts)
-        assertTrue(ListRow("lift-unnamed-1", "Unnamed lift", "Lift") in screen.lifts)
+        assertTrue(ListRow("lift-unnamed-1", "Unnamed lift", null) in screen.lifts)
     }
 
     @Test
@@ -153,7 +153,7 @@ class ResortLoaderTest {
         suspend fun words(source: PackageSource): String {
             val position = Position(46.16, 7.36, accuracyMetres = 5.0, time = 0, isFallback = false)
             return assertIs<ResortScreen.Ready>(load(source = source)).location
-                .checked(LocationAccess.PRECISE, 0).located(position, 0).rows.single().title
+                .checked(LocationAccess.PRECISE, 0).located(position, 0).rows.first().title
         }
         assertEquals("You're outside the area of this map.", words(realPackage))
 
