@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -95,3 +95,21 @@ Check these on Android in portrait, using the Verbier package with the network b
 - **Back works like Home on every screen,** not only when there is a route. One rule is simpler, and the map's position is worth keeping too.
 - **The preview of the home screen is lost.** Recent Android versions show the home screen behind the app during a slow edge drag. An app that handles Back itself doesn't get that. Android 16 and later have a built-in way to keep it (`SystemOnBackInvokedCallbacks`), but older versions would still need this one. It can be added later.
 - **Android 8 to 16 should behave the same,** because `moveTaskToBack` is in all of them. Only Android 17 has to be checked, as that is what CI and the shared emulator run.
+
+## QA
+
+Checked on 27 December 2026 from `main` at 7115803, using debug builds with the network blocked: the Android emulator (Android 17). No real phone was used.
+
+**Result: passed.** iPhone has no Back, so it wasn't tested.
+
+| Criterion | Android | What was seen |
+|---|---|---|
+| 1. Back, then open again | Pass | Both ends, 8 steps, line and markers are still there |
+| 2. Dragging from the edge | Pass | The same from the left and right edges |
+| 3. Combe selected and the map moved | Pass | Combe is still selected, with the same zoom and centre |
+| 4. Search or limits open | Pass | Back closes them and stays in the app |
+| 5. From "My location" | Pass | Android's location indicator goes away, and comes back on opening the app. The 3 steps and blue dot are there. The emulator has this indicator switched off, so it was switched on for the check |
+| 6. `unreadable` | Pass | The message and **Try again** are there on return |
+| 7. Swiped away | Pass | The route is gone, and the limit is still Red (intermediate) |
+
+Also tried: Back while a route was being found (it was there on return), and 3 minutes away with Android asked to free memory (the route was kept).

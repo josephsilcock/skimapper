@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -101,3 +101,35 @@ The server's type check and tests pass. The existing test "with every reason, if
 - **Advice about wrong data stays with a blocking reason.** It is useful even then, and doesn't suggest a run that would fail.
 - **Changed settings and files are included,** although the report names only changed data. Their advice has the same fault.
 - **The change belongs in `server/publish/held-back.ts`,** with tests in `server/test/automatic.test.ts`. How the code is arranged is up to the implementer.
+
+## QA
+
+Checked on 26 December 2026 from `main` at 032c327. The commands that the publish workflow runs were run on a computer in the same order, with a pretend GitHub and site, and Arolla and Crans-Montana as the live resorts. Nothing was published.
+
+**Result: passed.**
+
+| Criterion | Result | What was seen |
+|---|---|---|
+| 1. The case that was found | Pass | A lift that no run joins was added to Arolla. It was held back for "It couldn't be built" and "Lifts were added", and the advice was to correct the source or the settings, and to fix that before the hand run |
+| 2. Every blocking reason | Pass | The same was true with uncertain IDs and with a package that couldn't be made. Each blocking reason's advice is the same text as before, and the entry to copy is still there |
+| 3. Changed settings or files | Pass | The advice is the text in the table, with `base_map_date` for settings. Only the blocking reasons' advice says to start a hand run |
+| 4. Several blocking reasons | Pass | The extra line is there once, and last, with two or three. It isn't there with one |
+| 5. No blocking reason | Pass | The text is the same as the code from before this change (98da4a9) gives, for changed data, settings and files, alone and together, and for a new or removed resort |
+| 6. One resort doesn't affect another | Pass | Each got the advice for its own reasons, even when the list was cut short to fit |
+| 7. The guide agrees | Pass | **Let a change through** says to fix those problems first. The type check and all 225 of the server's tests pass |
+
+Criteria 2 to 5 were checked with all 63 combinations of the six reasons that a live resort can have. The summary and `reports/held-back.md` had the same advice each time.
+
+**Following the advice works.** In each case below, a hand run before the fix stopped, and one after it was ready to publish. Once that was published, the next automatic run held nothing back.
+
+| Why it was held back | What was done | Where the hand run stopped before that |
+|---|---|---|
+| A new lift that no run joins | `lowerLimits` added to the settings, and `arolla` in `resorts` | Building |
+| Uncertain IDs | The entry copied to `sameAs`, and `arolla` in `resorts` | The check for uncertain IDs |
+| A name that the font can't draw, and a run that became easier | The name corrected in the source, and `arolla` in `resorts` | Making the package |
+| A larger area, and a run that became easier | `base_map_date` and `arolla` in `resorts` | Cutting the base map |
+| A new lift, uncertain IDs and a larger area together | All of the fixes above | Building |
+
+With only a run that became easier, the hand run worked at once, as its advice says.
+
+**Not tested:** a real automatic run on GitHub, because automatic updates are off. Base maps were cut by a stand-in for go-pmtiles, so that nothing was downloaded.

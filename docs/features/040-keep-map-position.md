@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -91,3 +91,23 @@ Check these on Android, using the Verbier package with the network blocked. "Sam
 - **The map keeps its centre when its size changes.** MapLibre passes a new size on to the map that it already has, and iPhone already relies on that. This was read from the library's code and not tried in the app, so try it first.
 - **Folding phones and split screen** get the same behaviour, because Android treats them as size changes too. They don't have to be checked.
 - **Android 8 to 16 should behave the same,** because the setting is in all of them. Only Android 17 has to be checked, as that is what CI and the shared emulator run.
+
+## QA
+
+Checked on 27 December 2026 from `main` at 7115803, using debug builds with the network blocked: the Android emulator (Android 17). No real phone was used. TalkBack was checked by reading its log, not by listening.
+
+**Result: passed.**
+
+| Criterion | Android | What was seen |
+|---|---|---|
+| 1. "Show my location" | Pass | Zoom 15.0 at 46.0931, 7.2508 in portrait, landscape and portrait again |
+| 2. Moved by hand | Pass | Zoom 14.1 at 46.092, 7.2354 throughout |
+| 3. Route shown and map moved | Pass | Zoom 13.1 at 46.0902, 7.2378 throughout. Ends, 8 steps, line and markers are still there |
+| 4. Combe chosen in landscape | Pass | Zoom 11.78 at 46.0952, 7.2474 in both, and still selected. **Clear** fits the route to portrait, at 13.1 |
+| 5. Landscape layout | Pass | The map fills its space, and drags and zooms. Everything is clear of the bars and of an emulated cut-out, turned either way |
+| 6. Search or limits open | Pass | Text, results and keyboard are kept. All five limits can be reached |
+| 7. TalkBack | Pass | After **Clear route**, turning says only "Landscape" or "Portrait". With a route shown it says the same, if the item TalkBack is on stays in view. See below |
+
+If TalkBack is on a step that goes out of view in landscape, it moves to the result line and reads it, such as "8 steps". The log shows this as TalkBack moving its place, not as the app announcing the route, so it isn't counted as a failure. But the user loses their place in the steps.
+
+Also tried: turning while a route was being found, and 8 quick turns. The route and view were kept. On iPhone, turning still keeps the route, zoom and centre.
