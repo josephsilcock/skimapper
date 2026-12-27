@@ -86,8 +86,10 @@ class LocationState private constructor(private val source: Source, private val 
     val rows: List<ListRow> = listOfNotNull(
         facts.nearest,
         message()?.let { ListRow(ElementId.LOCATION_MESSAGE, it, detail = null) },
-        facts.position?.takeIf { isStale }?.let {
-            ListRow(ElementId.LOCATION_UPDATED, Wording.lastUpdated((facts.now - it.time) / 60_000), detail = null)
+        // Always there with a position, so that the rows below stay where they are when it gets old.
+        facts.position?.let {
+            val minutes = if (isStale) (facts.now - it.time) / 60_000 else 0
+            ListRow(ElementId.LOCATION_UPDATED, Wording.lastUpdated(minutes), detail = null)
         },
     )
 

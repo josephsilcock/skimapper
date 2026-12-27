@@ -16,7 +16,7 @@ appId: io.github.josephsilcock.skimapper
 - scrollUntilVisible: { element: { id: update-route }, speed: 15 }
 - assertVisible: "Update route"
 - runFlow: { file: scroll-down-to.yaml, env: { ID: step-1, TEXT: "1\\. Combe, Run, Red \\(intermediate\\)" } }
-- runFlow: { file: scroll-down-to.yaml, env: { ID: step-2, TEXT: "2\\. Unnamed run, Run, Red \\(intermediate\\)" } }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: step-2, TEXT: "2\\. Unnamed run, Red \\(intermediate\\)" } }
 - runFlow: { file: scroll-down-to.yaml, env: { ID: step-3, TEXT: "3\\. Walk, About 20 metres" } }
 - assertNotVisible: { id: step-4 }
 - takeScreenshot: route-from-my-location

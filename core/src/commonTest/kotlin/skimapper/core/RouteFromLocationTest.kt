@@ -118,7 +118,7 @@ class RouteFromLocationTest {
         assertEquals(
             listOf(
                 "1. Combe, Run, Red (intermediate)",
-                "2. Unnamed run, Run, Red (intermediate)",
+                "2. Unnamed run, Red (intermediate)",
                 "3. Walk, About 20 metres",
             ),
             found.route.steps.map { it.label },

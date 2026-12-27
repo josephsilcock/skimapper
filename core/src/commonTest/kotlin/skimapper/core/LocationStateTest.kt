@@ -28,7 +28,9 @@ class LocationStateTest {
         "Your location is approximate. Allow precise location in Settings to see the nearest run or lift."
     private val inaccurate = "Your location isn't accurate enough yet to show the nearest run or lift."
     private val outside = "You're outside the area of this map."
-    private val combe = listOf("Nearest: Combe, Run, Red (intermediate)", "About 10 metres away")
+    private val combeOnly = listOf("Nearest: Combe, Run, Red (intermediate)", "About 10 metres away")
+    private val justNow = "Last updated just now"
+    private val combe = combeOnly + justNow
 
     private fun position(
         point: Point = metres(0, 0),
@@ -90,17 +92,17 @@ class LocationStateTest {
     fun showsTheNearestRunOrLiftAndUpdatesIt() {
         val state = allowed().located(position(), 0)
         assertEquals(combe, state.words)
-        assertEquals("Nearest: Combe, Run, Red (intermediate), About 10 metres away", state.rows.single().label)
+        assertEquals("Nearest: Combe, Run, Red (intermediate), About 10 metres away", state.rows.first().label)
         assertEquals(listOf("accuracy", "dot"), state.drawn)
         assertNull(state.settings)
 
         val moved = state.located(position(metres(0, 311), time = 1000), 1000)
-        assertEquals(listOf("Nearest: Médran, Lift", "About 20 metres away"), moved.words)
+        assertEquals(listOf("Nearest: Médran, Lift", "About 20 metres away", justNow), moved.words)
     }
 
     @Test
     fun roundsTheDistanceUp() {
-        fun distance(north: Int) = allowed().located(position(metres(0, -north)), 0).words.last()
+        fun distance(north: Int) = allowed().located(position(metres(0, -north)), 0).rows.first().detail
         assertEquals("About 10 metres away", distance(10))
         assertEquals("About 20 metres away", distance(11))
         assertEquals("About 130 metres away", distance(121))
@@ -114,7 +116,7 @@ class LocationStateTest {
         assertEquals(15.0, enough.move?.minimumZoom)
 
         val tooLittle = allowed().tapped(LocationAccess.PRECISE, 0).located(position(accuracy = 100.1), 0)
-        assertEquals(listOf(inaccurate), tooLittle.words)
+        assertEquals(listOf(inaccurate, justNow), tooLittle.words)
         assertEquals(listOf("accuracy"), tooLittle.drawn)
         assertNull(tooLittle.settings)
         assertNull(assertNotNull(tooLittle.move).minimumZoom)
@@ -129,7 +131,7 @@ class LocationStateTest {
         // Even if the phone claims to be accurate.
         for (accuracy in listOf(5.0, 2000.0)) {
             val located = state.located(position(accuracy = accuracy), 0)
-            assertEquals(listOf(approximate), located.words)
+            assertEquals(listOf(approximate, justNow), located.words)
             assertEquals(listOf("accuracy"), located.drawn)
             assertEquals(SettingsPage.APP, located.settings)
             assertNull(assertNotNull(located.move).minimumZoom)
@@ -139,7 +141,7 @@ class LocationStateTest {
     @Test
     fun saysWhenNothingIsNear() {
         val state = allowed().located(position(metres(0, -600)), 0)
-        assertEquals(listOf("No runs or lifts within 500 metres."), state.words)
+        assertEquals(listOf("No runs or lifts within 500 metres.", justNow), state.words)
         assertEquals(listOf("accuracy", "dot"), state.drawn)
     }
 
@@ -148,7 +150,7 @@ class LocationStateTest {
         val far = Point(6.1432, 46.2044)
         for (access in listOf(LocationAccess.PRECISE, LocationAccess.APPROXIMATE)) {
             val state = allowed(access).located(position(far), 0)
-            assertEquals(listOf(outside), state.words)
+            assertEquals(listOf(outside, justNow), state.words)
             assertEquals(emptyList(), state.drawn)
             assertNull(state.settings)
 
@@ -164,15 +166,16 @@ class LocationStateTest {
     }
 
     @Test
-    fun saysHowOldThePositionIsAfter60Seconds() {
+    fun saysHowOldThePositionIs() {
         val state = allowed().located(position(), 0)
         fun at(time: Long) = state.checked(LocationAccess.PRECISE, time)
+        assertEquals(combe, at(0).words)
         assertEquals(combe, at(60_000).words)
         assertEquals(listOf("accuracy", "dot"), at(60_000).drawn)
 
-        assertEquals(combe + "Last updated 1 minute ago", at(60_001).words)
+        assertEquals(combeOnly + "Last updated 1 minute ago", at(60_001).words)
         assertEquals(listOf("accuracy", "old-dot"), at(60_001).drawn)
-        assertEquals(combe + "Last updated 2 minutes ago", at(179_999).words)
+        assertEquals(combeOnly + "Last updated 2 minutes ago", at(179_999).words)
 
         val updated = at(120_000).located(position(time = 121_000), 121_000)
         assertEquals(combe, updated.words)
@@ -180,6 +183,13 @@ class LocationStateTest {
 
         val message = allowed().located(position(accuracy = 500.0), 0).checked(LocationAccess.PRECISE, 60_001)
         assertEquals(listOf(inaccurate, "Last updated 1 minute ago"), message.words)
+
+        val rough = allowed(LocationAccess.APPROXIMATE).located(position(accuracy = 2000.0), 0)
+        assertEquals(listOf(approximate, justNow), rough.checked(LocationAccess.APPROXIMATE, 60_000).words)
+        assertEquals(
+            listOf(approximate, "Last updated 1 minute ago"),
+            rough.checked(LocationAccess.APPROXIMATE, 60_001).words,
+        )
     }
 
     @Test
@@ -197,7 +207,7 @@ class LocationStateTest {
         val state = allowed().located(position(), 0)
         fun fallback(time: Long) = state.located(position(accuracy = 500.0, time = time, isFallback = true), time)
         assertEquals(combe, fallback(9_999).words)
-        assertEquals(listOf(inaccurate), fallback(10_000).words)
+        assertEquals(listOf(inaccurate, justNow), fallback(10_000).words)
 
         val onlyFallback = allowed().located(position(accuracy = 500.0, isFallback = true), 0)
         assertEquals(combe, onlyFallback.located(position(time = 1, isFallback = true), 1).words)

@@ -51,6 +51,8 @@ appId: io.github.josephsilcock.skimapper
     visible: { id: location-nearest, text: "Nearest: Combe, Run, Red \\(intermediate\\), About 10 metres away" }
     timeout: 30000
 - assertVisible: "Your location"
+# The iPhone simulator sends a position only once, so it may be old by now.
+- assertVisible: { id: location-updated, text: "Last updated (just now|\\d+ minutes? ago)" }
 - assertNotVisible: { id: open-settings }
 - runFlow: copy-view.yaml
 - assertTrue: '${output.zoom == "Zoom: 15.0" && output.centre == "Centre: 46.0931, 7.2508"}'

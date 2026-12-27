@@ -14,9 +14,9 @@ appId: io.github.josephsilcock.skimapper
 
 # The list goes on to every lift and run, including the ones without names. Scrolling is slow so as not to pass them.
 - runFlow: { file: steps/scroll-down-to.yaml, env: { ID: lift-medran-2, TEXT: "Médran 2, Lift", TIMEOUT: 60000 } }
-- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: lift-unnamed-3, TEXT: "Unnamed lift, Lift", TIMEOUT: 60000 } }
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: lift-unnamed-3, TEXT: "Unnamed lift", TIMEOUT: 60000 } }
 - runFlow: { file: steps/scroll-down-to.yaml, env: { ID: run-attelas, TEXT: "Attelas, Run, Red \\(intermediate\\)", TIMEOUT: 60000 } }
-- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: run-unnamed-19, TEXT: "Unnamed run, Run, Blue \\(easy\\)", TIMEOUT: 60000 } }
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: run-unnamed-19, TEXT: "Unnamed run, Blue \\(easy\\)", TIMEOUT: 60000 } }
 
 - runFlow: steps/choose-route.yaml
 - runFlow: steps/check-route.yaml

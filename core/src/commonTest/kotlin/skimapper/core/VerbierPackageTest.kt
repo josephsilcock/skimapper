@@ -17,6 +17,7 @@ import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -61,21 +62,18 @@ class VerbierPackageTest {
     /** The places that maestro/steps/check-location.yaml uses. */
     @Test
     fun findsTheExpectedPlacesToStart() {
-        fun nearest(latitude: Double, longitude: Double): List<String> {
+        fun nearest(latitude: Double, longitude: Double): String {
             val time = 0L
             return LocationState(resort, trialBaseMapArea)
                 .checked(LocationAccess.PRECISE, time)
                 .located(Position(latitude, longitude, accuracyMetres = 5.0, time, isFallback = false), time)
-                .rows.map { it.label }
+                .rows.first().label
         }
-        assertEquals(
-            listOf("Nearest: Combe, Run, Red (intermediate), About 10 metres away"),
-            nearest(46.0931, 7.2508),
-        )
-        assertEquals(listOf("Nearest: Médran 2, Lift, About 10 metres away"), nearest(46.0936, 7.2336))
-        assertTrue(nearest(46.0923, 7.2432).single().startsWith("Nearest: Hattey, Run, Red (intermediate), "))
-        assertEquals(listOf("No runs or lifts within 500 metres."), nearest(46.0950, 7.2200))
-        assertEquals(listOf("You're outside the area of this map."), nearest(46.2044, 6.1432))
+        assertEquals("Nearest: Combe, Run, Red (intermediate), About 10 metres away", nearest(46.0931, 7.2508))
+        assertEquals("Nearest: Médran 2, Lift, About 10 metres away", nearest(46.0936, 7.2336))
+        assertTrue(nearest(46.0923, 7.2432).startsWith("Nearest: Hattey, Run, Red (intermediate), "))
+        assertEquals("No runs or lifts within 500 metres.", nearest(46.0950, 7.2200))
+        assertEquals("You're outside the area of this map.", nearest(46.2044, 6.1432))
     }
 
     @Test
@@ -208,9 +206,20 @@ class VerbierPackageTest {
     }
 
     @Test
-    fun thePositionIsDrawnAboveEverythingElse() {
+    fun onlyTheDotIsDrawnAboveTheRuns() {
         val layers = style.getValue("layers").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
-        assertEquals(listOf("location-accuracy", "location-dot"), layers.takeLast(2))
+        assertEquals("location-dot", layers.last())
+        // The circle would dull the colours, which say how hard the runs are.
+        assertEquals(layers.indexOf("highlight-edge") - 1, layers.indexOf("location-accuracy"))
+        assertEquals(layers.indexOf("runs") - 1, layers.indexOf("location-accuracy-edge"))
+        assertTrue(layers.indexOf("runs") < layers.indexOf("lifts"), "$layers")
+    }
+
+    /** Runs are solid, so a dashed edge can't be taken for a blue run. */
+    @Test
+    fun theEdgeOfTheCircleIsDashed() {
+        assertEquals(2, paint("location-accuracy-edge").getValue("line-dasharray").jsonArray.size)
+        assertFalse("line-dasharray" in paint("runs"))
     }
 
     /** The style must draw what the core sends: a circle, and a dot whose colour says whether it is old. */
@@ -226,7 +235,9 @@ class VerbierPackageTest {
         val (oldCircle, oldDot) = kinds(isStale = true)
         assertEquals(circle, oldCircle)
 
-        assertEquals("""["==",["get","kind"],"$circle"]""", layer("location-accuracy").getValue("filter").toString())
+        for (id in listOf("location-accuracy", "location-accuracy-edge")) {
+            assertEquals("""["==",["get","kind"],"$circle"]""", layer(id).getValue("filter").toString())
+        }
         assertEquals(
             """["match",["get","kind"],["$dot","$oldDot"],true,false]""",
             layer("location-dot").getValue("filter").toString(),
@@ -252,9 +263,9 @@ class VerbierPackageTest {
     }
 
     @Test
-    fun theRoutesEndsAreDrawnOnTopOfEverythingButThePositionAndNeverLoseTheirWords() {
+    fun theRoutesEndsAreDrawnOnTopOfEverythingButTheDotAndNeverLoseTheirWords() {
         val layers = style.getValue("layers").jsonArray.map { it.jsonObject }
-        val top = layers.takeLast(4).take(2)
+        val top = layers.takeLast(3).take(2)
         assertEquals(listOf("route-ends", "route-end-labels"), top.map { it.getValue("id").jsonPrimitive.content })
         assertEquals("true", top.last().getValue("layout").jsonObject.getValue("text-allow-overlap").jsonPrimitive.content)
     }
