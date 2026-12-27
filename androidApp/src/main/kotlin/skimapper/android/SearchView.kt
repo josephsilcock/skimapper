@@ -92,7 +92,7 @@ fun SearchView(search: SearchState, onSearch: (SearchState) -> Unit, onChoose: (
 
 @Composable
 private fun SearchBar(text: String, prompt: String, onType: (String) -> Unit, onCancel: () -> Unit) {
-    // Starts with the cursor at the end, because the text is already there if Android restarts the screen.
+    // Starts with the cursor at the end, because the text is already there after the phone is rotated.
     var value by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     val textField = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current

@@ -51,7 +51,7 @@ A route that is wide for its height is drawn a little smaller than before. The m
 | No route: none chosen, being found, not found, or cleared | The map moves, or stays, as in feature 004 |
 | Route found while a run or lift is selected | The map stays on the selection, as now. **Clear** then shows the route with the wider margins |
 | The user moves or zooms the map, or taps "Show my location" | The map goes where they asked, even if the route is then behind the button |
-| Phone rotated while a route is shown | As now on each app. Android shows the route again, so the wider margins apply. iPhone keeps its centre and zoom |
+| Phone rotated while a route is shown | Both apps keep the centre and zoom. On Android this is since [feature 040](040-keep-map-position.md); before, it showed the route again |
 | Map failed to load | No map and no button, as now |
 | Offline, or a slow phone | No difference, because nothing here uses the network |
 
