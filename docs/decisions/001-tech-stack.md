@@ -97,7 +97,7 @@ This proves the parts fit together before features depend on them. If the map fa
 | Phone | System version | Date | Result |
 |---|---|---|---|
 | iPhone | | | Not checked yet |
-| OnePlus 9 Pro (LE2123) | Android 14 | 27 December 2026 | Pass, with a debug build of `main` at fcae462. In airplane mode, it opened Verbier and showed the route on the first launch ("Copied this launch") and after a restart ("Already stored"), with 0 network requests |
+| OnePlus 9 Pro (LE2123) | Android 14 | 27 December 2026 | Pass, with a debug build of `main` at fcae462. In airplane mode, it opened Verbier and showed the route on the first launch ("Copied this launch") and after a restart ("Already stored"), with 0 network requests. The maintainer found one small fault, that the map can be dragged too far to the left ([feature 092](../features/092-whole-resort-map-polish.md)) |
 
 Download our own files instead of using MapLibre's offline packs, which [don't support the PMTiles format](https://maplibre.org/maplibre-native/android/examples/data/PMTiles/) our base map uses.
 
