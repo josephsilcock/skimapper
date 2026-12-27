@@ -32,9 +32,11 @@ Pale snow, rock, ice and forest, so that the runs are the strongest colours. The
 | Lifts | `#46566a`, dotted when zoomed in |
 | Place names | `#33475b`, with a white edge |
 | Peaks | `#3a4a5c`, with a white edge |
+| Names of runs and lifts | `#13202b`, with a white edge |
+| Buildings | As now, `#d5d2cc` from zoom 13 |
 
 - **Runs keep their colours,** because they show difficulty. They get a thin white edge.
-- **Peaks:** about four of the highest named peaks on the opening map, clear of the runs, with their heights, and more when zoomed in. The base map has almost none when zoomed out, so each resort's data needs a short list of them.
+- **Peaks:** about four of the highest named peaks on the opening map, clear of the runs, with their heights, and more when zoomed in. The base map has almost none when zoomed out, so each resort's data needs a short list of them. The resort job can make it from the `pois` layer of the base map, which has named peaks at zooms 13 to 15, so no new source is needed. It reaches the apps when the resort data is next published.
 
 ### The app: Pale sky
 
@@ -49,6 +51,7 @@ Pale snow, rock, ice and forest, so that the runs are the strongest colours. The
 | Start and end bar | `#cfe9fb`, with words in `#0b2740` |
 | Dividing lines | `#d3e4f1` |
 | Edges of controls | `#64809a` |
+| Warning on a route from "My location" | `#231804` on `#ffe9a8`, with an edge in `#92400e`. Today it is a plain row |
 
 Both apps stay light only. Android stops using its default purple.
 
@@ -56,4 +59,4 @@ Both apps stay light only. Android stops using its default purple.
 
 - Words have a contrast of at least 4.5 to 1, and the edges of controls at least 3 to 1.
 - The map still works offline, with no new service.
-- The blue location dot and the yellow warning keep their colours.
+- The blue location dot keeps its colour.
