@@ -19,13 +19,14 @@ internal const val CLIMB_LIMIT = 15.0
 /** How far a point in the settings may be from the lift end or run it means, in metres. */
 private const val SETTINGS_POINT_LIMIT = 10.0
 
-/** A run or lift with our own ID, in its direction of travel. [difficulty] is null for a lift. */
-internal class Track(val id: String, val name: String?, val difficulty: Difficulty?, val line: List<Spot>) {
-    val isLift get() = difficulty == null
+/** A run or lift with our own ID, in its direction of travel. [difficulty] is null for a lift or a freeride run. */
+internal class Track(
+    val id: String, val name: String?, val isLift: Boolean, val difficulty: Difficulty?, val line: List<Spot>,
+) {
     val length = line.zipWithNext { a, b -> metresBetween(a.point, b.point) }.sum()
     val ends get() = listOf(line.first(), line.last())
 
-    fun with(line: List<Spot>) = Track(id, name, difficulty, line)
+    fun with(line: List<Spot>) = Track(id, name, isLift, difficulty, line)
 }
 
 internal class Link(val from: Spot, val to: Spot, val isHandWritten: Boolean) {
@@ -44,8 +45,11 @@ internal class Joined(
     val crossings: Int,
 )
 
-/** Joins lifts and runs that don't meet. Call [link] and [attach] before [finish]. */
-internal class Joiner(original: List<Track>) {
+/**
+ * Joins lifts and runs that don't meet. Call [link] and [attach] before [finish]. With [joined], it joins [original] to those
+ * lifts and runs without changing them, and [finish] returns only what is new.
+ */
+internal class Joiner(original: List<Track>, joined: Joined? = null) {
     /** A place on a track: part of the way along one of its segments, from 0 to 1. */
     private class Place(val track: Track, val segment: Int, val part: Double, val spot: Spot) {
         val isNew get() = part > 0 && part < 1
@@ -55,7 +59,9 @@ internal class Joiner(original: List<Track>) {
         val length = metresBetween(end.spot.point, other.spot.point)
     }
 
-    private val tracks = mergeLiftEnds(original)
+    private val fixed = joined?.tracks.orEmpty().toSet()
+    private val fixedLinks = joined?.links.orEmpty()
+    private val tracks = mergeLiftEnds(original) + fixed
 
     /** Points to add to each run, by its ID. */
     private val additions = mutableMapOf<String, MutableList<Place>>()
@@ -93,7 +99,7 @@ internal class Joiner(original: List<Track>) {
     }
 
     fun finish() = Joined(
-        tracks = tracks.map { track -> additions[track.id]?.let { track.with(withAdditions(track, it)) } ?: track },
+        tracks = (tracks - fixed).map { track -> additions[track.id]?.let { track.with(withAdditions(track, it)) } ?: track },
         links = links,
         sharedPointsAdded = sharedPointsAdded,
         tooSteep = tooSteep,
@@ -131,8 +137,12 @@ internal class Joiner(original: List<Track>) {
     private fun closeGaps() {
         val gaps = tracks.flatMap { track ->
             ends(track).flatMap { end ->
-                tracks.filter { it !== track }.flatMap { other ->
-                    if (other.isLift) ends(other) else listOf(nearest(other, end.spot.point))
+                tracks.filter { it !== track && !(it in fixed && track in fixed) }.flatMap { other ->
+                    when {
+                        other.isLift -> ends(other)
+                        other in fixed -> listOf(nearestExisting(other, end.spot.point))
+                        else -> listOf(nearest(other, end.spot.point))
+                    }
                 }.map { Gap(end, it) }
             }
         }.filter { it.length <= LINK_LIMIT }
@@ -145,8 +155,8 @@ internal class Joiner(original: List<Track>) {
             val (end, other) = gap.end to gap.other
             val link = Link(end.spot, other.spot, isHandWritten = false)
             when {
-                gap.length <= SHARED_POINT_LIMIT && !other.track.isLift -> share(end.spot, other, gap)
-                gap.length <= SHARED_POINT_LIMIT && !end.track.isLift -> share(other.spot, end, gap)
+                gap.length <= SHARED_POINT_LIMIT && canChange(other.track) -> share(end.spot, other, gap)
+                gap.length <= SHARED_POINT_LIMIT && canChange(end.track) -> share(other.spot, end, gap)
                 link.climb == null || link.climb > CLIMB_LIMIT -> steep += gap
                 else -> {
                     addPoint(other)
@@ -157,6 +167,8 @@ internal class Joiner(original: List<Track>) {
         }
         tooSteep = steep.filterNot(::isJoined).distinctBy { setOf(it.end.track.id, it.other.track.id) }.size
     }
+
+    private fun canChange(track: Track) = !track.isLift && track !in fixed
 
     /** Makes a run pass through a point that is close to [place]. */
     private fun share(spot: Spot, place: Place, gap: Gap) {
@@ -172,7 +184,7 @@ internal class Joiner(original: List<Track>) {
     /** Several tracks can meet at each end, and one link is enough for all of them. */
     private fun add(link: Link) {
         val ends = setOf(link.from.point, link.to.point)
-        if (links.none { setOf(it.from.point, it.to.point) == ends }) links += link
+        if ((fixedLinks + links).none { setOf(it.from.point, it.to.point) == ends }) links += link
     }
 
     private fun addJoint(a: Track, onA: Point, b: Track, onB: Point) {
@@ -197,6 +209,13 @@ internal class Joiner(original: List<Track>) {
 
     private fun ends(track: Track) =
         listOf(Place(track, 0, 0.0, track.line.first()), Place(track, track.line.size - 2, 1.0, track.line.last()))
+
+    /** The nearest point that the line already has. */
+    private fun nearestExisting(track: Track, point: Point): Place {
+        val index = track.line.indices.minBy { metresBetween(track.line[it].point, point) }
+        val isLast = index == track.line.lastIndex
+        return Place(track, if (isLast) index - 1 else index, if (isLast) 1.0 else 0.0, track.line[index])
+    }
 
     private fun nearest(track: Track, point: Point): Place {
         val east = cos(point.latitude * PI / 180)
@@ -237,7 +256,7 @@ internal class Joiner(original: List<Track>) {
     private fun countCrossings(): Int {
         val runs = tracks.filter { !it.isLift }
         return runs.withIndex().sumOf { (index, run) ->
-            runs.drop(index + 1).sumOf { other -> crossings(run, other) }
+            runs.drop(index + 1).filterNot { run in fixed && it in fixed }.sumOf { other -> crossings(run, other) }
         }
     }
 

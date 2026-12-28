@@ -60,7 +60,8 @@ Include every run and lift that is wholly inside the area, except the ones below
 | Left out | Why |
 |---|---|
 | Runs without the `downhill` use | Walking, touring and cross-country trails aren't pistes |
-| Runs with difficulty `freeride` or `extreme` | The format has no value for them, and calling them expert would understate the danger |
+| Runs with difficulty `extreme` | They can need ropes. Runs with difficulty `freeride`, and ordinary runs named "itinéraire", go in a part of their own. [Feature 032](032-freeride-runs.md#which-runs-go-in) has the rule |
+| Freeride runs that the source says aren't patrolled | Nobody checks them, so sending someone down one could be dangerous |
 | Runs with no difficulty | Guessing could send someone down a run that is too hard |
 | Runs drawn as an area, not a line | They have no line to follow |
 | Runs and lifts that aren't operating, and private lifts | Skiers can't use them |

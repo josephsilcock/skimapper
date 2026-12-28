@@ -1,6 +1,8 @@
 package skimapper.job
 
 import skimapper.core.Difficulty
+import skimapper.core.Freeride
+import skimapper.core.FreerideRun
 import skimapper.core.Lift
 import skimapper.core.ResortFile
 import skimapper.core.RouteEnds
@@ -32,6 +34,11 @@ class ChangesTest {
         ResortFile.FORMAT_VERSION, "Test resort", LICENCE, CREDIT, RouteEnds(bottom.point, top.point),
         runs = runs + waysDown, lifts = lifts, walkingLinks = emptyList(), country = "CH",
     )
+
+    /** As [run], but freeride. The two can share an ID in different versions. */
+    private fun freeride(number: Int, name: String? = "Run $number") = FreerideRun("run-$number", name, run(number).line)
+    private fun freeride(numbers: IntRange) = numbers.map { freeride(it) }
+    private fun ResortFile.with(freeride: List<FreerideRun>) = copy(freeride = Freeride(freeride, walkingLinks = emptyList()))
 
     private val live = resort(runs(8))
 
@@ -137,6 +144,67 @@ class ChangesTest {
         assertFinds(dead, "Runs no longer have a way back to a lift", "run-1, Run 1")
         val high = with(run(1).copy(line = listOf(At(30, 990).point, At(30, 500).point, bottom.point)))
         assertFinds(high, "Runs can no longer be reached from the main part", "run-1, Run 1")
+    }
+
+    @Test
+    fun over2FreerideRunsThatWereAddedRemovedOrRenamed() {
+        val before = live.with(freeride(21..28))
+        assertFine(live.with(freeride(21..22)))
+        assertFinds(live.with(freeride(21..23)), "3 freeride runs were added. The limit is 2", "run-21, Run 21", "run-22", "run-23")
+        assertFine(live.with(freeride(21..26)), before)
+        assertFinds(live.with(freeride(21..25)), "3 freeride runs were removed. The limit is 2", "run-26", "run-27", "run-28", live = before)
+        assertFinds(live, "8 freeride runs were removed", *Array(8) { "run-${21 + it}" }, live = before)
+        fun renamed(count: Int) = live.with((21..28).map { if (it < 21 + count) freeride(it, "Other") else freeride(it) })
+        assertFine(renamed(2), before)
+        assertFinds(renamed(3), "3 freeride runs have another name", "run-21, Other, starts at 46.0089932, 7.0. It was Run 21", "run-22", "run-23", live = before)
+        // Each kind is counted by itself.
+        assertFine(resort(runs(10)).with(freeride(21..22)))
+    }
+
+    @Test
+    fun over2PercentOfManyFreerideRuns() {
+        val before = live.with(freeride(2001..2150))
+        assertFine(live.with(freeride(2001..2153)), before)
+        assertFine(live.with(freeride(2004..2150)), before)
+        assertFinds(live.with(freeride(2001..2154)), "4 freeride runs were added. The limit is 3", *Array(4) { "run-215" }, live = before)
+    }
+
+    @Test
+    fun anyFreerideRunThatIsNowOrdinary() {
+        val before = resort(runs(7)).with(listOf(freeride(8)))
+        assertFinds(resort(runs(8)), "Runs became easier", "run-8, Run 8, starts at 46.0089932, 7.0, from freeride to intermediate", live = before)
+    }
+
+    @Test
+    fun aRunThatIsNowFreerideCountsAsRemovedAndAdded() {
+        assertFine(resort(runs(6)).with(freeride(7..8)))
+        val problems = suspiciousChanges(live, resort(runs(5)).with(freeride(6..8))).map { it.problem }
+        assertEquals(listOf("3 runs were removed. The limit is 2", "3 freeride runs were added. The limit is 2"), problems)
+    }
+
+    @Test
+    fun anyFreerideRunThatTurnsRoundOrMoves() {
+        val before = live.with(listOf(freeride(21)))
+        fun changed(vararg places: At) = live.with(listOf(freeride(21).copy(line = places.map { it.point })))
+        assertFinds(changed(bottom, At(630, 500), top), "Runs or lifts now go the other way", "run-21", live = before)
+        assertFinds(changed(top, At(-300, 500), bottom), "Runs or lifts have moved", "run-21", live = before)
+        assertFine(changed(top, At(632, 500), bottom), before)
+    }
+
+    @Test
+    fun anyFreerideRunThatCanNoLongerBeReachedOrHasNoWayBack() {
+        val upper = FreerideRun("run-31", "Upper", listOf(top.point, At(900, 500).point))
+        val lower = FreerideRun("run-32", "Lower", listOf(At(900, 500).point, bottom.point))
+        val both = live.with(listOf(upper, lower))
+        assertFine(both)
+        val unreachable = "Freeride runs can no longer be reached from the main part"
+        val noWayBack = "Freeride runs no longer have a way back to a lift"
+        assertFinds(live.with(listOf(lower)), unreachable, "run-32, Lower", live = both)
+        assertFinds(live.with(listOf(upper)), noWayBack, "run-31, Upper", live = both)
+        // The same if they are new.
+        assertFinds(live.with(listOf(lower)), unreachable, "run-32, Lower")
+        assertFinds(live.with(listOf(upper)), noWayBack, "run-31, Upper")
+        assertFine(live.with(listOf(upper)), live.with(listOf(upper)))
     }
 
     @Test

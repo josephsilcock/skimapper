@@ -415,14 +415,14 @@ async function readBuilt(
   const withReports = builds.filter(({ id }) => outcomes.get(id)!.failure === null || outcomes.get(id)!.report !== null);
   return Promise.all(withReports.map(async ({ id, reason }) => {
     const { failure, report } = outcomes.get(id)!;
-    if (failure !== null) return { id, reason, runs: [], lifts: [], live: null, report: report!, failed: true };
-    const { runs, lifts } = readResort(await readFile(join(data, id, "resort.json")));
+    if (failure !== null) return { id, reason, runs: [], lifts: [], freeride: [], live: null, report: report!, failed: true };
+    const items = readResort(await readFile(join(data, id, "resort.json")));
     let live: NamedItem[] | null = null;
     if (old.has(id)) {
       const before = readResort(await readFile(join(publish.site, "v1/packages", id, old.get(id)!.version, "resort.json")));
-      live = [...before.runs, ...before.lifts];
+      live = [...before.runs, ...before.lifts, ...before.freeride];
     }
-    return { id, reason, runs, lifts, live, report: await readFile(join(data, id, "report.txt"), "utf8") };
+    return { id, reason, ...items, live, report: await readFile(join(data, id, "report.txt"), "utf8") };
   }));
 }
 

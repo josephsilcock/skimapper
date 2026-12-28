@@ -35,7 +35,7 @@ The state of every feature on `main`. The [statuses](#status) are explained belo
 | [028. Give each run its own name](028-resort-names.md) | ✅ Done | first |
 | [029. Put the resorts online](029-publish-resorts.md) | ✅ Done | first |
 | [031. Draw every character in names](031-name-characters.md) | ✅ Done | first |
-| [032. Freeride runs](032-freeride-runs.md) | 💡 Idea | first |
+| [032. Put freeride runs in the resort files](032-freeride-runs.md) | 🔨 Built, not fully tested | first |
 | [033. Tell screen reader users what clearing did](033-screen-reader-after-clearing.md) | ✅ Done | first |
 | [034. Start from my location unless I choose another start](034-start-from-my-location.md) | 💡 Idea | first |
 | [035. Keep resort data out of Git](035-resort-data-out-of-git.md) | ✅ Done | first |
@@ -60,6 +60,9 @@ The state of every feature on `main`. The [statuses](#status) are explained belo
 | [113. Steps and a route line that are easy to follow](113-steps-and-route-line.md) | 📋 Ready to build | first |
 | [114. Small improvements to planning and the map](114-planning-shortcuts.md) | 📋 Ready to build | first |
 | [115. Mountain shading](115-mountain-shading.md) | 💡 Idea | first |
+| [140. Show freeride runs on the map](140-show-freeride-runs.md) | 💡 Idea | first |
+| [141. Plot a route with freeride runs](141-routes-with-freeride-runs.md) | 💡 Idea | first |
+| [142. Know when I'm on a freeride run](142-start-on-freeride-run.md) | 💡 Idea | first |
 | [160. Fill the plain strips that are left when zoomed in](160-plain-strips-closer-in.md) | 📋 Ready to build | first |
 
 <!-- list end -->

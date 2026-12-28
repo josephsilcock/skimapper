@@ -235,5 +235,6 @@ export class Publishing {
   }
 }
 
-export const NEW_IN_LATER = JSON.parse(madeUp("later", "resort.json")).runs.map(({ id }: any) => id)
+const LATER_RESORT = JSON.parse(madeUp("later", "resort.json"));
+export const NEW_IN_LATER = [...LATER_RESORT.runs, ...LATER_RESORT.freeride.runs].map(({ id }: any) => id)
   .filter((id: string) => !madeUp("earlier", "ids.json").includes(id)) as string[];

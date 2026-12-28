@@ -321,8 +321,8 @@ class IdsTest {
     fun aRunThatIsNowLeftOutIsGone() {
         build(23, listOf(run, west("w1")))
         val before = runId("West")
-        val freeride = sourceRun("w2", westTop, westMiddle, westBottom, difficulty = "freeride", sources = listOf("way/1"))
-        build(24, listOf(run, freeride))
+        val extreme = sourceRun("w2", westTop, westMiddle, westBottom, difficulty = "extreme", sources = listOf("way/1"))
+        build(24, listOf(run, extreme))
         assertContains(section("Gone").single(), before)
     }
 

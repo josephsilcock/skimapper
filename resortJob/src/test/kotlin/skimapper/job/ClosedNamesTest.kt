@@ -88,7 +88,7 @@ class ClosedNamesTest {
     @Test
     fun keepsRealNames() {
         val names = listOf(
-            "Utter Abandon", "Abandon Hope", "Closed Captions", "Reckless (Abandon)", "Trail (Enclosed)", "Jean Blanc (itineraire)",
+            "Utter Abandon", "Abandon Hope", "Closed Captions", "Reckless (Abandon)", "Trail (Enclosed)", "Jean Blanc (variante)",
             "Trail (Éclosed)", "Trail (E\u0301closed)", "Trail (blue) closed", "Closed (blue) Captions", "Trail (out) (of service)",
             "La Croix (ferme)", "Kitzbuehel (alt)", "(progetto) Ciuk-La Rocca", null,
         )

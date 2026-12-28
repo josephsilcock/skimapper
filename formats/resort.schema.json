@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "resort.schema.json",
   "title": "A package's resort.json",
-  "description": "Lines run in the direction of travel: runs downhill, lifts uphill. No two runs, lifts or walking links share an ID.",
+  "description": "Lines run in the direction of travel: runs downhill, lifts uphill. No two runs, lifts, walking links or freeride items share an ID.",
   "type": "object",
   "required": ["formatVersion", "name", "licence", "credit", "route", "runs", "lifts", "walkingLinks"],
   "properties": {
@@ -54,6 +54,38 @@
         "properties": {
           "id": { "$ref": "#/$defs/id" },
           "line": { "$ref": "#/$defs/line" }
+        }
+      }
+    },
+    "freeride": {
+      "description": "Runs that aren't groomed and may not be made safe from avalanches. An app must never show or use one as an ordinary run. Without this field, a resort has none.",
+      "type": "object",
+      "required": ["runs", "walkingLinks"],
+      "properties": {
+        "runs": {
+          "description": "They have no difficulty, because it would make them look like ordinary runs.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "line"],
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "name": { "type": "string" },
+              "line": { "$ref": "#/$defs/line" }
+            }
+          }
+        },
+        "walkingLinks": {
+          "description": "Joins these runs to the resort. A route may use one only if it may use freeride runs.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "line"],
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "line": { "$ref": "#/$defs/line" }
+            }
+          }
         }
       }
     }
