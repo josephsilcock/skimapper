@@ -2,8 +2,9 @@
 appId: io.github.josephsilcock.skimapper
 ---
 - extendedWaitUntil:
-    visible: { id: route-status, text: "8 steps" }
+    visible: { id: sheet-heading, text: "8 steps, .*" }
     timeout: 5000
+- runFlow: raise-sheet.yaml
 - runFlow: { file: scroll-down-to.yaml, env: { ID: step-1, TEXT: "1\\. Médran 2, Lift" } }
 - runFlow: { file: scroll-down-to.yaml, env: { ID: step-2, TEXT: "2\\. Walk, About 40 metres" } }
 - runFlow: { file: scroll-down-to.yaml, env: { ID: step-3, TEXT: "3\\. Mix, Run, Red \\(intermediate\\)" } }
@@ -15,6 +16,6 @@ appId: io.github.josephsilcock.skimapper
 - assertNotVisible: { id: step-9 }
 - runFlow: { file: scroll-down-to.yaml, env: { ID: key-route, TEXT: "Route" } }
 # The markers go out of view when the map is zoomed in, so check-diagnostics.yaml can't look for them.
-- scrollUntilVisible: { element: { id: drawn-route-ends, text: "Route ends: drawn" }, timeout: 60000, speed: 80 }
-- scrollUntilVisible: { element: { id: drawn-route, text: "Route: drawn" }, direction: UP, speed: 15 }
-- runFlow: { file: scroll-down-to.yaml, env: { ID: diagnostic-route-behind-button, TEXT: "Route behind button: no" } }
+- assertVisible: { id: drawn-route-ends, text: "Route ends: drawn" }
+- assertVisible: { id: drawn-route, text: "Route: drawn" }
+- assertVisible: { id: diagnostic-route-covered, text: "Route covered: no" }

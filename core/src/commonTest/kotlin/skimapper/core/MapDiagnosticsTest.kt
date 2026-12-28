@@ -9,10 +9,12 @@ class MapDiagnosticsTest {
 
     private fun rows(
         drawnLayers: Set<String> = allLayers,
-        isRouteBehindButton: Boolean = false,
+        isRouteCovered: Boolean = false,
         camera: MapCamera? = null,
-    ) = diagnosticRows("Already stored", MapState.READY, drawnLayers, isRouteBehindButton, camera, networkRequests = 3)
-        .map { it.title }
+        screenMiddle: ScreenMiddle? = null,
+    ) = diagnosticRows(
+        "Already stored", MapState.READY, drawnLayers, isRouteCovered, camera, screenMiddle, networkRequests = 3,
+    ).map { it.title }
 
     @Test
     fun saysWhatIsDrawnAndWhereTheMapIs() {
@@ -20,16 +22,23 @@ class MapDiagnosticsTest {
             listOf(
                 "Resort: Already stored", "Map: ready", "Base map: drawn", "Runs: not drawn", "Lifts: drawn",
                 "Labels: drawn", "Icons: drawn", "Route: drawn", "Route ends: drawn", "Highlight: drawn", "Location: drawn",
-                "Route behind button: no", "Network requests: 3",
-                "Zoom: 13.26", "Centre: 46.0958, 7.2451",
+                "Route covered: no", "Network requests: 3",
+                "Zoom: 13.26", "Centre: 46.0958, 7.2451", "Screen middle: 46.0912, 7.2451, high height",
             ),
-            rows(allLayers - "runs", camera = MapCamera(zoom = 13.2571, latitude = 46.09584, longitude = 7.24508)),
+            rows(
+                allLayers - "runs",
+                camera = MapCamera(zoom = 13.2571, latitude = 46.09584, longitude = 7.24508),
+                screenMiddle = ScreenMiddle(latitude = 46.09123, longitude = 7.24508, SheetHeight.HIGH),
+            ),
         )
     }
 
     @Test
     fun doesNotGuessWhereTheMapIs() {
-        assertEquals(listOf("Zoom: unknown", "Centre: unknown"), rows(camera = null).takeLast(2))
+        assertEquals(
+            listOf("Zoom: unknown", "Centre: unknown", "Screen middle: unknown"),
+            rows(camera = null, screenMiddle = null).takeLast(3),
+        )
     }
 
     @Test
@@ -54,9 +63,9 @@ class MapDiagnosticsTest {
     }
 
     @Test
-    fun saysWhetherTheRouteIsBehindTheButton() {
-        assertContains(rows(isRouteBehindButton = true), "Route behind button: yes")
-        assertContains(rows(isRouteBehindButton = false), "Route behind button: no")
+    fun saysWhetherAnyOfTheRouteIsCovered() {
+        assertContains(rows(isRouteCovered = true), "Route covered: yes")
+        assertContains(rows(isRouteCovered = false), "Route covered: no")
         assertEquals(listOf("route", "route-ends", "route-end-labels"), MapPart.routeLayers)
     }
 
@@ -64,5 +73,15 @@ class MapDiagnosticsTest {
     fun theBaseMapNeedsOnlyOneOfItsLayers() {
         assertContains(rows(setOf("basemap-roads")), "Base map: drawn")
         assertContains(rows(emptySet()), "Base map: not drawn")
+    }
+
+    @Test
+    fun theListHasTheSameWordsUnderOtherIdentifiers() {
+        val rows = diagnosticRows(
+            "Already stored", MapState.READY, allLayers, false, camera = null, screenMiddle = null, networkRequests = 0,
+        )
+        val listed = diagnosticRowsForList(rows)
+        assertEquals(rows.map { it.title }, listed.map { it.title })
+        assertEquals(emptySet(), rows.map { it.id }.toSet() intersect listed.map { it.id }.toSet())
     }
 }

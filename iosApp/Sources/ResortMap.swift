@@ -2,16 +2,19 @@ import MapLibre
 import SkiMapperCore
 import SwiftUI
 
-/// Draws the resort, `overlay` and the user's position, and moves to `focus` each time it changes. In debug builds only,
-/// `onDrawn` says which of the style's layers are drawn in the current view and whether the route is behind the location
-/// button, and `onCamera` says where the map is each time it stops moving.
+/// Draws the resort, `overlay` and the user's position, and moves to `focus` each time it changes. It aims at the part that
+/// `layout` leaves uncovered with the sheet at `sheet`, and stays where it is when only the sheet changes. In debug builds
+/// only, `onDrawn` says which of the style's layers are drawn there, whether any of the route is covered, and what is in
+/// the middle of the screen. `onCamera` says where the map is each time it stops moving.
 struct ResortMap: UIViewRepresentable {
     let resort: ResortScreenReady
     let focus: MapFocus
     let overlay: MapOverlay
     let location: LocationModel
+    let layout: ScreenLayout
+    let sheet: SheetHeight
     let onState: (MapState) -> Void
-    let onDrawn: (_ drawnLayers: Set<String>, _ isRouteBehindButton: Bool) -> Void
+    let onDrawn: (_ drawnLayers: Set<String>, _ isRouteCovered: Bool, ScreenMiddle?) -> Void
     let onCamera: (MapCamera) -> Void
 
     /// MapLibre crashes if it is given a style that isn't JSON, so check this before showing the map.
@@ -32,20 +35,27 @@ struct ResortMap: UIViewRepresentable {
         // The credit is always on the screen, so the map doesn't need its own.
         map.attributionButton.isHidden = true
         map.logoView.isHidden = true
+        map.automaticallyAdjustsContentInset = false // `layout` already has what the system covers.
         // VoiceOver reads the map as one item, and the list says what is on it.
         map.accessibilityElementsHidden = true
         #if DEBUG
         context.coordinator.watchDrawnLayers(of: map)
         #endif
-        return FittedMapView(map: map, focus: focus)
+        return FittedMapView(map: map, focus: focus, layout: layout, sheet: sheet)
     }
 
     func updateUIView(_ view: FittedMapView, context: Context) {
         let old = context.coordinator.parent
         context.coordinator.parent = self
-        if old.focus !== focus { view.focus = focus }
+        view.update(focus: focus, layout: layout, sheet: sheet)
         if old.overlay !== overlay { context.coordinator.fillOverlay(of: view.map) }
         context.coordinator.showLocation(on: view.map)
+        if let move = location.state.move, move !== context.coordinator.lastMove {
+            context.coordinator.lastMove = move
+            view.move(to: move)
+            // This can run while SwiftUI is updating its views, when their state can't be changed.
+            Task { location.moved() }
+        }
     }
 
     #if DEBUG
@@ -59,7 +69,7 @@ struct ResortMap: UIViewRepresentable {
         var parent: ResortMap
         private var isStyleLoaded = false
         private var locationGeoJson: String?
-        private var lastMove: MapMove?
+        fileprivate var lastMove: MapMove?
         private var isBringingCentreBack = false
 
         init(_ parent: ResortMap) {
@@ -83,22 +93,12 @@ struct ResortMap: UIViewRepresentable {
             if !reason.isDisjoint(with: .gestures) { parent.location.mapMovedByUser() }
         }
 
-        /// Draws the user's position if it has changed, and moves the map there if they have just asked for that.
+        /// Draws the user's position if it has changed.
         func showLocation(on map: MLNMapView) {
             let state = parent.location.state
             if isStyleLoaded, let style = map.style, state.geoJson != locationGeoJson {
                 locationGeoJson = state.geoJson
                 fill(MapSource.shared.LOCATION, with: state.geoJson, in: style)
-            }
-            if let move = state.move, move !== lastMove {
-                lastMove = move
-                map.setCenter(
-                    CLLocationCoordinate2D(latitude: move.latitude, longitude: move.longitude),
-                    zoomLevel: max(map.zoomLevel, move.minimumZoom?.doubleValue ?? 0),
-                    animated: false
-                )
-                // This can run while SwiftUI is updating its views, when their state can't be changed.
-                Task { parent.location.moved() }
             }
         }
 
@@ -148,39 +148,53 @@ struct ResortMap: UIViewRepresentable {
             watching = Task { [weak self, weak map] in
                 while (try? await Task.sleep(for: .seconds(1))) != nil {
                     guard let self, let map else { return }
-                    parent.onDrawn(drawnLayers(map), isRouteBehindButton(map))
+                    parent.onDrawn(drawnLayers(map), isRouteCovered(map), screenMiddle(map))
                 }
             }
         }
 
         /// Asks MapLibre what it rendered, instead of assuming that a layer in the style has been drawn.
         private func drawnLayers(_ map: MLNMapView) -> Set<String> {
-            Set(MapPart.companion.allLayers.filter { layer in
-                !map.visibleFeatures(in: map.bounds, styleLayerIdentifiers: [layer]).isEmpty
-            })
+            let uncovered = parent.layout.uncoveredArea(height: parent.sheet)
+            return Set(MapPart.companion.allLayers.filter { isAnyDrawn(map, in: uncovered, layers: [$0]) })
         }
 
-        private func isRouteBehindButton(_ map: MLNMapView) -> Bool {
-            let size = LocationButton.cornerSize
-            let corner = CGRect(x: map.bounds.maxX - size, y: map.bounds.maxY - size, width: size, height: size)
-            let layers = Set(MapPart.companion.routeLayers)
-            return !map.visibleFeatures(in: corner, styleLayerIdentifiers: layers).isEmpty
+        private func isRouteCovered(_ map: MLNMapView) -> Bool {
+            parent.layout.areasToKeepRouteOut(height: parent.sheet, buttonCorner: LocationButton.cornerSize)
+                .contains { isAnyDrawn(map, in: $0, layers: Set(MapPart.companion.routeLayers)) }
+        }
+
+        private func screenMiddle(_ map: MLNMapView) -> ScreenMiddle? {
+            guard !map.bounds.isEmpty else { return nil }
+            let place = map.convert(CGPoint(x: map.bounds.midX, y: map.bounds.midY), toCoordinateFrom: map)
+            return ScreenMiddle(latitude: place.latitude, longitude: place.longitude, sheet: parent.sheet)
+        }
+
+        private func isAnyDrawn(_ map: MLNMapView, in area: ScreenArea, layers: Set<String>) -> Bool {
+            !map.visibleFeatures(in: area.rect, styleLayerIdentifiers: layers).isEmpty
         }
         #endif
     }
 }
 
-/// Fits the map to an area when the map first has a size, and again whenever `focus` is set.
+/// Fits the map to an area when the map first has a size, and again for each new focus.
 final class FittedMapView: UIView {
     let map: MLNMapView
-    var focus: MapFocus {
-        didSet { if isFitted { fit() } }
-    }
+    private var focus: MapFocus
+    private var layout: ScreenLayout
+    private var sheet: SheetHeight
+    /// The sheet's height when the map last moved, which says what the map is padded for.
+    private var paddedFor: SheetHeight
     private var isFitted = false
+    /// The shape of the screen has changed since the map was padded.
+    private var needsPadding = false
 
-    init(map: MLNMapView, focus: MapFocus) {
+    init(map: MLNMapView, focus: MapFocus, layout: ScreenLayout, sheet: SheetHeight) {
         self.map = map
         self.focus = focus
+        self.layout = layout
+        self.sheet = sheet
+        paddedFor = sheet
         super.init(frame: .zero)
         addSubview(map)
     }
@@ -188,20 +202,62 @@ final class FittedMapView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Not used") }
 
+    func update(focus: MapFocus, layout: ScreenLayout, sheet: SheetHeight) {
+        if layout.shape != self.layout.shape { needsPadding = true }
+        self.layout = layout
+        self.sheet = sheet
+        if focus !== self.focus {
+            self.focus = focus
+            if isFitted { fit() }
+        }
+        padAgain()
+    }
+
+    func move(to move: MapMove) {
+        pad(for: sheet)
+        map.setCenter(
+            CLLocationCoordinate2D(latitude: move.latitude, longitude: move.longitude),
+            zoomLevel: max(map.zoomLevel, move.minimumZoom?.doubleValue ?? 0),
+            animated: false
+        )
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         map.frame = bounds
-        guard !isFitted, !bounds.isEmpty else { return }
-        isFitted = true
+        guard !bounds.isEmpty else { return }
         map.layoutIfNeeded() // Otherwise the map still works from its old size.
-        map.minimumZoomLevel = BaseMap.shared.MIN_ZOOM
-        fit()
+        if isFitted {
+            padAgain()
+        } else {
+            isFitted = true
+            map.minimumZoomLevel = BaseMap.shared.MIN_ZOOM
+            fit()
+        }
+    }
+
+    /// Fits the map to a new shape of the screen, such as when the phone is turned. The place in the middle stays there.
+    private func padAgain() {
+        // The new shape can arrive before the map has its new size.
+        guard needsPadding, isFitted, abs(bounds.width - layout.shape.size.width) < 1 else { return }
+        let centre = map.centerCoordinate
+        pad(for: paddedFor)
+        map.setCenter(centre, animated: false)
+    }
+
+    private func pad(for sheet: SheetHeight) {
+        needsPadding = false
+        paddedFor = sheet
+        let covered = layout.covered(height: sheet)
+        map.contentInset = UIEdgeInsets(top: covered.top, left: covered.left, bottom: covered.bottom, right: covered.right)
     }
 
     private func fit() {
+        pad(for: sheet)
         let side = CGFloat(focus.sideMargin)
-        let padding = UIEdgeInsets(top: 32, left: side, bottom: 32, right: side)
-        map.setVisibleCoordinateBounds(focus.area.bounds, edgePadding: padding, animated: false, completionHandler: nil)
+        let end = layout.endMargin(height: sheet)
+        let margins = UIEdgeInsets(top: end, left: side, bottom: end, right: side)
+        map.setVisibleCoordinateBounds(focus.area.bounds, edgePadding: margins, animated: false, completionHandler: nil)
         if map.zoomLevel > BaseMap.shared.CLOSEST_FOCUS_ZOOM {
             map.setZoomLevel(BaseMap.shared.CLOSEST_FOCUS_ZOOM, animated: false)
         }
@@ -228,4 +284,8 @@ private extension MapArea {
             ne: CLLocationCoordinate2D(latitude: north, longitude: east)
         )
     }
+}
+
+extension ScreenArea {
+    var rect: CGRect { CGRect(x: left, y: top, width: right - left, height: bottom - top) }
 }

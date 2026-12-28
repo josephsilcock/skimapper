@@ -34,9 +34,11 @@ object Wording {
     internal const val START_OUTSIDE = "You're outside the area of this map. Choose another start."
     internal const val NOWHERE_TO_START =
         "There is nowhere to start within ${StartingPlaces.REACH_METRES} metres. Choose another start."
+    internal const val START_CHECK = "Check where you are before you set off."
     internal const val START_CAUTION =
-        "Your location may not be exact, and the ground in between may not be safe. Check where you are before you set off."
-    internal const val START_MOVED = "You've moved. Update the route to start from where you are now."
+        "$START_CHECK Your location may not be exact, and the ground in between may not be safe."
+    internal const val START_MOVED_SHORT = "You've moved."
+    internal const val START_MOVED = "$START_MOVED_SHORT Update the route to start from where you are now."
     const val UPDATE_ROUTE = "Update route"
 
     const val SEARCH = "Search runs and lifts"
@@ -53,6 +55,7 @@ object Wording {
     internal const val NO_LIMIT = "No limit"
     const val CLEAR_ROUTE = "Clear route"
     internal const val ROUTE_CLEARED = "Route cleared."
+    internal const val PLAN_ROUTE = "Plan a route"
     internal const val FINDING_ROUTE = "Finding a route…"
     internal const val NO_ROUTE = "No route found. Try another start or end."
     internal const val SAME_PLACE = "The start and end are the same place."
@@ -60,6 +63,12 @@ object Wording {
     /** On the map. */
     internal const val START = "Start"
     internal const val END = "End"
+
+    internal const val LOW_HEIGHT = "low height"
+    internal const val MIDDLE_HEIGHT = "middle height"
+    internal const val HIGH_HEIGHT = "high height"
+    const val MAKE_TALLER = "Make taller"
+    const val MAKE_SHORTER = "Make shorter"
 
     const val SELECTED_HEADING = "Selected"
     const val LOCATION_HEADING = "Your location"
@@ -129,6 +138,7 @@ object ElementId {
     const val MAP = "map"
     const val MAP_FAILED = "map-failed"
     const val CREDIT = "credit"
+    const val SHEET_HEADING = "sheet-heading"
     const val LIST = "list"
     const val MY_LOCATION = "my-location"
     const val LOCATION_NEAREST = "location-nearest"

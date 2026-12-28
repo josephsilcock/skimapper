@@ -41,8 +41,8 @@ private const val HEADER_SIZE = 127
 private const val VECTOR_TILES = 1
 internal const val MAX_ZOOM = 15
 
-/** How far past the base map a large phone can show, in points: half its width in landscape. */
-private const val REACH_NEEDED = 480
+/** How far past the base map a large phone can show, in points: all that is below the middle of the uncovered map. */
+private const val REACH_NEEDED = 600
 
 /** The base maps cut from Protomaps' map of the world, one for each resort. They are in [chosenFolder] if it isn't null. */
 internal class BaseMaps(private val data: Path, private val chosenFolder: Path?, private val print: (String) -> Unit) {

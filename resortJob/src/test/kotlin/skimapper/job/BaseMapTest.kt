@@ -186,7 +186,7 @@ class BaseMapTest {
         fun assertShort(side: String, points: Int, area: MapArea) = assertEquals(
             listOf(
                 "the map may not fill the screen on the $side side. It reaches $points points past the base map at zoom 9, " +
-                    "and a large phone can need 480",
+                    "and a large phone can need 600",
             ),
             shortSides(area),
         )
@@ -194,8 +194,8 @@ class BaseMapTest {
         assertShort("east", 1, area.copy(east = 8.435))
         assertShort("north", 0, area.copy(north = 47.04))
         assertShort("south", 1, area.copy(south = 45.0905))
-        // 480 points at zoom 9 are 0.65918 degrees.
-        assertShort("west", 479, area.copy(west = 5.625 + 0.659))
-        assertEquals(emptyList(), shortSides(area.copy(west = 5.625 + 0.6593)))
+        // 600 points at zoom 9 are 0.82397 degrees.
+        assertShort("west", 599, area.copy(west = 5.625 + 0.8238))
+        assertEquals(emptyList(), shortSides(area.copy(west = 5.625 + 0.8241)))
     }
 }

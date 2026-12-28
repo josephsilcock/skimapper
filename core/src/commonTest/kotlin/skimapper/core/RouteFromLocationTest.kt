@@ -36,7 +36,7 @@ class RouteFromLocationTest {
     private val outside = "You're outside the area of this map. Choose another start."
     private val nowhere = "There is nowhere to start within 500 metres. Choose another start."
     private val caution =
-        "Your location may not be exact, and the ground in between may not be safe. Check where you are before you set off."
+        "Check where you are before you set off. Your location may not be exact, and the ground in between may not be safe."
     private val moved = "You've moved. Update the route to start from where you are now."
 
     private fun phone(access: LocationAccess = LocationAccess.PRECISE, resort: ResortFile = verbier) =
@@ -45,7 +45,13 @@ class RouteFromLocationTest {
     private fun LocationState.at(point: Point, accuracy: Double = 5.0, time: Long = 0, now: Long = time) =
         located(Position(point.latitude, point.longitude, accuracy, time, isFallback = false), now)
 
-    private fun SearchState.notes() = route.notes.map { it.label }
+    /** What the list says about the route apart from its steps, without the button that updates it. */
+    private fun SearchState.notes() =
+        (route.aboveSteps + route.belowSteps).filter { it.id != "update-route" && it.id != "route-status" }.map { it.label }
+
+    private fun ids(rows: List<ListRow>) = rows.map { it.id }
+
+    private fun SearchState.start() = route.belowSteps.first()
 
     private fun SearchState.stepNames() = route.steps.map { it.title.substringAfter(". ") }
 
@@ -89,7 +95,7 @@ class RouteFromLocationTest {
             assertEquals(true, chosen.choice?.isMyLocation)
             assertSame(opened.focus, chosen.focus)
             assertNull(chosen.route.status)
-            assertEquals(emptyList(), chosen.route.notes)
+            assertEquals(emptyList(), chosen.route.aboveSteps + chosen.route.belowSteps)
             assertFalse(chosen.route.canUpdate)
             assertTrue(chosen.route.canClear)
 
@@ -124,14 +130,17 @@ class RouteFromLocationTest {
             found.route.steps.map { it.label },
         )
         assertEquals(
+            listOf(ListRow("route-caution", caution, null)),
+            found.route.aboveSteps,
+        )
+        assertEquals(
             listOf(
                 ListRow("route-starts-at", "Starts on Combe, Run, Red (intermediate)", "About 10 metres away when this route was found"),
-                ListRow("route-caution", caution, null),
+                ListRow("update-route", "Update route", null),
             ),
-            found.route.notes,
+            found.route.belowSteps,
         )
-        assertTrue(found.route.canUpdate)
-        assertEquals("route-status", found.choice?.elementId)
+        assertEquals("sheet-heading", found.destination)
 
         val line = routeLine(found.route.foundSteps)
         assertTrue(metresBetween(combe, line.first()) <= 10)
@@ -143,14 +152,14 @@ class RouteFromLocationTest {
     fun startsAtALiftThatIsNotTheClosestIfOnlyThatHasARoute() = runTest {
         val found = routeFrom(medran, "Top of Médran 4")
         assertEquals("1 step", found.route.status)
-        assertEquals("Starts at Médran 4, Lift", found.route.notes.first().title)
-        assertTrue(found.route.notes.first().detail in listOf(20, 30).map { "About $it metres away when this route was found" })
+        assertEquals("Starts at Médran 4, Lift", found.start().title)
+        assertTrue(found.start().detail in listOf(20, 30).map { "About $it metres away when this route was found" })
     }
 
     @Test
     fun theLimitCoversTheFirstRun() = runTest {
         val blue = routeFrom(Point(7.2432, 46.0923), "Bottom of Combe", "Blue (easy)")
-        assertEquals("Starts on Route des Ruinettes, Run, Blue (easy)", blue.route.notes.first().title)
+        assertEquals("Starts on Route des Ruinettes, Run, Blue (easy)", blue.start().title)
         assertEquals(listOf("Route des Ruinettes", "Etiértses", "Chemin de Daboné"), blue.stepNames())
 
         val black = routeFrom(Point(7.2485, 46.0943), mayentzet, "Red (intermediate)")
@@ -171,8 +180,9 @@ class RouteFromLocationTest {
         val found = routeFrom(combe, mayentzet)
         val location = phone().at(combe).at(medran, time = 1000)
         val outOfDate = found.locationChanged(location)
-        assertEquals(listOf(moved) + found.notes(), outOfDate.notes())
-        assertEquals("route-moved", outOfDate.route.notes.first().id)
+        assertEquals(listOf("route-moved", "update-route", "route-caution"), ids(outOfDate.route.aboveSteps))
+        assertEquals(moved, outOfDate.route.aboveSteps.first().title)
+        assertEquals(listOf("route-starts-at"), ids(outOfDate.route.belowSteps), "It should offer to update only once")
         assertEquals(found.route.steps, outOfDate.route.steps)
         assertSame(found.focus, outOfDate.focus)
         assertSame(found.overlay, outOfDate.overlay)
@@ -188,8 +198,8 @@ class RouteFromLocationTest {
 
         val updated = updating.withRouteFound()
         assertEquals("8 steps", updated.route.status)
-        assertEquals("Starts at Médran 2, Lift", updated.route.notes.first().title)
-        assertEquals(2, updated.route.notes.size)
+        assertEquals("Starts at Médran 2, Lift", updated.start().title)
+        assertEquals(2, updated.notes().size)
         val chosen = opened.chooseStart("Bottom of Médran 2").chooseEnd(mayentzet).withRouteFound()
         assertEquals(chosen.route.steps, updated.route.steps)
     }
@@ -432,6 +442,58 @@ class RouteFromLocationTest {
         val close = opened.chooseMyLocation(location).chooseEnd("Bottom of Médran 2", location)
         assertEquals("The end is only about 10 metres away, in a straight line.", close.route.status)
         assertEquals(openingArea, close.focus.area)
+    }
+
+    @Test
+    fun aMessageComesFirstAndUpdateRouteIsBelowIt() = runTest {
+        val refusedRoute = phone(LocationAccess.NONE).let { opened.chooseMyLocation(it).chooseEnd(mayentzet, it) }
+            .run { locationChanged(phone(LocationAccess.NONE)) }
+        assertEquals(listOf("route-status"), ids(refusedRoute.route.aboveSteps))
+        assertEquals(refused, refusedRoute.route.aboveSteps.single().title)
+        assertEquals(listOf("update-route"), ids(refusedRoute.route.belowSteps))
+
+        val close = endAt(50)
+        assertEquals(listOf("route-status", "route-caution"), ids(close.route.aboveSteps))
+        assertEquals(listOf("update-route"), ids(close.route.belowSteps))
+        val away = close.locationChanged(phone().at(metres(0, 400), time = 1000))
+        assertEquals(listOf("route-status", "route-moved", "update-route", "route-caution"), ids(away.route.aboveSteps))
+        assertEquals(emptyList(), away.route.belowSteps)
+
+        val chosen = opened.chooseStart("Bottom of Médran 2").chooseEnd(mayentzet).withRouteFound()
+        assertEquals(emptyList(), chosen.route.aboveSteps + chosen.route.belowSteps)
+        assertEquals(emptyList(), chosen.route.atLow(hasLargeText = false))
+    }
+
+    @Test
+    fun theLowSheetKeepsTheWarning() = runTest {
+        val found = routeFrom(combe, mayentzet)
+        assertEquals(listOf(ListRow("route-caution", caution, null)), found.route.atLow(hasLargeText = false))
+        assertEquals(
+            listOf(ListRow("route-caution", "Check where you are before you set off.", null)),
+            found.route.atLow(hasLargeText = true),
+        )
+
+        val location = phone().at(medran, time = 1000)
+        val outOfDate = found.locationChanged(location)
+        assertEquals(listOf("route-moved", "update-route", "route-caution"), ids(outOfDate.route.atLow(hasLargeText = false)))
+        assertEquals("You've moved.", outOfDate.route.atLow(hasLargeText = false).first().title)
+        // With large text, the rest may not fit on a small phone.
+        assertEquals(listOf("route-caution", "route-moved", "update-route"), ids(outOfDate.route.atLow(hasLargeText = true)))
+        // The sheet fits its content, so it would jump if the warning went while the route is found again.
+        assertEquals(listOf(caution), outOfDate.routeUpdated(location).route.atLow(hasLargeText = false).map { it.title })
+    }
+
+    @Test
+    fun announcesWhereTheRouteStarts() = runTest {
+        assertEquals(
+            "3 steps. Starts on Combe, Run, Red (intermediate). About 10 metres away when this route was found.",
+            routeFrom(combe, mayentzet).route.announcement,
+        )
+        assertEquals(refused, opened.chooseMyLocation(phone()).chooseEnd(mayentzet, phone(LocationAccess.NONE)).route.announcement)
+        val chosen = opened.chooseStart("Bottom of Médran 2").chooseEnd(mayentzet)
+        assertEquals("Finding a route…", chosen.route.announcement)
+        assertEquals("8 steps", chosen.withRouteFound().route.announcement)
+        assertNull(opened.route.announcement)
     }
 
     // As the user moves

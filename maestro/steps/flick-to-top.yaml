@@ -1,5 +1,6 @@
 # Flicks the list back until a section heading is clear of its upper edge. Needs HEADING, the words of the heading, such
 # as Route. With the first heading in the list, that is the list's top. A flick can fall short on a busy emulator.
+# In portrait, the sheet has to be at its high height.
 appId: io.github.josephsilcock.skimapper
 ---
 - evalScript: ${output.isAtTop = false}

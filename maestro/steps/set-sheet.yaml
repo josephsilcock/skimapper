@@ -1,0 +1,21 @@
+# Taps the sheet's heading until the sheet is at HEIGHT, which is low, middle or high. There is a low height only with a
+# route. For portrait, because the sheet has one height in landscape.
+appId: io.github.josephsilcock.skimapper
+---
+- copyTextFrom: { id: sheet-heading }
+- evalScript: ${output.heading = maestro.copiedText}
+# A route that is still being found would change the height again.
+- repeat:
+    times: 20
+    while: { true: "${output.heading.startsWith('Finding')}" }
+    commands:
+      - copyTextFrom: { id: sheet-heading }
+      - evalScript: ${output.heading = maestro.copiedText}
+- repeat:
+    times: 3
+    while: { true: "${!output.heading.endsWith(HEIGHT + ' height')}" }
+    commands:
+      - tapOn: { id: sheet-heading }
+      - copyTextFrom: { id: sheet-heading }
+      - evalScript: ${output.heading = maestro.copiedText}
+- assertVisible: { id: sheet-heading, text: ".*, ${HEIGHT} height" }

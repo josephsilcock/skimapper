@@ -1,11 +1,12 @@
-# Expects the list to be at its top, and output.openingZoom and output.openingCentre. Goes back to the top.
+# Expects output.openingZoom and output.openingCentre. Leaves the sheet at its high height.
 appId: io.github.josephsilcock.skimapper
 ---
+- assertVisible: { id: sheet-heading, text: "Plan a route, .*" }
+- assertVisible: { id: diagnostic-zoom, text: "${output.openingZoom}" }
+- assertVisible: { id: diagnostic-centre, text: "${output.openingCentre}" }
+- assertVisible: { id: drawn-route-ends, text: "Route ends: not drawn" }
+- assertVisible: { id: drawn-route, text: "Route: not drawn" }
+- runFlow: raise-sheet.yaml
 - assertNotVisible: { id: step-1 }
 - runFlow: { file: scroll-down-to.yaml, env: { ID: key-lift, TEXT: "Lift" } }
 - assertNotVisible: { id: key-route }
-- runFlow: copy-view.yaml
-- assertTrue: ${output.zoom == output.openingZoom && output.centre == output.openingCentre}
-- scrollUntilVisible: { element: { id: drawn-route-ends, text: "Route ends: not drawn" }, direction: UP, speed: 15 }
-- scrollUntilVisible: { element: { id: drawn-route, text: "Route: not drawn" }, direction: UP, speed: 15 }
-- scrollUntilVisible: { element: { id: route-start }, direction: UP, timeout: 60000, speed: 80 }

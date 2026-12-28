@@ -1,5 +1,6 @@
 # Scrolls down until the whole of an element is in view. Needs ID and TEXT. TIMEOUT is how long to scroll
-# down for before going back up, in milliseconds. It is 15000 if not given, so a long way down needs more.
+# down for before going back up, in milliseconds. It is 15000 if not given, so a long way down needs more. The sheet has to
+# be at its high height.
 appId: io.github.josephsilcock.skimapper
 ---
 # iPhone sometimes takes the end of a slow swipe as a flick, and the list runs on past the element. If so, go back up.

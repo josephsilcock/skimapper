@@ -31,7 +31,7 @@ import skimapper.core.SettingsPage
 import skimapper.core.Wording
 
 /** The side of the square, in dp, that the button and its gap take up in the corner of the map. */
-const val LOCATION_BUTTON_CORNER = 60
+const val LOCATION_BUTTON_CORNER = 60.0
 
 @Composable
 fun LocationButton(onClick: () -> Unit, modifier: Modifier = Modifier) {

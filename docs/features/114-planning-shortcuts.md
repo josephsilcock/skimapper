@@ -7,7 +7,7 @@ release: first
 
 Four small things that got in the way when the app was reviewed.
 
-**Prototype:** [`prototypes/declutter/option-1.html`](../../prototypes/declutter/option-1.html), which opens in a browser. Don't copy its code. It needs feature [110](110-map-with-a-sheet.md) first.
+**Prototype:** [`prototypes/declutter/option-1.html`](../../prototypes/declutter/option-1.html), which opens in a browser. Don't copy its code. It needs feature [151](151-one-thing-in-the-sheet.md) first.
 
 ## Design
 

@@ -14,16 +14,34 @@ appId: io.github.josephsilcock.skimapper
 # The steps below compare the map with how it opened.
 - runFlow: steps/copy-view.yaml
 - evalScript: ${output.openingZoom = output.zoom; output.openingCentre = output.centre}
-- runFlow: steps/choose-route.yaml
+# The route from choose-route.yaml. It opens with its first steps in view, so nothing is scrolled before looking.
+- runFlow:
+    file: steps/choose-end.yaml
+    env:
+      BUTTON: route-start
+      TYPED: medran 2
+      RESULT: result-lift-medran-2-bottom
+      LABEL: "From, Bottom of Médran 2, Lift"
+- runFlow:
+    file: steps/pick-end.yaml
+    env:
+      BUTTON: route-end
+      TYPED: mayentzet
+      RESULT: result-lift-mayentzet-bottom
 - extendedWaitUntil:
-    visible: { id: route-status, text: "8 steps" }
+    visible: { id: sheet-heading, text: "8 steps, middle height" }
     timeout: 5000
+- assertVisible: { id: step-1 }
+- assertVisible: { id: step-2 }
+- assertVisible: { id: step-3 }
+- assertVisible: { id: step-4 }
+- assertNotVisible: { id: route-start }
 # Leaving with Back and opening the app again keeps the route. iPhone has no Back.
 - runFlow:
     when: { platform: Android }
     commands:
       - back
-      - assertNotVisible: { id: route-status }
+      - assertNotVisible: { id: sheet-heading }
       - launchApp:
           permissions: { all: deny }
           stopApp: false
@@ -31,7 +49,7 @@ appId: io.github.josephsilcock.skimapper
             blockNetwork: "true"
             resort: trial
       - extendedWaitUntil:
-          visible: { id: route-status, text: "8 steps" }
+          visible: { id: sheet-heading, text: "8 steps, .*" }
           timeout: 30000
 - runFlow: steps/check-route-ends.yaml
 - runFlow: steps/check-limit.yaml
@@ -41,3 +59,7 @@ appId: io.github.josephsilcock.skimapper
     file: steps/check-diagnostics.yaml
     env:
       LOADED_FROM: Already stored
+# Zoomed in, the route goes on under the sheet. This shows that the "no" in the other checks means something.
+- extendedWaitUntil:
+    visible: { id: diagnostic-route-covered, text: "Route covered: yes" }
+    timeout: 10000
