@@ -35,7 +35,7 @@ The state of every feature on `main`. The [statuses](#status) are explained belo
 | [028. Give each run its own name](028-resort-names.md) | ✅ Done | first |
 | [029. Put the resorts online](029-publish-resorts.md) | ✅ Done | first |
 | [031. Draw every character in names](031-name-characters.md) | ✅ Done | first |
-| [032. Put freeride runs in the resort files](032-freeride-runs.md) | 🔨 Built, not fully tested | first |
+| [032. Put freeride runs in the resort files](032-freeride-runs.md) | ✅ Done | first |
 | [033. Tell screen reader users what clearing did](033-screen-reader-after-clearing.md) | ✅ Done | first |
 | [034. Start from my location unless I choose another start](034-start-from-my-location.md) | 💡 Idea | first |
 | [035. Keep resort data out of Git](035-resort-data-out-of-git.md) | ✅ Done | first |
