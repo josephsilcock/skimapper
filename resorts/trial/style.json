@@ -5,6 +5,7 @@
   "sprite": "file://{package}/sprites/sprite",
   "sources": {
     "basemap": { "type": "vector", "url": "pmtiles://file://{package}/basemap.pmtiles" },
+    "basemap-wide": { "type": "vector", "url": "pmtiles://file://{package}/basemap.pmtiles", "maxzoom": 7 },
     "resort": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } },
     "route": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } },
     "route-ends": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } },
@@ -12,7 +13,12 @@
     "location": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } }
   },
   "layers": [
-    { "id": "background", "type": "background", "paint": { "background-color": "#eef2f5" } },
+    { "id": "background", "type": "background", "paint": { "background-color": "#f6f7f5" } },
+    { "id": "basemap-under-wide", "type": "fill", "source": "basemap", "source-layer": "earth", "filter": ["==", ["geometry-type"], "Polygon"], "paint": { "fill-color": "#f6f7f5" } },
+    { "id": "basemap-wide-earth", "type": "fill", "source": "basemap-wide", "source-layer": "earth", "filter": ["==", ["geometry-type"], "Polygon"], "paint": { "fill-color": "#f6f7f5" } },
+    { "id": "basemap-wide-forest", "type": "fill", "source": "basemap-wide", "source-layer": "landuse", "filter": ["match", ["get", "kind"], ["forest", "wood"], true, false], "paint": { "fill-color": "#d9e8d6" } },
+    { "id": "basemap-wide-water", "type": "fill", "source": "basemap-wide", "source-layer": "water", "filter": ["==", ["geometry-type"], "Polygon"], "paint": { "fill-color": "#a9cfe8" } },
+    { "id": "basemap-wide-roads", "type": "line", "source": "basemap-wide", "source-layer": "roads", "filter": ["match", ["get", "kind"], ["highway", "major_road", "minor_road"], true, false], "paint": { "line-color": "#b9b4aa", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.5, 16, 5] } },
     { "id": "basemap-earth", "type": "fill", "source": "basemap", "source-layer": "earth", "filter": ["==", ["geometry-type"], "Polygon"], "paint": { "fill-color": "#f6f7f5" } },
     { "id": "basemap-forest", "type": "fill", "source": "basemap", "source-layer": "landuse", "filter": ["match", ["get", "kind"], ["forest", "wood"], true, false], "paint": { "fill-color": "#d9e8d6" } },
     { "id": "basemap-water", "type": "fill", "source": "basemap", "source-layer": "water", "filter": ["==", ["geometry-type"], "Polygon"], "paint": { "fill-color": "#a9cfe8" } },
@@ -39,8 +45,8 @@
       "paint": { "text-color": "#6b7280", "text-halo-color": "#ffffff", "text-halo-width": 1 }
     },
     {
-      "id": "lift-icons", "type": "symbol", "source": "resort", "filter": ["==", ["get", "kind"], "lift-icon"],
-      "layout": { "icon-image": "lift", "icon-size": 0.8, "icon-allow-overlap": ["step", ["zoom"], false, 12, true] }
+      "id": "lift-icons", "type": "symbol", "source": "resort", "minzoom": 12, "filter": ["==", ["get", "kind"], "lift-icon"],
+      "layout": { "icon-image": "lift", "icon-size": 0.8, "icon-allow-overlap": true }
     },
     {
       "id": "run-labels", "type": "symbol", "source": "resort", "filter": ["all", ["==", ["get", "kind"], "run"], ["has", "name"]],
@@ -48,7 +54,12 @@
       "paint": { "text-color": "#111827", "text-halo-color": "#ffffff", "text-halo-width": 2 }
     },
     {
-      "id": "lift-labels", "type": "symbol", "source": "resort", "filter": ["all", ["==", ["get", "kind"], "lift-icon"], ["has", "name"]],
+      "id": "lift-overview", "type": "symbol", "source": "resort", "maxzoom": 12, "filter": ["==", ["get", "kind"], "lift-icon"],
+      "layout": { "icon-image": "lift", "icon-size": 0.8, "icon-optional": false, "text-optional": true, "text-field": ["get", "name"], "text-font": ["NotoSansRegular"], "text-size": 13, "text-variable-anchor": ["left", "right", "top", "bottom"], "text-radial-offset": 1.1, "text-justify": "auto" },
+      "paint": { "text-color": "#111827", "text-halo-color": "#ffffff", "text-halo-width": 2 }
+    },
+    {
+      "id": "lift-labels", "type": "symbol", "source": "resort", "minzoom": 12, "filter": ["all", ["==", ["get", "kind"], "lift-icon"], ["has", "name"]],
       "layout": { "text-field": ["get", "name"], "text-font": ["NotoSansRegular"], "text-size": 13, "text-variable-anchor": ["left", "right", "top", "bottom"], "text-radial-offset": 1.1, "text-justify": "auto" },
       "paint": { "text-color": "#111827", "text-halo-color": "#ffffff", "text-halo-width": 2 }
     },

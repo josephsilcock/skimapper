@@ -140,6 +140,7 @@ internal class Packager(
             } catch (error: JobException) {
                 throw unusable(error)
             }
+            for (warning in shortSides(area)) print("$id: $warning")
             val text = checkStyle(part.resolve(STYLE_PATH).readBytes(), paths.toSet())
             for (path in LICENCE_FILES) if (path !in paths) throw JobException("$path is missing. It is a licence")
             val manifest = manifest(paths.associateWith { sha256(part.resolve(it).readBytes()) }, area)

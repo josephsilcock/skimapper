@@ -1,5 +1,9 @@
 package skimapper.core
 
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.log2
+
 /** What the phone lets the app know about where it is. */
 enum class LocationAccess {
     /** Not asked yet, refused, or not allowed by the phone. */
@@ -51,7 +55,7 @@ class LocationState private constructor(private val source: Source, private val 
     private data class Facts(
         val access: LocationAccess = LocationAccess.NONE,
         val position: Position? = null,
-        val nearest: ListRow? = null,
+        val nearest: StartingPlace? = null,
         val now: Long = 0,
         val waitingSince: Long = 0,
         val wasTapped: Boolean = false,
@@ -84,7 +88,10 @@ class LocationState private constructor(private val source: Source, private val 
 
     /** The "Your location" section, or empty if there shouldn't be one. */
     val rows: List<ListRow> = listOfNotNull(
-        facts.nearest,
+        facts.nearest?.let {
+            val name = Wording.nearest(source.resort.rowOf(it.id).label)
+            ListRow(ElementId.LOCATION_NEAREST, name, Wording.metresAway(it.centimetres))
+        },
         message()?.let { ListRow(ElementId.LOCATION_MESSAGE, it, detail = null) },
         // Always there with a position, so that the rows below stay where they are when it gets old.
         facts.position?.let {
@@ -220,11 +227,9 @@ class LocationState private constructor(private val source: Source, private val 
             copy(access = access, now = now, waitingSince = now, position = null, nearest = null, move = null)
         }
 
-    private fun nearest(position: Position): ListRow? {
+    private fun nearest(position: Position): StartingPlace? {
         if (access != LocationAccess.PRECISE || !position.isAccurate || !position.isOnMap) return null
-        val place = source.startingPlaces.near(position.point).firstOrNull() ?: return null
-        val row = source.resort.rowOf(place.id)
-        return ListRow(ElementId.LOCATION_NEAREST, Wording.nearest(row.label), Wording.metresAway(place.centimetres))
+        return source.startingPlaces.near(position.point).firstOrNull()
     }
 
     /** Answers the user's tap if that is now possible. Returns this same object if nothing has changed on the screen. */
@@ -250,7 +255,15 @@ class LocationState private constructor(private val source: Source, private val 
     }
 
     private fun moveToPosition(): MapMove? = facts.position?.takeIf { it.isOnMap }?.let {
-        MapMove(it.latitude, it.longitude, BaseMap.LOCATION_ZOOM.takeIf { isAccurate })
+        MapMove(it.latitude, it.longitude, if (isAccurate) zoomToShowNearest(it) else null)
+    }
+
+    /** The closest zoom, up to [BaseMap.LOCATION_ZOOM], that keeps the nearest run or lift in view around [position]. */
+    private fun zoomToShowNearest(position: Position): Double {
+        val metres = facts.nearest?.let { it.centimetres / 100.0 } ?: StartingPlaces.REACH_METRES.toDouble()
+        val metresAround = 2 * PI * EARTH_RADIUS_METRES * cos(position.latitude * PI / 180)
+        // The map is 512 points wide at zoom 0, and twice as wide at each zoom after that.
+        return minOf(BaseMap.LOCATION_ZOOM, log2(NEAREST_POINTS / metres * metresAround / 512))
     }
 
     private val Position.point get() = Point(longitude, latitude)
@@ -260,6 +273,9 @@ class LocationState private constructor(private val source: Source, private val 
 
     private companion object {
         const val ACCURATE_METRES = 100.0
+
+        /** How far from the middle of the map the nearest run or lift can be. Maps can be only about 100 points high. */
+        const val NEAREST_POINTS = 50.0
         const val SLOW_MILLISECONDS = 30_000L
         const val STALE_MILLISECONDS = 60_000L
         const val FALLBACK_MILLISECONDS = 10_000L
