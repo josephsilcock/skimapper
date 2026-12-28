@@ -54,6 +54,7 @@ The package already holds the map for a much larger area at low zooms, because i
 
 - **In `style.json`,** add a second source, `basemap-wide`, for the same `basemap.pmtiles` with `"maxzoom": 7`. MapLibre then stretches the zoom 7 tiles at every closer zoom.
 - **Draw it under the detailed map,** straight after `background`: earth, forest, water and roads, in layers named `basemap-wide-…` that look the same as the detailed ones. The detailed earth covers them wherever there is a detailed tile. No names come from this source, so no font file is needed.
+- **Add one more layer, `basemap-under-wide`,** between `background` and the wide map: a copy of `basemap-earth`. It can't be seen. It was added while building this, because MapLibre iOS 7.1.0 otherwise leaves out the wide map when only one tile of the detailed map is in view. `docs/development.md` explains the fault.
 - **The background** takes the colour of the earth layer, `#f6f7f5`. If a later resort has a gap, it looks like open ground.
 - **The limits on the map's centre and zoom don't change.** Everything that can be brought to the middle of the map today still can be.
 

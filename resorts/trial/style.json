@@ -14,6 +14,7 @@
   },
   "layers": [
     { "id": "background", "type": "background", "paint": { "background-color": "#f6f7f5" } },
+    { "id": "basemap-under-wide", "type": "fill", "source": "basemap", "source-layer": "earth", "filter": ["==", ["geometry-type"], "Polygon"], "paint": { "fill-color": "#f6f7f5" } },
     { "id": "basemap-wide-earth", "type": "fill", "source": "basemap-wide", "source-layer": "earth", "filter": ["==", ["geometry-type"], "Polygon"], "paint": { "fill-color": "#f6f7f5" } },
     { "id": "basemap-wide-forest", "type": "fill", "source": "basemap-wide", "source-layer": "landuse", "filter": ["match", ["get", "kind"], ["forest", "wood"], true, false], "paint": { "fill-color": "#d9e8d6" } },
     { "id": "basemap-wide-water", "type": "fill", "source": "basemap-wide", "source-layer": "water", "filter": ["==", ["geometry-type"], "Polygon"], "paint": { "fill-color": "#a9cfe8" } },

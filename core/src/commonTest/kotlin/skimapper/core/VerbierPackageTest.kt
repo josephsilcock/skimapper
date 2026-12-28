@@ -310,7 +310,7 @@ class VerbierPackageTest {
             wide.map { it.getValue("id").jsonPrimitive.content },
         )
         assertEquals("background", layers.first().getValue("id").jsonPrimitive.content)
-        assertEquals(wide, layers.drop(1).take(wide.size))
+        assertEquals(wide, layers.drop(2).take(wide.size))
         for (layer in wide) {
             assertFalse("layout" in layer, "It could show text, which needs fonts")
             val id = layer.getValue("id").jsonPrimitive.content.replace("-wide", "")
@@ -324,6 +324,14 @@ class VerbierPackageTest {
         val overlay = searchState(resort).overlay
         val sources = style.getValue("sources").jsonObject.keys
         assertEquals(emptySet(), overlay.geoJson.keys + MapSource.RESORT + MapSource.LOCATION - sources)
+    }
+
+    /** Without it, iPhone sometimes leaves out the wide map. docs/development.md says why. */
+    @Test
+    fun aLayerOfTheDetailedMapIsUnderTheWideOne() {
+        val under = style.getValue("layers").jsonArray[1].jsonObject
+        assertEquals("basemap-under-wide", under.getValue("id").jsonPrimitive.content)
+        assertEquals(layer("basemap-earth") - "id", under - "id")
     }
 
     /** The line's width at each zoom that the style gives one for. */
