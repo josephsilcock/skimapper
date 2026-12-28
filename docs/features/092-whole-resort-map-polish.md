@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-failed
 release: first
 ---
 
@@ -132,20 +132,20 @@ In `docs/development.md`: "The camera's limit" under "Things to know about MapLi
 
 ## QA
 
-Checked on 28 December 2026 from `main` at 624ab40, using debug builds with the network blocked. So far only on the Android emulator (Android 17). The iPhone hasn't been checked yet, so the status is still `built`. No real phone was used. "Before" is a build from before this change.
+Checked on 28 December 2026 from `main` at 624ab40, using debug builds with the network blocked. On the Android emulator (Android 17) and an iPhone 18 Pro simulator (iOS 27). No real phone or smaller iPhone was used. "Before" is a build from before this change.
 
-**Result so far: criterion 6 fails on Android.** [Feature 160](160-plain-strips-closer-in.md) has the steps and the fix.
+**Result: criterion 6 fails on both apps.** [Feature 160](160-plain-strips-closer-in.md) has the steps and the fix.
 
-| Criterion | Android | What was seen |
-|---|---|---|
-| 1. Lift names beside their icons | Pass | 11 names on the opening map in portrait, each beside the icon at the middle of its own lift, checked against the resort's data. "Mont-Fort" isn't shown there. At zoom 10.4 it is, beside its lift |
-| 2. The same from zoom 12 | Pass | Icons, runs and the base map match the build from before at zoom 12.4, 13.4, 15.4 and with Mont-Fort chosen. Two names moved to another side, and one of those hid the name of the run "Course Ancienne Speedski", which the criterion allows |
-| 3. "Show my location" at 46.16, 7.36 | Pass | Zoom 13.17, with the dot in the middle and Tsa in view, both ways up |
-| 4. Trial, and a closer map | Pass | Zoom 15.0 on the trial. A map at 16.4 stayed there |
-| 5. No strips at zoom 9 | Pass | Dragged to the edges and corners at 9.0, both ways up, and at 9.4 in portrait |
-| 6. No strips at about zoom 12 and 15 | **Fail** | Forests, roads and a lake stop at a straight line, with up to a quarter of the map plain past it at 12.4 and 14.5 in landscape, and half of it at 15.4 |
-| 7. Limits on the centre | Pass | It stops at 7.15, 7.42, 46.0275 and 46.215. The outermost places, and a route's end at Les Masses, can be moved clear of the button |
-| 8. Same opening view, choice and route | Pass | 9.44, 13.87 for Mont-Fort and 11.9 for an 8-step route, with the same centres as before, and 0 network requests. "Base map: drawn" wasn't read by hand. It comes from the app test in CI on the same code |
+| Criterion | Android | iPhone | What was seen |
+|---|---|---|---|
+| 1. Lift names beside their icons | Pass | Pass | Every name on the opening map in portrait (11 on Android, 9 on iPhone) is beside the icon at the middle of its own lift, checked against the resort's data. "Mont-Fort" isn't shown there. On Android at zoom 10.4 it is, beside its lift |
+| 2. The same from zoom 12 | Pass | Pass | Icons, runs and the base map match the build from before, at zoom 12.4, 13.4 and 15.4 on Android, 12.0 on iPhone, and with Mont-Fort chosen on both. A few names moved, appeared or went, which the criterion allows. For example, Mont-Fort's name now hides that of the run "Course Ancienne Speedski" |
+| 3. "Show my location" at 46.16, 7.36 | Pass | Pass | Zoom 13.17, with the dot in the middle and Tsa in view, both ways up |
+| 4. Trial, and a closer map | Pass | Pass | Zoom 15.0 on the trial. A map at 16.4 on Android and 16.0 on iPhone stayed there |
+| 5. No strips at zoom 9 | Pass | Pass | Dragged to the edges and corners at 9.0, both ways up |
+| 6. No strips at about zoom 12 and 15 | **Fail** | **Fail** | Forests, roads and a lake stop at a straight line, with up to a quarter of the map plain past it at about zoom 12 in landscape, and half of it at about 15 at the south edge |
+| 7. Limits on the centre | Pass | Pass | On Android it stops at 7.15, 7.42, 46.0275 and 46.215. On iPhone only 7.15 and 46.0275 were read as numbers. On both, the outermost places, and a route's end at Les Masses, can be moved clear of the button |
+| 8. Same opening view, choice and route | Pass | Pass | The zooms and centres are the same as before for the opening map, Mont-Fort and an 8-step route: 9.44, 13.87 and 11.9 on Android, and 9.36, 13.83 and 11.84 on iPhone. "Network requests: 0" was read by hand on Android only. "Base map: drawn", and the iPhone's 0 requests, come from the app tests on the same code |
 
 **Also tried on Android**
 
@@ -153,7 +153,12 @@ Checked on 28 December 2026 from `main` at 624ab40, using debug builds with the 
 - Text at twice the size, a 320 dp wide screen, and both together. The dot and the Tsa lift stayed in view.
 - A 360 dp wide screen in landscape. 460 metres south of the nearest run, the map has no run or lift in view. That is also in feature 160.
 
+**Also tried on iPhone**
+
+- "Show my location" 10 and 460 metres from a run or lift, and well outside the map. The first two zoomed to 15.0 and 12.5, with the nearest place in view, though only just in landscape. The last gave the right message and left the map alone.
+- The largest accessibility text size, both ways up. The dot and the Tsa lift stayed in view.
+
 **Passed, but could be better**
 
-1. The opening map has 11 lift names instead of 21, and 3 icons have no name. Among those gone are Mont-Fort, Tzoumaz, Esserts and Bambino 2.
-2. Below zoom 12, a route can cross a lift with neither a name nor an icon. From Médran 2 to the top of Lac des Vaux 2, at zoom 11.9, Funispace and Lac des Vaux 2 had their names before, and now don't. The steps in the list still name them.
+1. The opening map has 11 lift names on Android and 9 on iPhone, instead of 21, and a few icons have no name. Among those gone are Mont-Fort, Tzoumaz, Esserts and Bambino 2.
+2. Below zoom 12, a route can cross a lift with neither a name nor an icon. From Médran 2 to the top of Lac des Vaux 2, at zoom 11.9, Funispace and Lac des Vaux 2 had their names before, and now don't. It is the same on both apps. The steps in the list still name them.

@@ -25,13 +25,18 @@ The strips have the colour of open ground now, instead of blue-grey. But forests
 
 **Where it was seen**
 
-On the Android emulator, whose map is 411 points wide in portrait and 914 in landscape. The iPhone hasn't been checked yet:
+On the Android emulator, whose map is 411 points wide in portrait and 914 in landscape, and on an iPhone 18 Pro simulator:
 
-| Zoom | Where | Plain part |
-|---|---|---|
-| 12.4 | Landscape, at the south-west corner, and at 3 of 9 places along the west edge | The left 23% |
-| 14.5 | Landscape, at the east edge, level with Les Masses | The right 25% |
-| 15.4 | Portrait and landscape, at the south edge | The bottom half, with two road lines at its west end and nothing at its east end |
+| App | Zoom | Where | Plain part |
+|---|---|---|---|
+| Android | 12.4 | Landscape, at the south-west corner, and at 3 of 9 places along the west edge | The left 23% |
+| Android | 14.5 | Landscape, at the east edge, level with Les Masses | The right 25% |
+| Android | 15.4 | Portrait and landscape, at the south edge | The bottom half, with two road lines at its west end and nothing at its east end |
+| iPhone | 12.0 | Landscape, at the south-west corner | The left 26%, apart from a corner of forest. The lake is cut off |
+| iPhone | 12.0 | Landscape, at the north-east corner | About 10% at the right, partly filled |
+| iPhone | 12.0 | Portrait, at the west edge | About 5% at the left |
+| iPhone | 15.0 | Portrait and landscape, at the south edge | The bottom half, with roads at its west end only |
+| iPhone | 15.0 | Landscape, at the north-east corner | The right 8% |
 
 At zoom 9 and 9.4 there were no strips on any side.
 
@@ -59,6 +64,6 @@ The button keeps the nearest run or lift within 50 points of the user, because 0
 - **Expected:** the run named in "Nearest" is in view.
 - **Actual:** "Nearest" says "Grand tsai, Run, Red (intermediate)", about 460 metres away. The map has no run or lift on it.
 
-Criterion 3's own place, 46.16, 7.36, works on this screen. On the usual emulator, whose map is 107 dp high in landscape, the run is just in view at the top edge.
+Criterion 3's own place, 46.16, 7.36, works on this screen. On the usual emulator, whose map is 107 dp high in landscape, the run is just in view at the top edge. On the iPhone simulator it is just in view too.
 
 [Feature 110](110-map-with-a-sheet.md) keeps at least 120 points of map clear, which would settle this. If it is built first, check this again and leave it out here.
