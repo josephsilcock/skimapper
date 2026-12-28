@@ -13,4 +13,7 @@ object BaseMap {
 
     /** Close enough to see which run someone is on. */
     internal const val LOCATION_ZOOM = 15.0
+
+    /** The style stretches the base map's tiles from this zoom to fill the screen past the edge of the detailed ones. */
+    const val WIDE_ZOOM = 7
 }

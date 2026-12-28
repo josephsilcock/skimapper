@@ -153,7 +153,7 @@ class VerbierPackageTest {
     @Test
     fun styleReadsOnlyStoredFiles() {
         val addresses = strings(style).filter { "://" in it }
-        assertEquals(3, addresses.size, "$addresses")
+        assertEquals(4, addresses.size, "$addresses")
         for (address in addresses) {
             assertTrue(address.startsWith("file://{package}/") || address.startsWith("pmtiles://file://{package}/"), address)
         }
@@ -270,11 +270,53 @@ class VerbierPackageTest {
         assertEquals("true", top.last().getValue("layout").jsonObject.getValue("text-allow-overlap").jsonPrimitive.content)
     }
 
+    /** Zoomed out, icons give way to each other so that they don't hide the runs, and a name goes with its icon. */
     @Test
-    fun liftIconsGiveWayToEachOtherWhenZoomedOutSoThatTheyDontHideTheRuns() {
-        val icons = style.getValue("layers").jsonArray.map { it.jsonObject }.single { it.getValue("id").jsonPrimitive.content == "lift-icons" }
-        val overlap = icons.getValue("layout").jsonObject.getValue("icon-allow-overlap")
-        assertEquals("""["step",["zoom"],false,12,true]""", overlap.toString())
+    fun liftNamesAreShownOnlyWithTheirIconsWhenZoomedOut() {
+        val overview = layer("lift-overview")
+        val icons = layer("lift-icons")
+        val labels = layer("lift-labels")
+        assertEquals("12", overview.getValue("maxzoom").toString())
+        assertEquals(listOf("12", "12"), listOf(icons, labels).map { it.getValue("minzoom").toString() })
+        assertTrue(listOf(overview.keys, icons.keys, labels.keys).none { "minzoom" in it && "maxzoom" in it })
+
+        val together = overview.getValue("layout").jsonObject
+        assertEquals("true", together.getValue("text-optional").toString())
+        assertEquals("false", together.getValue("icon-optional").toString())
+        assertEquals(emptyList(), together.keys.filter { "overlap" in it || "ignore-placement" in it })
+
+        // Apart from that, they look the same as the closer layers.
+        val iconLayout = icons.getValue("layout").jsonObject
+        assertEquals("true", iconLayout.getValue("icon-allow-overlap").toString())
+        assertEquals(
+            iconLayout - "icon-allow-overlap" + labels.getValue("layout").jsonObject,
+            together - "text-optional" - "icon-optional",
+        )
+        assertEquals(labels.getValue("paint"), overview.getValue("paint"))
+        assertEquals(icons.getValue("filter"), overview.getValue("filter"))
+    }
+
+    /** Otherwise there would be plain strips where the screen goes past the detailed base map. */
+    @Test
+    fun aWideMapIsDrawnUnderTheDetailedOne() {
+        val sources = style.getValue("sources").jsonObject
+        val detailed = sources.getValue("basemap").jsonObject
+        assertEquals(detailed + ("maxzoom" to JsonPrimitive(BaseMap.WIDE_ZOOM)), sources.getValue("basemap-wide").jsonObject.toMap())
+
+        val layers = style.getValue("layers").jsonArray.map { it.jsonObject }
+        val wide = layers.filter { it["source"]?.jsonPrimitive?.content == "basemap-wide" }
+        assertEquals(
+            listOf("earth", "forest", "water", "roads").map { "basemap-wide-$it" },
+            wide.map { it.getValue("id").jsonPrimitive.content },
+        )
+        assertEquals("background", layers.first().getValue("id").jsonPrimitive.content)
+        assertEquals(wide, layers.drop(2).take(wide.size))
+        for (layer in wide) {
+            assertFalse("layout" in layer, "It could show text, which needs fonts")
+            val id = layer.getValue("id").jsonPrimitive.content.replace("-wide", "")
+            assertEquals(layer(id) - "id" - "source", layer - "id" - "source")
+        }
+        assertEquals(paint("basemap-earth").getValue("fill-color"), paint("background").getValue("background-color"))
     }
 
     @Test
@@ -282,6 +324,14 @@ class VerbierPackageTest {
         val overlay = searchState(resort).overlay
         val sources = style.getValue("sources").jsonObject.keys
         assertEquals(emptySet(), overlay.geoJson.keys + MapSource.RESORT + MapSource.LOCATION - sources)
+    }
+
+    /** Without it, iPhone sometimes leaves out the wide map. docs/development.md says why. */
+    @Test
+    fun aLayerOfTheDetailedMapIsUnderTheWideOne() {
+        val under = style.getValue("layers").jsonArray[1].jsonObject
+        assertEquals("basemap-under-wide", under.getValue("id").jsonPrimitive.content)
+        assertEquals(layer("basemap-earth") - "id", under - "id")
     }
 
     /** The line's width at each zoom that the style gives one for. */

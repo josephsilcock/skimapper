@@ -54,7 +54,7 @@ appId: io.github.josephsilcock.skimapper
 - assertTrue: ${output.zoom == output.selectedZoom && output.centre == output.selectedCentre}
 # To the top, because the row and its button count as visible even when the map or the heading covers them.
 - scrollUntilVisible: { element: { id: selected }, direction: UP, timeout: 60000, speed: 80 }
-- swipe: { from: { id: list }, direction: DOWN, duration: 100 }
+- runFlow: { file: flick-to-top.yaml, env: { HEADING: Selected } }
 - assertVisible: { id: selected, text: "Combe, Run, Red \\(intermediate\\)" }
 - tapOn: { id: clear }
 - assertNotVisible: { id: selected }
@@ -148,7 +148,7 @@ appId: io.github.josephsilcock.skimapper
     when: { platform: iOS }
     commands:
       - scrollUntilVisible: { element: { id: route-start }, direction: UP, timeout: 60000, speed: 80 }
-      - swipe: { from: { id: list }, direction: DOWN, duration: 100 }
+      - runFlow: { file: flick-to-top.yaml, env: { HEADING: Route } }
 - tapOn: { id: clear-route }
 - assertNotVisible: { id: clear-route }
 - assertVisible: { id: route-limit, text: "Hardest runs, Red \\(intermediate\\)" }

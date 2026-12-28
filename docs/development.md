@@ -120,7 +120,7 @@ maestro test maestro/resort.yaml
 
 `maestro/resort.yaml` is the whole test, and lists its parts. CI reads that list and runs the parts at the same time, so that a pull request doesn't wait for one after another. To run one part, install a debug build and name its file, such as `maestro test maestro/routes.yaml`. On an iPhone simulator that has never shown its keyboard, run `opening.yaml` or `routes.yaml` before the other parts, because they close the keyboard's introduction.
 
-- **To add a check,** put it in the part it fits, or in a file in `maestro/steps/` that the part runs. CI needs no change.
+- **To add a check,** put it in the part it fits, or in a file in `maestro/steps/` that the part runs. CI needs no change. To go back to the top of the list, use `maestro/steps/flick-to-top.yaml`, which checks that it got there.
 - **To add a part,** put its file directly in `maestro/` and add a `- runFlow: <part>.yaml` line to `resort.yaml`. CI fails if the file isn't listed, or if `resort.yaml` has anything else in it. Start the part by clearing the app's stored data, and don't rely on what another part did.
 - **When a part's job passes 25 minutes in CI,** split the part or move checks to another. Its limit is 45 minutes, but don't raise it, because every pull request waits for the slowest part.
 
@@ -136,7 +136,7 @@ gh actions-lock --no-narrow
 
 ## Debug builds
 
-The list ends with a diagnostics section, which says where the resort was loaded from, which parts of the map are drawn in the current view, how many network requests the map has tried to make, and the map's zoom and centre. Labels count as drawn only if both run names and lift names are in view, so it can say "Labels: not drawn" until you zoom in. "Route ends: drawn" means that a marker at an end of the route is in view with its label. "Highlight: drawn" means that the run or lift chosen from search is highlighted in view. "Location: drawn" means that the user's dot or the circle around it is in view. "Route behind button: yes" means that part of the route, its markers or their labels is drawn in the corner of the map that holds the "Show my location" button. The "Location" row doesn't say where the user is, but after a tap on the location button the map's centre is their position. A route from "My location" also shows where it starts and how far away that was. So check a screenshot of either before sharing it. Release builds don't have this section, and ignore these launch options:
+The list ends with a diagnostics section, which says where the resort was loaded from, which parts of the map are drawn in the current view, how many network requests the map has tried to make, and the map's zoom and centre. Labels count as drawn only if both run names and lift names are in view, and lift names count only from zoom 12, so it always says "Labels: not drawn" below that. "Icons: drawn" means that a lift's icon is in view, at any zoom. "Route ends: drawn" means that a marker at an end of the route is in view with its label. "Highlight: drawn" means that the run or lift chosen from search is highlighted in view. "Location: drawn" means that the user's dot or the circle around it is in view. "Route behind button: yes" means that part of the route, its markers or their labels is drawn in the corner of the map that holds the "Show my location" button. The "Location" row doesn't say where the user is, but after a tap on the location button the map's centre is their position. A route from "My location" also shows where it starts and how far away that was. So check a screenshot of either before sharing it. Release builds don't have this section, and ignore these launch options:
 
 | Option | Value | Effect |
 |---|---|---|
@@ -269,7 +269,7 @@ After you merge a change to the words, [publish by hand](#publish-resorts) with 
    `country` is a two-letter ISO 3166-1 code. `route` is an example that must work, using at least one lift and one run. Each end must be within 10 metres of either end of a lift, or of any point on a run.
 3. Build it on a computer, and read the report. This is optional, but it is quicker than using the workflow for each attempt.
 4. Merge the settings through a pull request. CI checks that they can be read.
-5. [Publish it](#publish-resorts), because phones can't get it before then. Give a `base_map_date`, because it has no base map online yet.
+5. [Publish it](#publish-resorts), because phones can't get it before then. Give a `base_map_date`, because it has no base map online yet. To check first that its map fills the screen, [make its package](#make-a-package) on a computer.
 
 If the resort doesn't join up, look at the gap on OpenSkiMap. The missing connection may be a run that was left out on purpose, such as a freeride route or one with no difficulty. That needs `lowerLimits`, not a link. There are two optional corrections, and both need a reason:
 
@@ -358,6 +358,10 @@ Base maps go in `resort-data/.base-maps/`. To share them between worktrees, add 
 ```
 
 This doesn't use the network, and doesn't need OpenSkiData's files. It puts each package in `resort-data/.packages/<resort>/`, and prints its version and the size of each file. The version comes from the contents, so the same files always give the same version.
+
+If it prints "the map may not fill the screen on the west side", or another side, the package is still made and works. But zoomed right out, a phone may show a plain strip past that edge, because the resort is close to the edge of one of the [wide map's](#things-to-know-about-maplibre) tiles. Nothing is printed for the first three resorts.
+
+In a [publish run](#publish-resorts), the message is only in the log of the "Make the packages" step, and the run doesn't wait for you to read it. To check before publishing, run `base-map` and `package` on a computer. If the message appears, look at the resort in an app: [Get the package for the apps](#get-the-package-for-the-apps) says how to try a package you made yourself.
 
 #### If it fails
 
@@ -762,11 +766,12 @@ It was made like this:
   The resort job's tests check that the packaged font can draw every place name in this base map that phones can load. See [Names and fonts](#names-and-fonts).
 
 - **The font** is from [protomaps/basemaps-assets](https://github.com/protomaps/basemaps-assets), commit `028c18f`. Its folder has no spaces in its name, because spaces would need escaping in file addresses.
-- **The lift icon** is [Maki](https://github.com/mapbox/maki)'s `aerialway`, commit `28e2a36`, on a white circle. `tools/lift-icon.svg` was drawn at 24 and 48 pixels. Below zoom 12 the map hides icons that don't fit, because on a whole resort they would cover the runs. The step is at a whole zoom because MapLibre works this setting out for each map tile, and tiles only have whole zooms.
+- **The lift icon** is [Maki](https://github.com/mapbox/maki)'s `aerialway`, commit `28e2a36`, on a white circle. `tools/lift-icon.svg` was drawn at 24 and 48 pixels. Below zoom 12 the layer `lift-overview` draws each lift's icon and name together. It hides icons that don't fit, because on a whole resort they would cover the runs, and never shows a name without its icon, because the name could seem to belong to a run. From zoom 12, `lift-icons` draws every icon and `lift-labels` draws the names that fit.
 
 ## Things to know about MapLibre
 
-- **The camera's limit:** both apps keep only the map's centre inside the base map, so plain background can show at its edge. Android has a setting for this. iPhone's nearest one, `maximumScreenBounds`, keeps the whole view inside, which zooms in too far to show a long route in landscape. So `ResortMap.swift` lets the map move past the edge, then slides it back when it stops.
+- **The camera's limit:** both apps keep only the map's centre inside the base map, so half of the screen can go past its edge. The wide map fills that part. It is a second source in `style.json`, `basemap-wide`, which reads the same file with a `maxzoom` of 7, so that MapLibre stretches the zoom 7 tiles at every closer zoom. They cover a much larger area, with less detail and no names. The `basemap-wide-…` layers are under the detailed ones, so change the colours of both together. Android has a setting for this. iPhone's nearest one, `maximumScreenBounds`, keeps the whole view inside, which zooms in too far to show a long route in landscape. So `ResortMap.swift` lets the map move past the edge, then slides it back when it stops.
+- **Keep `basemap-under-wide` straight below the wide map** in `style.json`, though it can't be seen. Without it, MapLibre iOS 7.1.0 leaves the wide map out whenever only one tile of the detailed map is in view, such as after dragging north in landscape. It cuts the wide map to the shape of that tile, because `RenderPass::bindVertex` takes one mask's position for the next one's. A layer from another source just before the wide map makes it work out the shape again. Android isn't affected. After an upgrade, try without it.
 - **Android** uses the OpenGL build, `android-sdk-opengl`. The default build needs Vulkan, which some Android 8 phones don't have.
 - **Android's** library asks for location and network permissions. The app's manifest keeps the one for checking whether there is a connection, and declares both location permissions itself for the user's position. It removes the rest. Feature 007 will need to put `INTERNET` back.
 - **iPhone:** a style given when the map view is created loads before the view can have a delegate, so its events are lost. Setting `styleJSON` to something that isn't JSON crashes the app. `ResortMap.swift` deals with both.

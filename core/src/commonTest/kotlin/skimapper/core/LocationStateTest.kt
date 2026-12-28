@@ -5,6 +5,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -226,6 +229,27 @@ class LocationStateTest {
         assertNull(tapped.moved().move)
         assertNull(tapped.moved().located(position(metres(50, 0), time = 1000), 1000).move)
         assertNotSame(move, assertNotNull(tapped.moved().tapped(LocationAccess.PRECISE, 0).move))
+    }
+
+    @Test
+    fun aTapKeepsTheNearestRunOrLiftInView() {
+        fun zoom(metresSouth: Int) = assertNotNull(
+            allowed().located(position(metres(0, -metresSouth)), 0).tapped(LocationAccess.PRECISE, 0).move?.minimumZoom,
+        )
+        assertEquals(15.0, zoom(0))
+        assertEquals(15.0, zoom(10))
+        assertEquals(15.0, zoom(80))
+        assertEquals(13.1, zoom(300), absoluteTolerance = 0.05)
+        assertEquals(12.4, zoom(500), absoluteTolerance = 0.05)
+        // With nothing near, the map shows as far as was looked.
+        assertEquals(zoom(500), zoom(600), absoluteTolerance = 0.001)
+
+        for (metres in listOf(300, 500)) {
+            // The run is straight north, and a degree north is as many points as a degree east over the cosine.
+            val user = metres(0, -metres)
+            val pointsPerDegree = 512 * 2.0.pow(zoom(metres)) / 360 / cos(user.latitude * PI / 180)
+            assertEquals(50.0, (metres(0, 0).latitude - user.latitude) * pointsPerDegree, absoluteTolerance = 0.1)
+        }
     }
 
     @Test

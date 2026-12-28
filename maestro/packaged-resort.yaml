@@ -22,6 +22,7 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: { file: steps/scroll-down-to.yaml, env: { ID: drawn-base-map, TEXT: "Base map: drawn" } }
 - runFlow: { file: steps/scroll-down-to.yaml, env: { ID: drawn-runs, TEXT: "Runs: drawn" } }
 - runFlow: { file: steps/scroll-down-to.yaml, env: { ID: drawn-lifts, TEXT: "Lifts: drawn" } }
+- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: drawn-icons, TEXT: "Icons: drawn" } }
 - runFlow: { file: steps/scroll-down-to.yaml, env: { ID: drawn-highlight, TEXT: "Highlight: not drawn" } }
 - runFlow: { file: steps/scroll-down-to.yaml, env: { ID: diagnostic-network, TEXT: "Network requests: 0" } }
 
