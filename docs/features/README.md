@@ -54,7 +54,7 @@ The state of every feature on `main`. The [statuses](#status) are explained belo
 | [090. Leave out runs whose name says they are closed](090-runs-named-as-closed.md) | ✅ Done | first |
 | [091. Put the list of runs and lifts in a useful order](091-order-the-list.md) | 📋 Ready to build | first |
 | [092. Small polish for the map of a whole resort](092-whole-resort-map-polish.md) | ❌ Failed QA | first |
-| [110. A full map, with the list in a sheet](110-map-with-a-sheet.md) | 🔨 Built, not fully tested | first |
+| [110. A full map, with the list in a sheet](110-map-with-a-sheet.md) | ❌ Failed QA | first |
 | [111. A clearer, better-looking map and app colours](111-map-look-and-colours.md) | 📋 Ready to build | first |
 | [112. Tap a step, run or lift to show it on the map](112-tap-to-show-on-map.md) | 📋 Ready to build | first |
 | [113. Steps and a route line that are easy to follow](113-steps-and-route-line.md) | 📋 Ready to build | first |
@@ -68,6 +68,7 @@ The state of every feature on `main`. The [statuses](#status) are explained belo
 | [152. Show a selected run or lift by itself in the sheet](152-selected-item-in-the-sheet.md) | 💡 Idea | first |
 | [153. Say where I am in a note on the map](153-location-note.md) | 💡 Idea | first |
 | [160. Fill the plain strips that are left when zoomed in](160-plain-strips-closer-in.md) | 📋 Ready to build | first |
+| [165. Fix TalkBack and reopening in the sheet on Android](165-sheet-talkback-and-reopening.md) | 📋 Ready to build | first |
 
 <!-- list end -->
 

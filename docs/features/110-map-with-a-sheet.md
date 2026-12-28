@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-failed
 release: first
 ---
 
@@ -307,3 +307,41 @@ Add checks for criterion 2's "Route covered: no", the three heights by tapping, 
 - **While the heading is dragged,** the sheet already shows what it would settle at, so that nothing jumps when it is let go. If two heights are the same size, it settles at the taller one, because low shows less.
 - **While a route from "My location" is found again at low,** the warning stays under the heading, so that the sheet doesn't shrink and grow.
 - **At low, what doesn't fit scrolls,** which can happen with the largest text on a small phone. So that the warning is never what is out of view, it comes before "You've moved." and **Update route** there when text is over 1.3 times the normal size.
+
+## QA
+
+Checked on 28 December 2026 from `main` at 11da8e9, using debug builds with the network blocked. On the Android emulator (Android 17, 411 by 914) and an iPhone simulator (iOS 27, 402 by 874). No real phone was used. TalkBack was checked with touches that go through it, by reading its captions and focus outline, not by listening.
+
+**Result: criteria 1 and 8 fail on Android.** [Feature 165](165-sheet-talkback-and-reopening.md) has the steps. Nobody loses a route or misses a warning on the screen because of them. On both apps, the warning, "You've moved", the route messages and the credit were in the right place at every height, both ways up.
+
+| Criterion | Android | iPhone | What was seen |
+|---|---|---|---|
+| 1. Opening | **Fail** | Pass | Right on a normal opening, with the trial and Verbier. After Android has closed the app in the background, it opens on the key and the lifts, with From and To out of view |
+| 2. A route | Pass | Pass | "8 steps" at middle. Six steps are fully in view on Android and four on iPhone. The line, markers and labels are in the uncovered map, with "Route covered: no" read on Android |
+| 3. Changing the height | Pass | Pass | By tapping and dragging, with the same zoom, centre and screen middle each time. Dragging the steps scrolls them |
+| 4. A route from "My location" | Pass | Pass | The right order at all three heights, before and after moving, and in landscape. **Update route** at low gave 8 steps, still at low |
+| 5. No route | Pass | Pass | **Update route** from outside the area brought low back to middle, with the message in view. The Blue (easy) message was seen too |
+| 6. Everything else | Pass | Pass | Combe and **Clear**, "Show my location", the limits, **Clear route** and the key. Location refused and turned off were seen on Android, and an old position on iPhone. Back on Android closes the limits and search, and otherwise leaves the app with the route kept |
+| 7. Landscape, small phones, large text | Pass | Partly tested | Turning keeps the height, zoom and centre. On Android at 320 by 569 with the largest text, 139 of the map is uncovered at middle, and every kind of row and button was reached. The iPhone was checked at the largest text on its normal size only |
+| 8. Screen readers | **Fail** | Not tested | At middle, TalkBack does everything in the criterion, and **Make taller** works. At low, the warning comes in the wrong place, and **Clear route** can leave TalkBack on a lift. On iPhone only the order of the elements at low was read, and it is right. Nothing was tried with VoiceOver |
+
+**Also tried**
+
+- Quick, half-finished, repeated and cancelled drags, fast taps, dragging while a route was being found, and turning the phone in the middle of a drag, on Android. Quick and repeated drags on iPhone. The sheet always settled at a height, and the map stayed.
+- Moving while in landscape, then turning back at low. "You've moved", **Update route** and the whole warning were there on both.
+- Dark mode. The app stays light, as before, and everything can be read.
+- Leaving the app and coming back at low. The route and height stay on both.
+- "Couldn't load the map" on Android.
+- Section 2 of [feature 160](160-plain-strips-closer-in.md), at 46.0385, 7.1860 in landscape. The nearest run is now well in view on a 360 by 780 Android screen, and on the iPhone simulator.
+
+**From earlier runs, not repeated:** the whole app test on both apps, the core tests, an iPhone at 320 by 569, and dragging the map to every edge at zoom 9 with the sheet at low. They are in pull request 58. CI passed on its final commit, whose files are the same as `main`.
+
+**Not tested by anyone:** changing the height with VoiceOver. It needs a real iPhone.
+
+**Passed, but awkward**
+
+1. If the steps have been scrolled when the user moves, "You've moved" appears above them, out of view. **Update route** also goes from below the steps to beside it, so it seems to vanish. At low height both are in view.
+2. With location allowed, "Your location" is first in the list, so the app opens with part of the planning controls out of view. Feature [153](153-location-note.md) moves it.
+3. A new route hides From, To and **Clear route** above the steps, with nothing to show that they are there. "Show my location" or choosing a run puts the steps out of view. Features [151](151-one-thing-in-the-sheet.md) to 153 cover both.
+4. At 320 by 569 with the largest text, the warning fills the sheet at middle, so no step is in view until the list is scrolled. In landscape, "You've moved" fills the panel and the warning is below it. The start's label touches the credit, and "Route covered" says yes.
+5. At high, "Couldn't load the map." is behind the sheet, so the strip above it is blank.
