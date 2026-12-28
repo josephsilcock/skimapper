@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -240,3 +240,41 @@ Check these by running the job, its tests and the server's tests. Never publish.
 - An app that doesn't know that a run was left out can't warn about it. It doesn't today either.
 - The steepness comes from OpenSkiData's heights, every 25 metres or so. It is only for this spec, and isn't published, because it is too rough to rely on.
 - The numbers come from a trial build and a separate calculation with the job's rules. If the job gives other numbers from the same source, find out why before changing this spec.
+
+## QA
+
+Checked on 28 December 2026 from `main` at 82cc457. The resort job was run on a computer with the OpenSkiData files of 23 December 2026, and compared with the version just before this feature (743613d). Both started from the published resort files and ID lists. The apps were debug builds with the network blocked, on the Android emulator and an iPhone simulator. No real phone was used, and nothing was published.
+
+**Result: passed.** No freeride run gets into the ordinary part of a resort, and the apps show nothing of them.
+
+| Criterion | Result | What was seen |
+|---|---|---|
+| 1. Which runs | Pass | 36 in Verbier, 7 in Crans-Montana and none in Arolla. They are the same runs as a separate count from the source files gives. None is in `runs` or has a difficulty. The reports say 1 `extreme`, 6 not patrolled, and both Jean Blanc runs with `intermediate` |
+| 2. Nothing else changes | Pass | Without `freeride`, all three files have the same bytes as the older version makes with the two Jean Blanc runs deleted from the source, and also with every freeride run deleted. In Verbier only the two runs and `walk-ff0832dcfe24` go, and both runs keep their IDs. Arolla and Crans-Montana are the same as before |
+| 3. What joins up | Pass | 61 and 32 of 78 lifts in Verbier, 22 and 20 of 38 in Crans-Montana, and 302 of 345 runs, in the reports and in a separate calculation. No `settings.json` changed |
+| 4. What stays out | Pass | The tests pass. A freeride run and an ordinary run renamed "Itinéraire Clambin" in Verbier's source were each given every fault in this criterion, and were left out and counted. With `patrolled` missing, or any of 8 wrong values, the job stopped and the files didn't change. `classic` went in |
+| 5. The name rule | Pass | The tests pass. In Crans-Montana, 35 other names with the word all became freeride, with other accents, capitals, digits, emoji, brackets and 20,000 characters. Names such as "Itinerary" and "Itinérairement" stayed ordinary, as did Mont-Fort, Clambin, Course Ancienne Speedski and L'Arbiche. A trial resort around St-Luc had 14 runs that count because of their name |
+| 6. Holding back | Pass | The tests pass. In Verbier, 2 renamed runs went through and 3 were held back, and so were 3 added or removed. A freeride run that became ordinary, was turned round, moved, or was the only way to another was held back for that reason. IDs stayed the same in both directions, and going back gave the same file |
+| 7. The format | Pass | The core, resort job and server tests pass. Of 27 files made for this, both sides refused those with no ID or a line of one point, and the core refused each repeated ID and a freeride run with a difficulty. The summary lists 36 added and 5 removed for Verbier, marks the freeride ones, and has Jean Blanc in both lists. An ID taken out of the new list was found |
+| 8. The apps | Pass on Android and iPhone | See below |
+
+**Criterion 8, on both phones**
+
+- With and without the field, screenshots of 11 steps were the same, apart from the blinking cursor on iPhone: the opening map, four searches, two places on freeride runs, three routes and the diagnostics.
+- "Jean Blanc", "itiner" and "eteygeon" find nothing. On Jean Blanc, the nearest run is Greppon Blanc 1&2 sup., about 160 metres away. There is still no route from Médran 2 to Combatseline.
+- With the published package, a route from the bottom of Greppon Blanc 1 to the bottom of Combatseline has 7 steps and uses Jean Blanc. With the new one it has 12 and doesn't.
+- Installed over an app with the published package, the new one replaced it, and Jean Blanc was gone from search.
+- `packaged-resort.yaml`, the only part of the app test that uses the packaged Verbier, passed with freeride runs in the package.
+- In the core, with the real Verbier, the map's data, key, list, searches for every name, the nearest run or lift at 12,007 places and 13,940 routes were the same with and without the field. Compared with before this feature, none of those routes was lost or added, and 2,169 were different.
+
+**Not run again:** the whole app test. The builder's runs of it passed on both phones, with freeride runs in the package on fb2af16. On ee290af, the same code as `main`, it passed with the published package, on Android in CI and on iPhone on a Mac. The core tests weren't run again on an iPhone simulator.
+
+**Also checked**
+
+- 60 builds with a random 3% to 25% of a resort's runs made freeride, some of them moved a little. In the 55 that could be built, the ordinary part had the same bytes as with those runs deleted. The other 5 failed both ways.
+- Building all three resorts takes about 18 seconds, as before. Verbier's `resort.json` grows by 39 KB. On the emulator, the stored Verbier was drawn within 2 seconds.
+
+**Not faults, but worth knowing**
+
+1. The upper part of "Gentianes-Tortin" is two runs that the source calls `intermediate`, so search still finds it as a red run. The rest is freeride. [Feature 140](140-show-freeride-runs.md) will have one name with both kinds.
+2. A name with an invisible character inside the word, such as a soft hyphen, isn't recognised. No name like that was seen in the three resorts.
