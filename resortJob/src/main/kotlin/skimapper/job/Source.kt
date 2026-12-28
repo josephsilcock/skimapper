@@ -21,7 +21,7 @@ import kotlin.io.path.name
 internal data class Spot(val point: Point, val elevation: Double?)
 
 /**
- * A run or lift from OpenSkiData. [difficulty] is null for a lift. [ways] and [relations] are the OpenStreetMap IDs of what
+ * A run or lift from OpenSkiData. [difficulty] is the source's, or null for a lift or a run that it calls freeride. [ways] and [relations] are the OpenStreetMap IDs of what
  * it was made from. Only the ways help to recognise it later, because one relation can cover hundreds of runs.
  */
 internal data class SourceLine(
@@ -36,9 +36,10 @@ internal data class SourceLine(
 internal enum class LeftOut(val label: String) {
     RUN_NOT_OPERATING("runs that aren't operating"),
     NOT_DOWNHILL("runs that aren't for downhill skiing"),
-    FREERIDE("runs with difficulty freeride or extreme"),
+    EXTREME("runs with difficulty extreme"),
     NO_DIFFICULTY("runs with no difficulty"),
     DRAWN_AS_AREA("runs drawn as an area"),
+    NOT_PATROLLED("freeride runs that aren't patrolled"),
     LIFT_NOT_OPERATING("lifts that aren't operating"),
     PRIVATE("private lifts"),
     RAILWAY("railways"),
@@ -46,7 +47,11 @@ internal enum class LeftOut(val label: String) {
 
 /** The runs and lifts of one area. */
 internal class Selection(private val area: Area) {
+    /** Without [freerideRuns]. */
     val runs = mutableListOf<SourceLine>()
+
+    /** Runs that the source calls freeride, and those that only their name shows to be, which have a difficulty. */
+    val freerideRuns = mutableListOf<SourceLine>()
     val lifts = mutableListOf<SourceLine>()
     val leftOut = mutableMapOf<LeftOut, Int>()
 
@@ -72,6 +77,9 @@ internal class Selection(private val area: Area) {
             "expert" -> Difficulty.EXPERT
             else -> throw SourceException("difficulty is $known, which isn't known")
         }
+        val name = feature.text("name")
+        val isFreeride = known == "freeride" || (difficulty != null && isNamedAsFreeride(name))
+        val isUnpatrolled = isFreeride && feature.flag("patrolled") == false
         val isOperating = isOperating(feature)
         val uses = feature.texts("uses")
         val ways = feature.sources("way")
@@ -79,20 +87,22 @@ internal class Selection(private val area: Area) {
         val reason = when {
             !isOperating -> LeftOut.RUN_NOT_OPERATING
             "downhill" !in uses -> LeftOut.NOT_DOWNHILL
-            known == "freeride" || known == "extreme" -> LeftOut.FREERIDE
-            difficulty == null -> LeftOut.NO_DIFFICULTY
+            known == "extreme" -> LeftOut.EXTREME
+            difficulty == null && !isFreeride -> LeftOut.NO_DIFFICULTY
             feature.shape != "LineString" -> LeftOut.DRAWN_AS_AREA
+            isUnpatrolled -> LeftOut.NOT_PATROLLED
             else -> null
         }
         if (reason != null) {
             leftOut.merge(reason, 1, Int::plus)
             return
         }
-        val run = SourceLine(feature.id, feature.text("name"), difficulty, ways, relations, points)
+        val run = SourceLine(feature.id, name, difficulty, ways, relations, points)
         val list = when {
-            isNamedAsClosed(run.name) -> closedRuns
-            points.all { it.point in area } -> runs
-            else -> crossingRuns
+            isNamedAsClosed(name) -> closedRuns
+            points.any { it.point !in area } -> crossingRuns
+            isFreeride -> freerideRuns
+            else -> runs
         }
         list.add(run)
     }
@@ -185,6 +195,14 @@ internal class Feature(json: JsonObject) {
 
     /** The text, or null if the file says `null`. */
     fun text(name: String): String? = properties.text(name)
+
+    /** True or false, or null if the file says `null`, which means that it isn't known. */
+    fun flag(name: String): Boolean? = when (val value = properties.member(name)) {
+        JsonNull -> null
+        JsonPrimitive(true) -> true
+        JsonPrimitive(false) -> false
+        else -> throw SourceException("$name is $value, which isn't known")
+    }
 
     fun texts(name: String): List<String> =
         properties.member(name).items().map { it.text() ?: throw SourceException("$name holds something that isn't text") }

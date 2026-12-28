@@ -19,6 +19,12 @@ class ResortFileTest {
         }
     """.trimIndent()
 
+    private val withFreeride = example.dropLast(1) + """,
+        "freeride": {
+          "runs": [{"id": "run-3", "name": "Itinéraire", "line": [[7.1, 46.1], [7.4, 46.2]]}],
+          "walkingLinks": [{"id": "walk-2", "line": [[7.4, 46.2], [7.3, 46.2]]}]
+        }}"""
+
     private fun decode(text: String) = ResortFile.decode(text.encodeToByteArray())
 
     @Test
@@ -50,6 +56,21 @@ class ResortFileTest {
     }
 
     @Test
+    fun freerideRunsAreOptionalAndKeptApart() {
+        assertNull(decode(example).freeride)
+        val resort = decode(withFreeride)
+        assertEquals(decode(example), resort.copy(freeride = null))
+        assertEquals(
+            Freeride(
+                listOf(FreerideRun("run-3", "Itinéraire", listOf(Point(7.1, 46.1), Point(7.4, 46.2)))),
+                listOf(walk("walk-2", Point(7.4, 46.2), Point(7.3, 46.2))),
+            ),
+            resort.freeride,
+        )
+        assertEquals(resort, ResortFile.decode(resort.encode()))
+    }
+
+    @Test
     fun rejectsAnUnknownFormatVersion() {
         val error = assertFailsWith<ResortFormatException> {
             decode("""{"formatVersion": 2, "everything": "else is different"}""")
@@ -69,6 +90,11 @@ class ResortFileTest {
             "point without a latitude" to example.replace("[7.3, 46.2]", "[7.3]"),
             "line with one point" to example.replace("[[7.0, 46.0], [7.1, 46.1]]", "[[7.0, 46.0]]"),
             "shared ID" to example.replace("run-2", "run-1"),
+            "freeride run with one point" to withFreeride.replace("[[7.1, 46.1], [7.4, 46.2]]", "[[7.1, 46.1]]"),
+            "freeride link with one point" to withFreeride.replace("[[7.4, 46.2], [7.3, 46.2]]", "[[7.4, 46.2]]"),
+            "freeride run with an ordinary run's ID" to withFreeride.replace("run-3", "run-1"),
+            "freeride link with an ordinary link's ID" to withFreeride.replace("walk-2", "walk-1"),
+            "freeride run with a difficulty" to withFreeride.replace("\"id\": \"run-3\",", "\"id\": \"run-3\", \"difficulty\": \"easy\","),
         )
         for ((problem, text) in damaged) {
             assertFailsWith<ResortFormatException>(problem) { decode(text) }

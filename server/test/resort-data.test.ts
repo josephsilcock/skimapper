@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { suite, test } from "node:test";
 import { pack, unpack } from "../publish/archive.ts";
-import { describeBuilt } from "../publish/built-summary.ts";
+import { describeBuilt, describeChanges } from "../publish/built-summary.ts";
 import { packData, readData } from "../publish/data-archives.ts";
 import { getData } from "../publish/get-data.ts";
 import { mergeIdLists, parseIdList } from "../publish/id-list.ts";
@@ -334,7 +334,7 @@ suite("a publish", () => {
     const { publishing, publish } = await readyToPublish();
     const [name] = readdirSync(publish.newData);
     const good = readFileSync(join(publish.newData, name!));
-    const gone = "run-f44eace68cd0";
+    const gone = "run-88dd5137088d";
     for (const id of [gone, NEW_IN_LATER[0]!]) {
       const bad = changedData(name!, good, (files) => {
         const lines = files.get("ids.json")!.toString().split("\n").filter((line) => !line.startsWith(`{"id":"${id}"`));
@@ -429,8 +429,9 @@ suite("the summary of what was built", () => {
     publishing.workspace.package("one");
     const { summary } = await publishing.finish(publish);
     assert.match(summary, /\*\*Built:\*\* 1\./);
-    assert.match(summary, /### one\n\nIts settings have changed\. It has 7 runs and 2 lifts\. Since the live version, 2 added and 2 removed\./);
-    const changes = "Added: 2\n  run-210a14e3b7b3, [Fox](https://example.com) `&lt;b&gt;`\n  run-4076da3137a3, Blue Run\n" +
+    assert.match(summary, /### one\n\nIts settings have changed\. It has 7 runs, 3 freeride runs and 2 lifts\. Since the live version, 5 added and 2 removed\./);
+    const changes = "Added: 5\n  run-210a14e3b7b3, [Fox](https://example.com) `&lt;b&gt;`\n  run-4076da3137a3, Blue Run\n" +
+      "  run-c358af3c3f99, Itinéraire du Renard (freeride)\n  run-cc3e481349ca, Couloir (freeride)\n  run-f44eace68cd0, Old Path (freeride)\n" +
       "Removed: 2\n  run-88dd5137088d, Blue\n  run-f44eace68cd0, Old Path\n";
     assert.ok(summary.includes(`<details open><summary>Added and removed</summary>\n\n<pre>\n${changes}</pre>`), summary);
     const report = madeUp("later", "report.txt").replaceAll(">", "&gt;").replaceAll("<", "&lt;");
@@ -440,9 +441,18 @@ suite("the summary of what was built", () => {
     assert.equal(readFileSync(join(publish.reports, "one-changes.txt"), "utf8"), changes.replace("&lt;b&gt;", "<b>"));
   });
 
+  test("lists freeride runs that were removed, and a run that is no longer one", () => {
+    const freeride = (id: string) => ({ id, name: id, isFreeride: true as const });
+    const text = describeChanges({
+      id: "one", reason: "", runs: [{ id: "run-1", name: "run-1" }], lifts: [], freeride: [freeride("run-3")],
+      live: [freeride("run-1"), freeride("run-2"), freeride("run-3")], report: "",
+    });
+    assert.equal(text, "Added: 1\n  run-1, run-1\nRemoved: 2\n  run-1, run-1 (freeride)\n  run-2, run-2 (freeride)\n");
+  });
+
   test("shows a name as plain text, whatever is in it", async () => {
     const name = "</pre>\n\n[a](https://example.com) <img src=x> &amp; **b**";
-    const text = describeBuilt([{ id: "one", reason: "It is a new resort", runs: [{ id: "run-1", name }], lifts: [], live: null, report: name }], 10_000);
+    const text = describeBuilt([{ id: "one", reason: "It is a new resort", runs: [{ id: "run-1", name }], lifts: [], freeride: [], live: null, report: name }], 10_000);
     assert.ok(text.includes("  run-1, &lt;/pre&gt;  [a](https://example.com) &lt;img src=x&gt; &amp;amp; **b**\n"), text);
     // Everything from OpenSkiData is inside one of the two blocks.
     assert.equal(text.match(/<pre>/g)!.length, 2);
@@ -452,7 +462,7 @@ suite("the summary of what was built", () => {
 
   test("says what doesn't fit, leaving out reports before changes", () => {
     const resort = (id: string, size: number) =>
-      ({ id, reason: "It is a new resort", runs: [{ id: "run-1", name: "é".repeat(50) }], lifts: [], live: null, report: "é".repeat(size) });
+      ({ id, reason: "It is a new resort", runs: [{ id: "run-1", name: "é".repeat(50) }], lifts: [], freeride: [], live: null, report: "é".repeat(size) });
     const text = describeBuilt([resort("large", 5_000), resort("small", 10)], 2_000);
     assert.ok(Buffer.byteLength(text) <= 2_000);
     assert.match(text, /\*\*Too long for this summary:\*\* large \(report\)\. Read them in `reports` in this run's `resort-data` artifact/);

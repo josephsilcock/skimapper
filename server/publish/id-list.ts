@@ -84,17 +84,28 @@ export function idsNotIn(list: IdList, other: IdList): string[] {
 export interface NamedItem {
   id: string;
   name?: string;
+  isFreeride?: true;
+}
+
+export interface ResortItems {
+  /** Without the freeride runs. */
+  runs: NamedItem[];
+  lifts: NamedItem[];
+  freeride: NamedItem[];
 }
 
 /** Reads the runs and lifts in a `resort.json`. */
-export function readResort(bytes: Uint8Array): { runs: NamedItem[]; lifts: NamedItem[] } {
-  return parse("resort.json", "resort", bytes) as { runs: NamedItem[]; lifts: NamedItem[] };
+export function readResort(bytes: Uint8Array): ResortItems {
+  const { runs, lifts, freeride } = parse("resort.json", "resort", bytes) as {
+    runs: NamedItem[]; lifts: NamedItem[]; freeride?: { runs: NamedItem[] };
+  };
+  return { runs, lifts, freeride: (freeride?.runs ?? []).map(({ id, name }) => ({ id, name, isFreeride: true })) };
 }
 
 /** Returns the IDs that [list] should have but doesn't: those in [resort], and those in each of [kept]. */
 export function missingIds(list: IdList, resort: Uint8Array, kept: IdList[]): string[] {
-  const { runs, lifts } = readResort(resort);
-  const expected = new Set([...runs, ...lifts].map(({ id }) => id));
+  const { runs, lifts, freeride } = readResort(resort);
+  const expected = new Set([...runs, ...lifts, ...freeride].map(({ id }) => id));
   for (const { lines } of kept) for (const id of lines.keys()) expected.add(id);
   return [...expected].filter((id) => !list.lines.has(id)).sort();
 }

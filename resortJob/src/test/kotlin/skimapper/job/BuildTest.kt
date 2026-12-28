@@ -299,7 +299,6 @@ class BuildTest {
         val runs = listOf(
             run,
             sourceRun("Tour", top, bottom, uses = listOf("skitour", "hike")),
-            sourceRun("Freeride", top, bottom, difficulty = "freeride"),
             sourceRun("Extreme", top, bottom, difficulty = "extreme"),
             sourceRun("Unrated", top, bottom, difficulty = null),
             sourceRun("Area", geometry = shape("Polygon", square)),
@@ -317,7 +316,7 @@ class BuildTest {
         assertEquals(listOf("Run"), resort.runs.map { it.name })
         assertEquals(setOf("Lift", "Funicular"), resort.lifts.map { it.name }.toSet())
         for (count in listOf(
-            "runs that aren't for downhill skiing: 1", "runs with difficulty freeride or extreme: 2",
+            "runs that aren't for downhill skiing: 1", "runs with difficulty extreme: 1",
             "runs with no difficulty: 1", "runs drawn as an area: 1", "lifts that aren't operating: 1",
             "private lifts: 1", "railways: 1",
         )) assertContains(workspace.report(), count)

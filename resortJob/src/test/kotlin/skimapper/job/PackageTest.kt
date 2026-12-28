@@ -1,5 +1,7 @@
 package skimapper.job
 
+import skimapper.core.Freeride
+import skimapper.core.FreerideRun
 import skimapper.core.MapArea
 import skimapper.core.PackageSource
 import skimapper.core.PackageStore
@@ -250,6 +252,14 @@ class PackageTest {
             workspace.resortInTrialArea(runName = "Cœur\u001b[2J 100%", liftName = "Sœurs Ж")
         }
         assertFalse('\u001b' in output)
+    }
+
+    @Test
+    fun stopsAtAFreerideRunsNameThatNeedsAMissingFontFile() = assertStops("Ж (U+0416)", "      run-9, Ж, starts at 46.1, 7.24\n") {
+        val file = workspace.data.resolve("test").resolve(RESORT_FILE)
+        val resort = ResortFile.decode(file.readBytes())
+        val freeride = Freeride(listOf(FreerideRun("run-9", "Ж", resort.runs.first().line)), walkingLinks = emptyList())
+        file.writeBytes(resort.copy(freeride = freeride).encode())
     }
 
     @Test

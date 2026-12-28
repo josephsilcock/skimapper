@@ -1,5 +1,6 @@
 package skimapper.job
 
+import skimapper.core.FreerideRun
 import skimapper.core.Lift
 import skimapper.core.Point
 import skimapper.core.ResortFile
@@ -37,6 +38,8 @@ internal fun report(
     appendLine("  Lifts: ${resort.lifts.size}")
     appendLine("  Walking links: ${resort.walkingLinks.size}")
     appendLine("  Shared points added: ${joined.sharedPointsAdded}")
+    appendLine("  Freeride runs: ${resort.freeride?.runs.orEmpty().size}")
+    appendLine("  Walking links for freeride runs: ${resort.freeride?.walkingLinks.orEmpty().size}")
     appendLine()
     appendLine("Left out, wholly or partly inside the area")
     for (reason in LeftOut.entries) appendLine("  ${reason.label}: ${selection.leftOut[reason] ?: 0}")
@@ -52,6 +55,7 @@ internal fun report(
     appendLine("Main part")
     val runsInside = resort.runs.size - result.network.runsOutside.size
     appendLine("  Lifts: ${result.network.mainPart.size} of ${resort.lifts.size}")
+    appendLine("  Lifts, with freeride runs included: ${result.networkWithFreeride.mainPart.size} of ${resort.lifts.size}")
     appendLine("  Runs that can be reached from it: $runsInside of ${resort.runs.size}")
     settings.lowerLimits?.let {
         appendLine("  Lower limits: ${it.lifts}% of lifts and ${it.runs}% of runs. ${it.reason.printable()}")
@@ -75,21 +79,23 @@ internal fun report(
         ids.uncertain.map { (old, new) -> "${describe(new)}. It may be ${describe(old)}" },
     )
 
-    val sources = selection.runs.associateBy { ids.idOf("run", it.id) }
+    val sources = (selection.runs + selection.freerideRuns).associateBy { ids.idOf("run", it.id) }
+    val freerideRuns = resort.freeride?.runs.orEmpty()
+    val named = resort.runs.map { Triple(it.id, it.name, it.line.first()) } +
+        freerideRuns.map { Triple(it.id, it.name, it.line.first()) }
     section(
         "Names changed",
-        resort.runs.mapNotNull { run ->
-            val name = sources.getValue(run.id).name
-            if (name == run.name) null
-            else "${run.id}, ${name?.printable()} -> ${describe(run.name, run.line.first())}"
+        named.mapNotNull { (id, name, start) ->
+            val before = sources.getValue(id).name
+            if (before == name) null else "$id, ${before?.printable()} -> ${describe(name, start)}"
         },
     )
     section(
         "Joined names left as they are",
-        resort.runs.filter { run ->
-            val source = sources.getValue(run.id)
-            nameParts(run.name).size > 1 && source.ways.size + source.relations.size > 1
-        }.map(::describe),
+        named.filter { (id, name, _) ->
+            val source = sources.getValue(id)
+            nameParts(name).size > 1 && source.ways.size + source.relations.size > 1
+        }.map { (id, name, start) -> describe(id, name, start) },
     )
 
     section("Lifts outside the main part", result.network.liftsOutside.map(::describe))
@@ -99,6 +105,18 @@ internal fun report(
         result.network.runsJoinedPartWay.map { (run, missed) -> "${describe(run)}, first $missed m missed" },
     )
     section("Runs with no way back to a lift", result.network.runsWithNoWayBack.map(::describe))
+    section("Freeride runs", freerideRuns.map(::describe))
+    section(
+        "Counted as freeride because of their name",
+        freerideRuns.mapNotNull { run ->
+            sources.getValue(run.id).difficulty?.let { "${describe(run)}. The source says ${it.name.lowercase()}" }
+        },
+    )
+    section(
+        "Freeride runs that can't be reached from the main part, even on other freeride runs",
+        result.networkWithFreeride.freerideOutside.map(::describe),
+    )
+    section("Freeride runs with no way back to a lift", result.networkWithFreeride.freerideWithNoWayBack.map(::describe))
     section("Runs that cross the area's edge", selection.crossingRuns.map(::describe).sorted())
     section("Lifts that cross the area's edge", selection.crossingLifts.map(::describe).sorted())
     section(
@@ -128,6 +146,7 @@ internal fun report(
 }
 
 internal fun describe(run: Run) = describe(run.id, run.name, run.line.first())
+internal fun describe(run: FreerideRun) = describe(run.id, run.name, run.line.first())
 internal fun describe(lift: Lift) = describe(lift.id, lift.name, lift.line.first())
 private fun describe(entry: IdEntry) = describe(entry.id, entry.name, entry.line.first())
 

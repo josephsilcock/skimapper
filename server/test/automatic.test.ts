@@ -12,7 +12,8 @@ import { madeUp, write } from "./support.ts";
 const AREA = { south: 46, west: 7, north: 46.2, east: 7.4 };
 
 /** What the resort job wrote when every run in the made-up resort had become easier. Its own tests check that it still does. */
-const EASIER: Outcome = JSON.parse(madeUp("later", "outcomes.json"))["made-up"];
+const LATER: Outcome = JSON.parse(madeUp("later", "outcomes.json"))["made-up"];
+const LATER_PROBLEMS = ["3 freeride runs were added. The limit is 2", "Runs became easier"];
 
 async function published(...ids: string[]): Promise<Publishing> {
   const publishing = await Publishing.start(...ids);
@@ -69,7 +70,7 @@ suite("an automatic run", () => {
       publishing.packageFailures["new-name"] = "The map can't draw every character";
       rename(publishing, "safe");
       rename(publishing, "suspicious");
-      publishing.outcomes.suspicious = { findings: EASIER.findings };
+      publishing.outcomes.suspicious = { findings: LATER.findings };
       publishing.workspace.build("uncertain", "later");
       publishing.workspace.package("uncertain");
     });
@@ -81,7 +82,8 @@ suite("an automatic run", () => {
     for (const part of [
       "### broken\n\n- **It couldn't be built**\n  - `These checks failed:`\n  - `The resort doesn't join up`\n",
       "### new-name\n\n- **Its package couldn't be made**\n  - `The map can't draw every character`\n",
-      "### suspicious\n\n- **Runs became easier**\n  - `run-11d6efc694ce, Red side, starts at 46.0089932, 7.0001036, from expert to intermediate`\n",
+      "### suspicious\n\n- **3 freeride runs were added. The limit is 2**\n  - `run-c358af3c3f99, Itinéraire du Renard, starts at 46.0089932, 7.0`\n",
+      "- **Runs became easier**\n  - `run-11d6efc694ce, Red side, starts at 46.0089932, 7.0001036, from expert to intermediate`\n",
       "start a hand run with **Run workflow** and `suspicious` in `resorts`",
       "### uncertain\n\n- **It has uncertain IDs: 1**\n  - New: `run-4076da3137a3, Blue Run`",
       '    { "old": "run-88dd5137088d", "new": "run-4076da3137a3", "same": TRUE_OR_FALSE, "reason": "WHY" }',
@@ -133,7 +135,7 @@ suite("an automatic run", () => {
     const list = publishing.liveList;
     const held = await prepare(publishing, () => {
       rename(publishing, "one");
-      publishing.outcomes.one = { findings: EASIER.findings };
+      publishing.outcomes.one = { findings: LATER.findings };
     });
     assert.deepEqual([held.changed, held.heldBack], [false, ["one"]]);
     assert.deepEqual(readFileSync(held.publish.newList), list);
@@ -167,7 +169,7 @@ suite("an automatic run", () => {
       const { publish, heldBack } = await prepare(publishing, () => {
         rename(publishing, "two", name);
         rename(publishing, "one", name);
-        publishing.outcomes.one = { findings: EASIER.findings };
+        publishing.outcomes.one = { findings: LATER.findings };
       });
       assert.deepEqual(heldBack, ["one"]);
       await publishing.runPublishJob(publish);
@@ -298,36 +300,36 @@ suite("a resort is held back", () => {
     const publishing = await published("one", "two");
     const lifts = { problem: "Lifts were added", items: [] };
     await assertHeldBack(publishing, () => {
-      publishing.outcomes.one = { failure: { message: "No" }, findings: [lifts, ...EASIER.findings!], report: madeUp("earlier", "report.txt") };
-    }, "It couldn't be built", "Lifts were added", "Runs became easier");
+      publishing.outcomes.one = { failure: { message: "No" }, findings: [lifts, ...LATER.findings!], report: madeUp("earlier", "report.txt") };
+    }, "It couldn't be built", "Lifts were added", ...LATER_PROBLEMS);
 
     const uncertain = await published("one", "two");
     const summary = await assertHeldBack(uncertain, () => {
       uncertain.workspace.build("one", "later");
       uncertain.workspace.package("one");
-      uncertain.outcomes.one = { findings: EASIER.findings };
-    }, "It has uncertain IDs: 1", "Runs became easier");
+      uncertain.outcomes.one = { findings: LATER.findings };
+    }, "It has uncertain IDs: 1", ...LATER_PROBLEMS);
     assert.ok(summary.includes('{ "old": "run-88dd5137088d", "new": "run-4076da3137a3", "same": TRUE_OR_FALSE, "reason": "WHY" }'), summary);
 
     await assertHeldBack(uncertain, () => {
       uncertain.workspace.build("one", "later");
       uncertain.packageFailures.one = "The map can't draw every character";
-    }, "It has uncertain IDs: 1", "Its package couldn't be made", "Runs became easier");
+    }, "It has uncertain IDs: 1", "Its package couldn't be made", ...LATER_PROBLEMS);
 
     const unpackaged = await published("one", "two");
     await assertHeldBack(unpackaged, () => {
       rename(unpackaged, "one");
-      unpackaged.outcomes.one = { findings: EASIER.findings };
+      unpackaged.outcomes.one = { findings: LATER.findings };
       unpackaged.packageFailures.one = "The map can't draw every character";
-    }, "Its package couldn't be made", "Runs became easier");
+    }, "Its package couldn't be made", ...LATER_PROBLEMS);
   });
 
   test("with advice for its own reasons, whatever is wrong with another resort", async () => {
     const publishing = await published("one", "two");
     const { summary } = await prepare(publishing, () => {
-      publishing.outcomes.two = { failure: { message: "No" }, findings: EASIER.findings, report: madeUp("earlier", "report.txt") };
+      publishing.outcomes.two = { failure: { message: "No" }, findings: LATER.findings, report: madeUp("earlier", "report.txt") };
       rename(publishing, "one");
-      publishing.outcomes.one = { findings: EASIER.findings };
+      publishing.outcomes.one = { findings: LATER.findings };
     });
     const next = [...summary.matchAll(/\*\*What to do:\*\*\n\n((?:- .*\n)+)/g)].map(([, text]) => text);
     const list = (...reasons: string[]) => adviceFor(reasons).map((text) => `- ${text}\n`).join("");
@@ -343,10 +345,10 @@ suite("a resort is held back", () => {
     const summary = await assertHeldBack(
       publishing,
       () => {
-        publishing.outcomes.one = { failure: { message: "No" }, findings: EASIER.findings, report: madeUp("later", "report.txt") };
+        publishing.outcomes.one = { failure: { message: "No" }, findings: LATER.findings, report: madeUp("later", "report.txt") };
         publishing.packageFailures.one = "It covers a different area";
       },
-      "It couldn't be built", "It has uncertain IDs: 1", "Its package couldn't be made", "Runs became easier",
+      "It couldn't be built", "It has uncertain IDs: 1", "Its package couldn't be made", ...LATER_PROBLEMS,
       "Its settings aren't those that the live version was built with",
     );
     // From the failed build's report. The one on disk is the live version's, which has none.
@@ -396,7 +398,7 @@ suite("an automatic run stops, changing nothing online,", () => {
       publishing.workspace.build("one", "later");
       write(publishing.file("one", "ids.json"), madeUp("earlier", "ids.json"));
       publishing.workspace.package("one");
-      publishing.outcomes.one = { findings: EASIER.findings };
+      publishing.outcomes.one = { findings: LATER.findings };
     });
   });
 
@@ -464,7 +466,7 @@ suite("a resort that was held back", () => {
     const publishing = await published("one", "two");
     const change = () => {
       rename(publishing, "one");
-      publishing.outcomes.one = { findings: EASIER.findings };
+      publishing.outcomes.one = { findings: LATER.findings };
     };
     assert.deepEqual((await prepare(publishing, change)).heldBack, ["one"]);
 
@@ -474,7 +476,7 @@ suite("a resort that was held back", () => {
     const { summary, changed, heldBack } = await publishing.finish(publish);
     assert.deepEqual([changed, heldBack], [true, []]);
     assert.match(summary, /^## Ready to publish\n\n\|/);
-    assert.match(summary, /## An automatic run would have held these back\n\n.*This run publishes them anyway\. If they are wrong, undo it\.\n\n### one\n\n- \*\*Runs became easier\*\*\n  - `run-/);
+    assert.match(summary, /## An automatic run would have held these back\n\n.*This run publishes them anyway\. If they are wrong, undo it\.\n\n### one\n\n- \*\*3 freeride runs were added\. The limit is 2\*\*\n  - `run-/);
     await publishing.runPublishJob(publish);
     assert.equal(listed(publishing.liveList)[0].name, "Renamed");
 

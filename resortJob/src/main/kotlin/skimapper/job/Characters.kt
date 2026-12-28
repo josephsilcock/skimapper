@@ -26,6 +26,7 @@ internal class ShownName(val name: String, val description: String)
 internal fun shownNames(resort: ResortFile, places: Map<String, Int>): List<ShownName> =
     resort.runs.mapNotNull { run -> run.name?.let { ShownName(it, describe(run)) } } +
         resort.lifts.mapNotNull { lift -> lift.name?.let { ShownName(it, describe(lift)) } } +
+        resort.freeride?.runs.orEmpty().mapNotNull { run -> run.name?.let { ShownName(it, describe(run)) } } +
         places.map { (name, zoom) -> ShownName(name, "${name.printable()}, a place on the base map from zoom $zoom") }
 
 /** The characters that some fonts can draw. */
