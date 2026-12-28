@@ -60,6 +60,7 @@ The state of every feature on `main`. The [statuses](#status) are explained belo
 | [113. Steps and a route line that are easy to follow](113-steps-and-route-line.md) | 📋 Ready to build | first |
 | [114. Small improvements to planning and the map](114-planning-shortcuts.md) | 📋 Ready to build | first |
 | [115. Mountain shading](115-mountain-shading.md) | 💡 Idea | first |
+| [160. Fill the plain strips that are left when zoomed in](160-plain-strips-closer-in.md) | 📋 Ready to build | first |
 
 <!-- list end -->
 

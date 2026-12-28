@@ -141,3 +141,20 @@ Criteria 2 to 5 and 7 can be checked with a small temporary flow, which isn't co
 - The headings keep the words "Route", "Selected" and "Your location". If one changes, the tests fail with the label above.
 - The distances for "Selected" and "Your location" weren't measured. Each app draws every section heading in the same way, so they should behave like "Route". The full runs in criterion 8 check them.
 - The first element of each section keeps an identifier that the pattern matches. If one changes, the tests fail with the label above.
+
+## QA
+
+Checked on 28 December 2026 from `main` at 624ab40, with temporary flows that aren't committed. So far only on the Android emulator (Android 17). The iPhone hasn't been checked yet, so the status is still `built`. The whole app test wasn't run again.
+
+| Criterion | Android | What was seen |
+|---|---|---|
+| 1. One file flicks the list | Pass | The search finds only `flick-to-top.yaml` |
+| 2. Landscape on Android | Pass | From a scrolled list, all of **From** came into view, and the tap opened the search. It took 4 flicks |
+| 3. Landscape on iPhone | iPhone only | Not tested yet |
+| 4. Short, slow drags | Pass | Failed the check twice, and passed on the 3rd drag |
+| 5. A heading that doesn't exist | Pass | Failed with the label after 5 flicks, in 42 seconds |
+| 6. Time added | Pass | 0.08 to 0.14 seconds |
+| 7. The key's "Route" entry | Pass | With **From** partly hidden and the entry on the screen, the check was false. The words below the list's edge alone would have passed. After the step, the whole button was clear and the tap opened the search |
+| 8. The whole app test | Pass, from logs | CI passed all four Android parts at the first attempt, for this feature (0ce6833) and for 092 (181e885), whose code is the same as on `main`. All 70 uses of the step in the second run needed one flick. The log of the iPhone run on 181e885, made on a Mac by the agent that built 092, has no failures, and one flick for each of 72 uses |
+
+**Worth knowing:** feature 092 made the flick slower, 400 ms instead of 100 ms. In landscape on Android it now moves the list only about 140 pixels, so 5 flicks cover about 700. That is enough for the places that use it today.
