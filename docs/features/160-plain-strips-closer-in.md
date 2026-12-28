@@ -68,4 +68,142 @@ The button keeps the nearest run or lift within 50 points of the user, because 0
 
 Criterion 3's own place, 46.16, 7.36, works on this screen. On the usual emulator, whose map is 107 dp high in landscape, the run is just in view at the top edge. On the iPhone simulator it is just in view too.
 
-[Feature 110](110-map-with-a-sheet.md) is now built, and keeps at least 120 points of map clear in portrait. In landscape, the uncovered map is the full height above the credit. That should settle this, so repeat the steps before changing anything for it. If the run is in view, leave this out.
+[Feature 110](110-map-with-a-sheet.md) is now built, and keeps at least 120 points of map clear in portrait. In landscape, the uncovered map is the full height above the credit. The steps were repeated and the run is now in view, so there is nothing to change. [What was measured](#what-was-measured) has the result.
+
+## Spec
+
+### Problem
+
+A skier who has zoomed in and drags the map to the edge of the resort sees forests, roads and rivers stop at a straight line, with plain ground past it. It looks as if the map is broken or didn't load. It happens most with the sheet low, which is how someone with a route looks at the map.
+
+### What was measured
+
+Both sections were repeated on 28 December 2026 on `main` at 11da8e9, with the packaged Verbier and the network blocked. The iPhone was an iPhone 18 Pro simulator, and the Android phone was the usual emulator.
+
+**1. The strips are still there, and the taller map makes them bigger.** The share is of the map in view, without the panel and the credit.
+
+| Where the middle of the map is | iPhone | Android |
+|---|---|---|
+| 46.0278, 7.319 (south edge), sheet low | Zoom 15.0: the bottom 61% is plain | Zoom 15.4: the bottom 63% is plain |
+| The same, landscape | Zoom 15.0: the bottom 44% | Zoom 15.4: the bottom 39% |
+| 46.168, 7.4197 (east edge, near Les Masses), landscape | Zoom 13.0: the right 39% is plain, apart from a corner of forest | Zoom 13.4: the right 29%, the same |
+| 46.0278, 7.184 (south edge), sheet low | Zoom 12.4: forest stops at a straight line, and most of the lower half is plain | The same |
+| 46.0275, 7.15 (south-west corner), sheet low | Zoom 12.0: forest, the lake at Champex and roads stop at a straight line on the left and below | Not checked |
+
+At zoom 10.6, on the iPhone, there was no strip at either southern corner with the sheet low. Zoom 9 wasn't repeated.
+
+**2. "Show my location" is settled by feature 110, so nothing changes for it.** On a screen of 360 by 780 dp in landscape, at 46.0385, 7.1860, the zoom is 12.53. The blue dot is in the middle, and the lift Grand-Tsai and the red runs beside it are in view above it.
+
+### Behaviour
+
+Past the edge of the detailed map, the map carries on with the same forests, lakes, rivers and main roads, in the same colours and with rougher shapes. It reaches every edge of the screen, at every zoom, with the sheet at any height and in landscape. Everything else about the map stays the same.
+
+Some ground really is plain. Above the tree line the map has nothing to draw, so a large plain area there is right. A **plain strip** is one that starts at a straight line where forest, water or a main road is cut off.
+
+These are expected past the detailed map, and aren't strips:
+
+- Small roads, buildings and place names end there, because the rougher map doesn't have them.
+- A shape can be slightly out of line where the two maps meet, most of all from zoom 15.
+
+### The change
+
+Only `resorts/trial/style.json` changes what is drawn. The package already has the missing map, at zooms that aren't drawn there. Add two more sources that read the same `basemap.pmtiles`, as `basemap-wide` does:
+
+| Source | `maxzoom` | Its layers are drawn | What it fills |
+|---|---|---|---|
+| `basemap-wide`, as now | 7 | At every zoom | Everything that the others don't reach |
+| `basemap-wide-9`, new | 9 | From zoom 10 to 12 (`minzoom` 10, `maxzoom` 12) | The edges at zoom 10 to 12 |
+| `basemap-wide-11`, new | 11 | From zoom 12 (`minzoom` 12) | The edges from zoom 12 |
+
+- **Each new source has five layers,** in this order: earth, forest, water, streams and roads, named `basemap-wide-9-earth` and so on. Each is a copy of the detailed layer, such as `basemap-earth`, with only the ID, the source and the zooms changed. `basemap-wide` has no streams, and doesn't need them.
+- **Order:** `background`, `basemap-under-wide`, the `basemap-wide-…` layers as now, those of `basemap-wide-9`, those of `basemap-wide-11`, then the detailed map. Each earth layer covers the rougher map below it.
+- **No names** come from the new sources, so no font file is needed.
+- Below zoom 10, neither new source is drawn, so zoom 9 stays as feature 092 left it.
+- **Name the two numbers** beside `WIDE_ZOOM` in `BaseMap.kt`, as the tests need them.
+- **The trial's manifest** needs a new version and checksum, from `tools/update-manifest.sh`.
+
+The apps' code, the resort job, the limits on the map's centre and zoom, and the packages' other files don't change.
+
+### Why this way
+
+It was tried in both apps, at the places in the table above, and no strip was left. The iPhone's northern corners in landscape were also fine, from zoom 10.6 to 15. That is where MapLibre once left the wide map out.
+
+The options were also compared by calculation, at 32 places around the edge of Verbier's base map, for a phone of 411 by 914. The number is the largest share of the map, at any of those places, where forest is missing or drawn where there is none:
+
+| Zoom | Now | Adding zoom 9 only | Adding zoom 10 only | Adding zoom 11 only |
+|---|---|---|---|---|
+| 12 | 15% | 3% | 2% | 0% |
+| 13 | 14% | 5% | 4% | 1% |
+| 14 | 17% | 17% | 10% | 4% |
+| 15 | 18% | 18% | 15% | 6% |
+| 16 | 24% | 24% | 24% | 7% |
+
+- **Zoom 11 is the best single level.** From zoom 12 it reaches at least 640 points past Verbier's base map on every side, and a phone needs about 590. But it can't help below zoom 12.
+- **Zoom 9 is for zoom 10 to 12.** With the sheet low, the detailed map ends 320 points below the middle at zoom 11, and forest is cut off there too. That was seen in the calculation, and not in the apps. The two sources are never drawn at the same time, so the second costs little.
+- **A tighter limit on the map's centre isn't enough.** Stopping it at the outermost runs and lifts moves it by only about 125 points at zoom 12, and the south needs about 460. A limit tight enough would keep the outermost runs, and a route's end at Les Masses, from being brought to the middle. It would also need code in both apps.
+
+With this change, the same calculation gives at most 7% for Verbier, 5% for Crans-Montana and 2% for Arolla. It is up to 28% now.
+
+### States
+
+| State | What happens |
+|---|---|
+| Offline | No difference. Everything comes from the package, with 0 network requests |
+| Slow phone | Plain ground, or the rougher map, shows until the tiles are drawn, as now |
+| Map or package can't be loaded | The same messages as now |
+| No location, or outside the map | The same messages as now |
+
+### Acceptance criteria
+
+Check each on both iPhone and Android, with the packaged Verbier and the network blocked. The easy way to a place is to set the phone's location there and tap "Show my location". From the opening map that gives about zoom 12.4. For a closer zoom, zoom in first. The sheet can only be low when there is a route.
+
+1. At about zoom 12.4, with the middle of the map at 46.0278, 7.1503 and at 46.0278, 7.184, there is no plain strip. Check with the sheet low and in landscape. Zoomed to about 12.0 and dragged to the south-west corner, the lake at Champex is whole or runs off the screen.
+2. At about zoom 13, at 46.168, 7.4197 in landscape and with the sheet low, forest and the river carry on to the right edge.
+3. At about zoom 15, at 46.0278, 7.319 with the sheet low and in landscape, forest, the main road and the river carry on below the middle.
+4. Dragged to each side and corner at about zoom 10, 11, 12, 14 and 16, there is no plain strip, with the sheet low and in landscape. On iPhone, include the northern corners in landscape.
+5. At zoom 9, the map looks the same as on `main` at every edge, with no strip.
+6. The opening view, a chosen run and a route have the same zoom and centre as on `main`. Lift names below zoom 12 are still beside their icons. Away from the edge, the map looks the same.
+7. The map's centre still stops at the edge of `baseMapArea`: 7.15, 7.42, 46.0275 and 46.215. The outermost runs and lifts, and the end of a route at Les Masses, can each be brought into the uncovered map, with the sheet low and in landscape.
+8. Diagnostics say "Base map: drawn" and "Network requests: 0". Opening Verbier and dragging the map aren't noticeably slower than on `main`.
+
+### Tests
+
+- **Core, style:** extend `aWideMapIsDrawnUnderTheDetailedOne` to all three sources. Each uses the same file as `basemap` with its own `maxzoom`. The layers are in the order above, match the detailed ones apart from the ID, source and zooms, and show no text. The zooms of the two new sources meet at 12, with no gap or overlap. `aLayerOfTheDetailedMapIsUnderTheWideOne` stays as it is.
+- **Resort job and server:** no new tests. The existing ones have to pass, because every package gets this style.
+- **Maestro:** nothing new, because it can't see strips. The whole flow has to pass on both apps on the commit to be merged.
+- **By hand:** all the criteria. Attach before and after screenshots of criteria 1 to 3 from each app. Use only the made-up positions above, so that no real location is shown.
+
+### Non-functional needs
+
+- **Speed:** at any zoom, at most one more source is drawn, usually one to four tiles of 50 to 370 KB each once unpacked. In a first try on the Android emulator, the app's first screen took 1.03 to 1.22 seconds on `main` and 1.05 to 1.22 with this change, over 10 starts each. Memory was about the same, at 138 to 149 MB. The time until the map is drawn, and dragging, haven't been measured. Compare both on each app, on the same phone, and record them in the pull request.
+- **Size and cost:** the style grows from 7.8 to about 10.5 KB. The base map, at 12 MB, doesn't change. No new files, downloads, libraries or cost.
+- **Accessibility:** labels, buttons and the list don't change.
+- **Analytics and privacy:** no new events, and nothing new is saved or sent.
+
+### Publishing
+
+Say this in the pull request too:
+
+- **The apps don't need a new package.** Their builds take the style from this repository, so the fix is in the next build, with the package that is live now.
+- **A package made before this change** works in a new build, and gets the fix. The sources read zooms that every package's base map already has.
+- **A package made after it** works in an older build, which still uses the style that it was built with, and so still has the strips.
+- **Automatic updates** hold back every resort until someone publishes by hand, because the style has changed. Feature 092 already caused that, so one hand run covers both. Don't start it.
+
+### Documents to update
+
+In `docs/development.md`, "The camera's limit" under "Things to know about MapLibre": the two new sources, what each fills, and that the colours of all of them change together.
+
+### Out of scope
+
+- "Show my location", because section 2 is settled.
+- Changing the limits on the map's centre or zoom.
+- Cutting new base maps, or adding tiles to them.
+- Drawing small roads, buildings or names past the detailed map.
+- A warning from the resort job when these two levels are short for a resort. It still warns about zoom 7.
+
+### Assumptions
+
+- **Rougher shapes are fine past the edge,** as the feature says. Nobody plans a route there.
+- **Some edges still have only the zoom 7 map.** Past the west side of Verbier, zooms 8 to 11 all end at the same line. From zoom 10 to about 10.7, up to about 110 points past it come from zoom 7. That looked right in the calculation, because forests and rivers carry on there. Arolla's north side is the same until about zoom 13. It isn't in the apps yet, so look at it when it is. A wider base map at low zooms would fix it, but needs a new download.
+- **MapLibre draws the detailed map from the zoom just below the map's own,** so the detailed map changes level at 10, 11 and 12. The strips seen in both apps fit that.
+- **[Feature 111](111-map-look-and-colours.md) changes the map's colours.** Whichever is built second has to give all the copies of a layer the same look. The core test fails if one is missed.
