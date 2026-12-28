@@ -49,17 +49,18 @@ The state of every feature on `main`. The [statuses](#status) are explained belo
 | [043. Keep the Android CI job well within its time limit](043-android-ci-time.md) | ✅ Done | first |
 | [044. Check the status of lifts and runs in the source data](044-check-source-status.md) | ✅ Done | first |
 | [045. Small polish from QA of the resort data](045-small-data-polish.md) | ✅ Done | first |
-| [046. Make the app tests check that the list is at its top](046-check-the-list-is-at-the-top.md) | 🔨 Built, not fully tested | first |
+| [046. Make the app tests check that the list is at its top](046-check-the-list-is-at-the-top.md) | ✅ Done | first |
 | [080. Don't suggest a hand run that would fail](080-held-back-advice.md) | ✅ Done | first |
-| [090. Leave out runs whose name says they are closed](090-runs-named-as-closed.md) | 🔨 Built, not fully tested | first |
+| [090. Leave out runs whose name says they are closed](090-runs-named-as-closed.md) | ✅ Done | first |
 | [091. Put the list of runs and lifts in a useful order](091-order-the-list.md) | 📋 Ready to build | first |
-| [092. Small polish for the map of a whole resort](092-whole-resort-map-polish.md) | 🔨 Built, not fully tested | first |
+| [092. Small polish for the map of a whole resort](092-whole-resort-map-polish.md) | ❌ Failed QA | first |
 | [110. Declutter the main screen: a full map with a sheet](110-map-with-a-sheet.md) | 📋 Ready to build | first |
 | [111. A clearer, better-looking map and app colours](111-map-look-and-colours.md) | 📋 Ready to build | first |
 | [112. Tap a step, run or lift to show it on the map](112-tap-to-show-on-map.md) | 📋 Ready to build | first |
 | [113. Steps and a route line that are easy to follow](113-steps-and-route-line.md) | 📋 Ready to build | first |
 | [114. Small improvements to planning and the map](114-planning-shortcuts.md) | 📋 Ready to build | first |
 | [115. Mountain shading](115-mountain-shading.md) | 💡 Idea | first |
+| [160. Fill the plain strips that are left when zoomed in](160-plain-strips-closer-in.md) | 📋 Ready to build | first |
 
 <!-- list end -->
 
