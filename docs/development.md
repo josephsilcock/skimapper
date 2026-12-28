@@ -120,7 +120,7 @@ maestro test maestro/resort.yaml
 
 `maestro/resort.yaml` is the whole test, and lists its parts. CI reads that list and runs the parts at the same time, so that a pull request doesn't wait for one after another. To run one part, install a debug build and name its file, such as `maestro test maestro/routes.yaml`. On an iPhone simulator that has never shown its keyboard, run `opening.yaml` or `routes.yaml` before the other parts, because they close the keyboard's introduction.
 
-- **To add a check,** put it in the part it fits, or in a file in `maestro/steps/` that the part runs. CI needs no change.
+- **To add a check,** put it in the part it fits, or in a file in `maestro/steps/` that the part runs. CI needs no change. To go back to the top of the list, use `maestro/steps/flick-to-top.yaml`, which checks that it got there.
 - **To add a part,** put its file directly in `maestro/` and add a `- runFlow: <part>.yaml` line to `resort.yaml`. CI fails if the file isn't listed, or if `resort.yaml` has anything else in it. Start the part by clearing the app's stored data, and don't rely on what another part did.
 - **When a part's job passes 25 minutes in CI,** split the part or move checks to another. Its limit is 45 minutes, but don't raise it, because every pull request waits for the slowest part.
 

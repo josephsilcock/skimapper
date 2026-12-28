@@ -3,6 +3,6 @@ appId: io.github.josephsilcock.skimapper
 ---
 - scrollUntilVisible: { element: { id: route-start }, direction: UP, timeout: 60000, speed: 80 }
 # As in choose-end.yaml, the whole button has to be in view.
-- swipe: { from: { id: list }, direction: DOWN, duration: 100 }
+- runFlow: { file: flick-to-top.yaml, env: { HEADING: Route } }
 - tapOn: { id: route-start }
 - tapOn: { id: result-my-location }
