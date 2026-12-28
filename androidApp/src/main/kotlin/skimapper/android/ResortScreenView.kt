@@ -9,19 +9,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -32,16 +35,15 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,7 +63,9 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -70,23 +74,29 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import skimapper.core.Clearing
+import skimapper.core.Edges
 import skimapper.core.ElementId
 import skimapper.core.KeyEntry
 import skimapper.core.KeyLine
 import skimapper.core.LimitChoice
+import skimapper.core.ListMove
 import skimapper.core.ListRow
 import skimapper.core.LocationState
 import skimapper.core.MapCamera
@@ -94,10 +104,14 @@ import skimapper.core.MapState
 import skimapper.core.ResortScreen
 import skimapper.core.RouteButton
 import skimapper.core.RoutePlan
+import skimapper.core.ScreenLayout
+import skimapper.core.ScreenShape
+import skimapper.core.ScreenSize
 import skimapper.core.SearchState
+import skimapper.core.SheetHeight
 import skimapper.core.Wording
 import skimapper.core.diagnosticRows
-import kotlin.time.Duration.Companion.milliseconds
+import skimapper.core.diagnosticRowsForList
 
 @Composable
 fun ResortScreenView(
@@ -156,11 +170,16 @@ private fun ResortWithSearch(
     val chosen = remember { Destination() }
     val onShowLocation = followLocation(location, onLocation)
     var wasJustChosen by remember { mutableStateOf(false) }
+    val result = remember { RouteResult() }
     LaunchedEffect(search.choice) {
         if (wasJustChosen) {
-            list.scrollToItem(0)
+            // While a route is being found, the list waits for the answer.
+            if (search.choice?.elementId != ElementId.SHEET_HEADING) list.scrollToItem(0)
             // "Your location" can fill a small screen, and TalkBack can only be moved to something that is on it.
-            if (search.selected == null) list.showRoute()
+            when (search.destination) {
+                ElementId.ROUTE_START, ElementId.ROUTE_END -> list.showRoute()
+                ElementId.ROUTE_STATUS -> list.showMessage()
+            }
             chosen.focus.requestFocus() // Moves TalkBack there.
             delay(500.milliseconds) // Until it has started to read that.
             wasJustChosen = false
@@ -169,8 +188,9 @@ private fun ResortWithSearch(
     // Moving TalkBack would cut this short, but it waits for what is being read.
     if (!wasJustChosen) LocationAnnouncement(location, onLocation)
     ClearingAnnouncement(search.clearing, list, chosen)
+    FollowRoute(search.listMove, list, chosen, result)
 
-    ResortView(resort, search, onSearch, location, onLocation, onShowLocation, list, chosen)
+    ResortView(resort, search, onSearch, location, onLocation, onShowLocation, list, chosen, result)
     if (search.isOpen) {
         SearchView(
             search,
@@ -178,6 +198,7 @@ private fun ResortWithSearch(
             onChoose = {
                 wasJustChosen = true
                 val changed = search.chosen(it, location)
+                if (changed.route.request != null) result.isHeld = true
                 onSearch(changed)
                 if (changed.choice?.isMyLocation == true) onShowLocation()
             },
@@ -195,116 +216,285 @@ private fun ResortView(
     onShowLocation: () -> Unit,
     list: LazyListState,
     chosen: Destination,
+    result: RouteResult,
 ) {
     var mapState by remember(resort) { mutableStateOf(MapState.LOADING) }
     var drawn by remember(resort) { mutableStateOf(emptySet<String>()) }
-    var isRouteBehindButton by remember(resort) { mutableStateOf(false) }
+    var isRouteCovered by remember(resort) { mutableStateOf(false) }
     var camera by remember(resort) { mutableStateOf<MapCamera?>(null) }
+    var searchHeight by remember { mutableStateOf<Double?>(null) }
+    var creditHeight by remember { mutableStateOf<Double?>(null) }
+    var lowContent by remember { mutableStateOf(0.0) }
     val scope = rememberCoroutineScope()
-    val result = remember { RouteResult() }
+    val density = LocalDensity.current
+    // Leaves out the keyboard, which would move everything while search is open.
+    val system = WindowInsets.systemBars.union(WindowInsets.displayCutout).edges()
     RouteAnnouncement(search.route, result)
 
-    // Leaves out the keyboard, which would make the map shorter while search is open.
-    Column(Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
-        OutlinedButton(
-            { onSearch(search.opened()) },
-            Modifier
-                .takesFocus(chosen, search, ElementId.SEARCH)
-                .fillMaxWidth()
-                .padding(16.dp, 4.dp)
-                .heightIn(min = 48.dp)
-                .testTag(ElementId.SEARCH),
-        ) {
-            Text(Wording.SEARCH, Modifier.weight(1f))
+    val diagnostics = if (BuildConfig.DEBUG) {
+        diagnosticRows(resort.loadedFrom, mapState, drawn, isRouteCovered, camera, MapNetwork.requests)
+    } else {
+        emptyList()
+    }
+    val onUpdateRoute = {
+        result.isHeld = true
+        onSearch(search.routeUpdated(location))
+    }
+
+    val window = LocalWindowInfo.current.containerSize
+    val size = ScreenSize(window.width / density.density.toDouble(), window.height / density.density.toDouble())
+    Box(Modifier.fillMaxSize()) {
+        val hasPanel = size.hasPanel
+        val layout = ScreenLayout(ScreenShape(size, system, searchHeight ?: 0.0, creditHeight ?: 0.0), lowContent)
+        val motion = rememberSheetMotion(layout, search.sheet)
+        val sheetHeight = { if (hasPanel) 0f else motion.current }
+
+        val searchButton = @Composable {
+            SearchButton(
+                onClick = { onSearch(search.opened()) },
+                Modifier
+                    .onSizeChanged { searchHeight = it.height / density.density.toDouble() }
+                    .padding(16.dp, 4.dp),
+                Modifier.takesFocus(chosen, search, ElementId.SEARCH),
+            )
         }
-        Box(Modifier.fillMaxWidth().fillMaxHeight(0.35f)) {
-            if (mapState == MapState.FAILED) {
+        val rows = @Composable {
+            ResortList(resort, search, onSearch, location, onUpdateRoute, list, chosen, result, diagnostics, system.bottom.dp)
+        }
+        val headingModifier = Modifier.takesFocus(chosen, search, ElementId.SHEET_HEADING)
+
+        val covered = layout.covered(search.sheet.height)
+        if (mapState == MapState.FAILED) {
+            Box(Modifier.padding(covered).consumeWindowInsets(WindowInsets.safeDrawing)) {
                 CentredMessage(Wording.MAP_FAILED, ElementId.MAP_FAILED)
-            } else {
+            }
+        } else {
+            Box(Modifier.readInOrder(ReadingOrder.MAP)) {
                 ResortMap(
                     resort,
                     search.focus,
                     search.overlay,
                     location,
                     onLocation,
+                    // The map aims at what these leave uncovered.
+                    layout.takeIf { searchHeight != null && creditHeight != null },
+                    search.sheet.height,
                     onState = { mapState = it },
-                    onDrawn = { layers, isBehind ->
+                    onDrawn = { layers, isCovered ->
                         drawn = layers
-                        isRouteBehindButton = isBehind
+                        isRouteCovered = isCovered
                     },
                     onCamera = { camera = it },
                     Modifier.fillMaxSize(),
                 )
+            }
+        }
+        Diagnostics(diagnostics, Modifier.padding(start = covered.left.dp, top = covered.top.dp))
+
+        // Lets the status bar be read over the map.
+        Box(Modifier.fillMaxWidth().height(system.top.dp).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)))
+        if (!hasPanel) Box(Modifier.padding(top = system.top.dp)) { searchButton() }
+
+        Column(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .padding(start = if (hasPanel) size.panelWidth.dp else 0.dp)
+                .offset { IntOffset(0, -sheetHeight().dp.roundToPx()) },
+        ) {
+            if (mapState != MapState.FAILED && (hasPanel || search.sheet.height != SheetHeight.HIGH)) {
                 LocationButton(
                     onClick = {
+                        onSearch(search.locationShown())
                         scope.launch { list.scrollToItem(0) }
                         onShowLocation()
                     },
-                    Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                    Modifier
+                        .align(Alignment.End)
+                        .padding(end = system.right.dp)
+                        .padding(12.dp)
+                        .readInOrder(ReadingOrder.LOCATION_BUTTON),
                 )
+            }
+            Credit(
+                resort.credit,
+                Modifier.onSizeChanged { creditHeight = it.height / density.density.toDouble() },
+                PaddingValues(
+                    start = if (hasPanel) 0.dp else system.left.dp,
+                    end = system.right.dp,
+                    bottom = if (hasPanel) system.bottom.dp else 0.dp,
+                ),
+            )
+        }
+        if (hasPanel) {
+            SidePanel(search.sheet, layout, headingModifier, searchButton, rows)
+        } else {
+            SheetView(
+                search.sheet,
+                layout,
+                motion,
+                onHeight = { onSearch(search.withSheet(it)) },
+                onLowContent = { lowContent = it },
+                headingModifier,
+                low = {
+                    val hasLargeText = density.fontScale > LARGEST_MAP_TEXT_SCALE
+                    Column(Modifier.readInOrder(ReadingOrder.LIST)) {
+                        for (row in search.route.atLow(hasLargeText)) RouteRowView(row, onUpdateRoute)
+                    }
+                },
+                rows,
+                Modifier.align(Alignment.BottomCenter),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ResortList(
+    resort: ResortScreen.Ready,
+    search: SearchState,
+    onSearch: (SearchState) -> Unit,
+    location: LocationState,
+    onUpdateRoute: () -> Unit,
+    list: LazyListState,
+    chosen: Destination,
+    result: RouteResult,
+    diagnostics: List<ListRow>,
+    bottom: Dp,
+) {
+    LazyColumn(
+        Modifier.fillMaxSize().testTag(ElementId.LIST).readInOrder(ReadingOrder.LIST),
+        list,
+        PaddingValues(bottom = bottom),
+    ) {
+        // These items stay when there is nothing in them. The list passes over an item with no height, and what
+        // appeared in it later would be out of view above the top.
+        item {
+            Box(Modifier.heightIn(min = 1.dp)) {
+                search.selected?.let { SelectedSection(it, search, onSearch, chosen) }
             }
         }
-        Credit(resort.credit)
-        HorizontalDivider()
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag(ElementId.LIST), list) {
-            // These items stay when there is nothing in them. If the route's item moved, Compose would make it again,
-            // and TalkBack would announce the route again. The list passes over an item with no height, and what
-            // appeared in it later would be out of view above the top.
-            item {
-                Box(Modifier.heightIn(min = 1.dp)) {
-                    search.selected?.let { SelectedSection(it, search, onSearch, chosen) }
+        item {
+            Box(Modifier.heightIn(min = 1.dp)) {
+                if (location.rows.isNotEmpty()) LocationSection(location)
+            }
+        }
+        // One item, because TalkBack can only be moved to something in an item that is on the screen.
+        item { RouteChoices(search, onSearch, location, chosen, result) }
+        item {
+            Column(Modifier.heightIn(min = 1.dp)) {
+                for (row in search.route.aboveSteps) {
+                    if (row.id == ElementId.ROUTE_STATUS) {
+                        RouteMessage(row, result, Modifier.takesFocus(chosen, search, row.id))
+                    } else {
+                        RouteRowView(row, onUpdateRoute)
+                    }
                 }
             }
-            item {
-                Box(Modifier.heightIn(min = 1.dp)) {
-                    if (location.rows.isNotEmpty()) LocationSection(location)
-                }
-            }
-            // One item, because TalkBack can only be moved to something in an item that is on the screen.
-            item { RouteChoices(search, onSearch, location, chosen, result) }
-            rows(search.route.steps)
-            heading(Wording.KEY_HEADING)
-            item { Key(search.key) }
-            heading(Wording.LIFTS_HEADING)
-            rows(resort.lifts)
-            heading(Wording.RUNS_HEADING)
-            rows(resort.runs)
-            if (BuildConfig.DEBUG) {
-                heading(Wording.DIAGNOSTICS_HEADING)
-                rows(
-                    diagnosticRows(
-                        resort.loadedFrom, mapState, drawn, isRouteBehindButton, camera, MapNetwork.requests,
-                    ),
-                )
+        }
+        rows(search.route.steps)
+        items(search.route.belowSteps, key = { it.id }) { RouteRowView(it, onUpdateRoute) }
+        heading(Wording.KEY_HEADING)
+        item { Key(search.key) }
+        heading(Wording.LIFTS_HEADING)
+        rows(resort.lifts)
+        heading(Wording.RUNS_HEADING)
+        rows(resort.runs)
+        if (diagnostics.isNotEmpty()) {
+            heading(Wording.DIAGNOSTICS_HEADING)
+            rows(diagnosticRowsForList(diagnostics))
+        }
+    }
+}
+
+@Composable
+private fun SearchButton(onClick: () -> Unit, modifier: Modifier, focusModifier: Modifier) {
+    MapText {
+        Box(modifier.readInOrder(ReadingOrder.SEARCH)) {
+            OutlinedButton(
+                onClick,
+                focusModifier.fillMaxWidth().heightIn(min = 48.dp).testTag(ElementId.SEARCH),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Text(Wording.SEARCH, Modifier.weight(1f))
             }
         }
     }
 }
 
-/** Stops growing at [LARGEST_CREDIT_SCALE]. It is always on the screen, so it would leave no room for the list. */
+/** [margins] are what the system covers beside and below it. */
 @Composable
-private fun Credit(text: String) {
-    val density = LocalDensity.current
-    val limited = if (density.fontScale > LARGEST_CREDIT_SCALE) {
-        Density(density.density, LARGEST_CREDIT_SCALE)
-    } else {
-        density
-    }
-    CompositionLocalProvider(LocalDensity provides limited) {
+private fun Credit(text: String, modifier: Modifier, margins: PaddingValues) {
+    MapText {
         Text(
             text,
-            Modifier.testTag(ElementId.CREDIT).padding(horizontal = 16.dp, vertical = 4.dp),
+            modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.93f))
+                .padding(margins)
+                .readInOrder(ReadingOrder.CREDIT)
+                .testTag(ElementId.CREDIT)
+                .padding(horizontal = 16.dp, vertical = 4.dp),
             style = MaterialTheme.typography.labelSmall,
         )
     }
 }
 
-private const val LARGEST_CREDIT_SCALE = 1.3f
+/** Has what the tests read, so that they don't have to scroll to the end of the list. It can't be seen or touched. */
+@Composable
+private fun Diagnostics(rows: List<ListRow>, modifier: Modifier) {
+    Column(modifier.readInOrder(ReadingOrder.MAP)) {
+        for (row in rows) {
+            Box(
+                Modifier.size(3.dp).semantics {
+                    testTag = row.id
+                    contentDescription = row.label
+                },
+            )
+        }
+    }
+}
+
+/** What is here is read together, at this place in the [ReadingOrder]. */
+private fun Modifier.readInOrder(place: Float): Modifier = semantics {
+    isTraversalGroup = true
+    traversalIndex = place
+}
+
+private fun Modifier.padding(edges: Edges): Modifier =
+    edges.run { padding(left.dp, top.dp, right.dp, bottom.dp) }
+
+@Composable
+private fun WindowInsets.edges(): Edges {
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    fun dp(pixels: Int) = pixels / density.density.toDouble()
+    return Edges(dp(getLeft(density, direction)), dp(getTop(density)), dp(getRight(density, direction)), dp(getBottom(density)))
+}
 
 /** Where TalkBack should go. */
 private class Destination {
     val focus = FocusRequester()
     val position = BringIntoViewRequester()
+}
+
+/** Scrolls to a new route or message, and moves TalkBack to the message if the user has just chosen an end. */
+@Composable
+private fun FollowRoute(move: ListMove?, list: LazyListState, message: Destination, result: RouteResult) {
+    // Android can restart the screen later, such as for a new text size, which starts this again.
+    var last by remember { mutableStateOf(move) }
+    LaunchedEffect(move) {
+        if (move == null || move === last) return@LaunchedEffect
+        last = move
+        when (move.target) {
+            ListMove.Target.ROUTE -> list.scrollToItem(RESULT_ITEM)
+            ListMove.Target.MESSAGE -> list.showMessage()
+        }
+        if (move.movesScreenReader) {
+            result.isHeld = false
+            withFrameNanos {} // Until the list has been laid out with the message.
+            message.focus.requestFocus()
+        }
+    }
 }
 
 /** Says what was cleared to someone using a screen reader, and shows [control] and moves TalkBack to it. */
@@ -340,10 +530,10 @@ private class RouteResult {
 
     /** The app is waiting for the user's location, or finding the route now that it has it. */
     var isAwaited = false
-    var statusPlace: LayoutCoordinates? = null
+    var messagePlace: LayoutCoordinates? = null
 }
 
-/** Says the route's result if the status is out of view, because TalkBack ignores a live region there. */
+/** Says the route's result, unless it is a message in view. That is a live region, which TalkBack ignores out of view. */
 @Composable
 private fun RouteAnnouncement(route: RoutePlan, result: RouteResult) {
     val isMenuClosed = LocalWindowInfo.current.isWindowFocused
@@ -356,15 +546,15 @@ private fun RouteAnnouncement(route: RoutePlan, result: RouteResult) {
         delay(500.milliseconds)
         result.isHeld = false
         result.isAwaited = route.isWaitingForLocation
-        val isInView = result.statusPlace?.let { it.isAttached && !it.boundsInWindow().isEmpty } ?: false
+        val isInView = result.messagePlace?.let { it.isAttached && !it.boundsInWindow().isEmpty } ?: false
         @Suppress("DEPRECATION")
-        if (!isInView) route.status?.let(view::announceForAccessibility)
+        if (route.message == null || !isInView) route.announcement?.let(view::announceForAccessibility)
     }
 }
 
 /** Lets [chosen] move TalkBack to the element with this [id], if it is where the last choice or clearing leads. */
 private fun Modifier.takesFocus(chosen: Destination, search: SearchState, id: String): Modifier =
-    if ((search.clearing?.elementId ?: search.choice?.elementId) == id) {
+    if (search.destination == id) {
         bringIntoViewRequester(chosen.position).focusRequester(chosen.focus).focusable()
     } else {
         this
@@ -372,9 +562,21 @@ private fun Modifier.takesFocus(chosen: Destination, search: SearchState, id: St
 
 private const val ROUTE_ITEM = 2
 
+/** Has the message, and what else comes before the steps. */
+private const val RESULT_ITEM = 3
+
 /** Scrolls to the item with the route's ends, unless some of it is in view. */
 private suspend fun LazyListState.showRoute() {
     if (layoutInfo.visibleItemsInfo.none { it.index == ROUTE_ITEM }) scrollToItem(ROUTE_ITEM)
+}
+
+/** Scrolls to the item with the message, unless all of it is in view. */
+private suspend fun LazyListState.showMessage() {
+    withFrameNanos {} // Until the list has been laid out with it.
+    val isInView = layoutInfo.run {
+        visibleItemsInfo.any { it.index == RESULT_ITEM && it.offset >= 0 && it.offset + it.size <= viewportEndOffset }
+    }
+    if (!isInView) scrollToItem(RESULT_ITEM)
 }
 
 @Composable
@@ -416,36 +618,38 @@ private fun RouteChoices(
             result.isHeld = true
             onSearch(search.limited(it, location))
         }
-        route.status?.let {
-            Text(
-                it,
-                Modifier
-                    .takesFocus(chosen, search, ElementId.ROUTE_STATUS)
-                    .onGloballyPositioned { place -> result.statusPlace = place }
-                    .clearAndSetSemantics {
-                        testTag = ElementId.ROUTE_STATUS
-                        liveRegion = LiveRegionMode.Polite
-                        contentDescription = if (result.isHeld) "" else it
-                    }
-                    .padding(16.dp, 8.dp),
-            )
-        }
-        for (note in route.notes) ListRowView(note)
-        if (route.canUpdate) {
-            TextButton(
-                {
-                    result.isHeld = true
-                    onSearch(search.routeUpdated(location))
-                },
-                Modifier.padding(start = 4.dp).testTag(ElementId.UPDATE_ROUTE),
-            ) { Text(Wording.UPDATE_ROUTE) }
-        }
         if (route.canClear) {
             TextButton(
                 { onSearch(search.routeCleared()) },
                 Modifier.padding(start = 4.dp).testTag(ElementId.CLEAR_ROUTE),
             ) { Text(Wording.CLEAR_ROUTE) }
         }
+    }
+}
+
+/** Why there is no route. */
+@Composable
+private fun RouteMessage(row: ListRow, result: RouteResult, modifier: Modifier) {
+    Text(
+        row.title,
+        modifier
+            .onGloballyPositioned { place -> result.messagePlace = place }
+            .clearAndSetSemantics {
+                testTag = row.id
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = if (result.isHeld) "" else row.label
+            }
+            .padding(16.dp, 8.dp),
+    )
+}
+
+/** A row about the route, which can be the button that updates it. */
+@Composable
+private fun RouteRowView(row: ListRow, onUpdate: () -> Unit) {
+    if (row.id == ElementId.UPDATE_ROUTE) {
+        TextButton(onUpdate, Modifier.padding(start = 4.dp).testTag(row.id)) { Text(row.title) }
+    } else {
+        ListRowView(row)
     }
 }
 

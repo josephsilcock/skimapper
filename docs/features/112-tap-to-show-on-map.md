@@ -7,7 +7,7 @@ release: first
 
 Tapping a route step, a run or a lift does nothing today, though people expect it to show where that is. It should.
 
-**Prototype:** [`prototypes/declutter/option-1.html`](../../prototypes/declutter/option-1.html), which opens in a browser. Don't copy its code. It needs feature [110](110-map-with-a-sheet.md) first. It can be built before or after feature [113](113-steps-and-route-line.md). Whichever comes second makes a row of joined walks one button, which marks the row, highlights all its walks and fits them all in view. The prototype shows only the first.
+**Prototype:** [`prototypes/declutter/option-1.html`](../../prototypes/declutter/option-1.html), which opens in a browser. Don't copy its code. It needs feature [152](152-selected-item-in-the-sheet.md) first. It can be built before or after feature [113](113-steps-and-route-line.md). Whichever comes second makes a row of joined walks one button, which marks the row, highlights all its walks and fits them all in view. The prototype shows only the first.
 
 ## Design
 

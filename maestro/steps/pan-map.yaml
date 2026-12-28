@@ -1,0 +1,5 @@
+# Drags the map to the west, so that it shows what is further east. The sheet can't be at its high height. A swipe on the
+# map element would start in its middle, which can be under the sheet.
+appId: io.github.josephsilcock.skimapper
+---
+- swipe: { start: "85%,30%", end: "15%,30%", duration: 1000 }

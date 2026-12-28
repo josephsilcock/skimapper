@@ -1,6 +1,7 @@
-# Zooms in one step, because run names don't fit when the whole resort is in view.
+# Zooms in one step, because run names don't fit when the whole resort is in view. Leaves the sheet at its middle height.
 appId: io.github.josephsilcock.skimapper
 ---
+- runFlow: { file: set-sheet.yaml, env: { HEIGHT: middle } }
 - runFlow: copy-view.yaml
 # Android ignores two taps that are too close together or too far apart, so a slow emulator may need another go.
 - repeat:
@@ -8,7 +9,7 @@ appId: io.github.josephsilcock.skimapper
     while:
       visible: { id: diagnostic-zoom, text: "${output.zoom}" }
     commands:
-      - doubleTapOn: { id: map, delay: 200 }
+      - doubleTapOn: { point: "50%,30%", delay: 200 }
       - waitForAnimationToEnd
 - assertNotVisible: { id: diagnostic-zoom, text: "${output.zoom}" }
 - assertVisible: { id: diagnostic-zoom }

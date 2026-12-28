@@ -16,14 +16,14 @@ appId: io.github.josephsilcock.skimapper
 - evalScript: ${output.openingZoom = output.zoom; output.openingCentre = output.centre}
 - runFlow: steps/choose-route.yaml
 - extendedWaitUntil:
-    visible: { id: route-status, text: "8 steps" }
+    visible: { id: sheet-heading, text: "8 steps, .*" }
     timeout: 5000
 # Leaving with Back and opening the app again keeps the route. iPhone has no Back.
 - runFlow:
     when: { platform: Android }
     commands:
       - back
-      - assertNotVisible: { id: route-status }
+      - assertNotVisible: { id: sheet-heading }
       - launchApp:
           permissions: { all: deny }
           stopApp: false
@@ -31,7 +31,7 @@ appId: io.github.josephsilcock.skimapper
             blockNetwork: "true"
             resort: trial
       - extendedWaitUntil:
-          visible: { id: route-status, text: "8 steps" }
+          visible: { id: sheet-heading, text: "8 steps, .*" }
           timeout: 30000
 - runFlow: steps/check-route-ends.yaml
 - runFlow: steps/check-limit.yaml

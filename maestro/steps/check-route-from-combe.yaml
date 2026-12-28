@@ -1,27 +1,31 @@
-# Expects a route to the bottom of Mayentzet from the user's location, part way down Combe.
+# Expects a route to the bottom of Mayentzet from the user's location, part way down Combe. Leaves the
+# sheet at its high height.
 appId: io.github.josephsilcock.skimapper
 ---
-- runFlow: { file: scroll-down-to.yaml, env: { ID: route-status, TEXT: "3 steps" } }
+- assertVisible: { id: sheet-heading, text: "3 steps, .*" }
+- runFlow: raise-sheet.yaml
+- scrollUntilVisible: { element: { id: route-start }, direction: UP, timeout: 60000, speed: 80 }
+- runFlow:
+    file: scroll-down-to.yaml
+    env:
+      ID: route-caution
+      TEXT: "Check where you are before you set off\\. Your location may not be exact, and the ground in between may not be safe\\."
+- assertNotVisible: { id: route-moved }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: step-1, TEXT: "1\\. Combe, Run, Red \\(intermediate\\)" } }
+- assertVisible: { id: step-1, below: { id: route-caution } }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: step-2, TEXT: "2\\. Unnamed run, Red \\(intermediate\\)" } }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: step-3, TEXT: "3\\. Walk, About 20 metres" } }
+- assertNotVisible: { id: step-4 }
 - runFlow:
     file: scroll-down-to.yaml
     env:
       ID: route-starts-at
       TEXT: "Starts on Combe, Run, Red \\(intermediate\\), About 10 metres away when this route was found"
-- runFlow:
-    file: scroll-down-to.yaml
-    env:
-      ID: route-caution
-      TEXT: "Your location may not be exact, and the ground in between may not be safe\\. Check where you are before you set off\\."
-- assertNotVisible: { id: route-moved }
-- scrollUntilVisible: { element: { id: update-route }, speed: 15 }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: update-route, TEXT: ".*" } }
 - assertVisible: "Update route"
-- runFlow: { file: scroll-down-to.yaml, env: { ID: step-1, TEXT: "1\\. Combe, Run, Red \\(intermediate\\)" } }
-- runFlow: { file: scroll-down-to.yaml, env: { ID: step-2, TEXT: "2\\. Unnamed run, Red \\(intermediate\\)" } }
-- runFlow: { file: scroll-down-to.yaml, env: { ID: step-3, TEXT: "3\\. Walk, About 20 metres" } }
-- assertNotVisible: { id: step-4 }
+- assertVisible: { id: update-route, below: { id: route-starts-at } }
 - takeScreenshot: route-from-my-location
-- scrollUntilVisible: { element: { id: diagnostic-network }, timeout: 60000, speed: 80 }
-- scrollUntilVisible: { element: { id: drawn-location, text: "Location: drawn" }, direction: UP, speed: 15 }
-- scrollUntilVisible: { element: { id: drawn-route-ends, text: "Route ends: drawn" }, direction: UP, speed: 15 }
-- scrollUntilVisible: { element: { id: drawn-route, text: "Route: drawn" }, direction: UP, speed: 15 }
-- runFlow: { file: scroll-down-to.yaml, env: { ID: diagnostic-route-behind-button, TEXT: "Route behind button: no" } }
+- assertVisible: { id: drawn-location, text: "Location: drawn" }
+- assertVisible: { id: drawn-route-ends, text: "Route ends: drawn" }
+- assertVisible: { id: drawn-route, text: "Route: drawn" }
+- assertVisible: { id: diagnostic-route-covered, text: "Route covered: no" }

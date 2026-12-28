@@ -1,10 +1,10 @@
 # Expects the ends from choose-route.yaml with the limit at red. The steps match RoutePlanTest in the core.
 appId: io.github.josephsilcock.skimapper
 ---
-- runFlow: { file: scroll-down-to.yaml, env: { ID: route-status, TEXT: ".*" } }
 - extendedWaitUntil:
-    visible: { id: route-status, text: "7 steps" }
+    visible: { id: sheet-heading, text: "7 steps, .*" }
     timeout: 5000
+- runFlow: raise-sheet.yaml
 - runFlow: { file: scroll-down-to.yaml, env: { ID: step-1, TEXT: "1\\. Médran 2, Lift" } }
 - runFlow: { file: scroll-down-to.yaml, env: { ID: step-2, TEXT: "2\\. Walk, About 40 metres" } }
 - runFlow: { file: scroll-down-to.yaml, env: { ID: step-3, TEXT: "3\\. Mix, Run, Red \\(intermediate\\)" } }

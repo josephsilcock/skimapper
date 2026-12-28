@@ -40,12 +40,12 @@ enum class MapPart(
         /** Every layer that the apps have to ask the map about. */
         val allLayers: List<String> = entries.flatMap { it.layers }
 
-        /** The layers to look for behind the location button. */
+        /** The layers to look for where the map is covered. */
         val routeLayers: List<String> = ROUTE.layers + ROUTE_ENDS.layers
     }
 }
 
-/** Where the map is looking, once it has stopped moving. */
+/** The place in the middle of the uncovered map, and how close it is, once it has stopped moving. */
 data class MapCamera(val zoom: Double, val latitude: Double, val longitude: Double)
 
 enum class MapState(internal val label: String) {
@@ -70,15 +70,15 @@ object LaunchOption {
 }
 
 /**
- * The rows of the diagnostics section. [drawnLayers] are those of [MapPart.allLayers] that the map says it is showing
- * in the current view. [isRouteBehindButton] is whether any of [MapPart.routeLayers] is drawn in the corner of the map
- * that holds the location button. [camera] is null until the map has first been placed.
+ * What debug builds say about the map, for the tests to read. [drawnLayers] are those of [MapPart.allLayers] that the map
+ * says it is showing where it is uncovered. [isRouteCovered] is whether any of [MapPart.routeLayers] is drawn in
+ * [ScreenLayout.areasToKeepRouteOut]. [camera] is null until the map has first been placed.
  */
 fun diagnosticRows(
     loadedFrom: String,
     state: MapState,
     drawnLayers: Set<String>,
-    isRouteBehindButton: Boolean,
+    isRouteCovered: Boolean,
     camera: MapCamera?,
     networkRequests: Int,
 ): List<ListRow> =
@@ -89,8 +89,8 @@ fun diagnosticRows(
         ListRow(part.id, "${part.label}: ${if (part.isDrawn(drawnLayers)) "drawn" else "not drawn"}", detail = null)
     } + listOf(
         ListRow(
-            "diagnostic-route-behind-button",
-            "Route behind button: ${if (isRouteBehindButton) "yes" else "no"}",
+            "diagnostic-route-covered",
+            "Route covered: ${if (isRouteCovered) "yes" else "no"}",
             detail = null,
         ),
         ListRow("diagnostic-network", "Network requests: $networkRequests", detail = null),
@@ -101,5 +101,8 @@ fun diagnosticRows(
             detail = null,
         ),
     )
+
+/** The same rows for the end of the list, where people read them. Their identifiers differ, so that tests find one of each. */
+fun diagnosticRowsForList(rows: List<ListRow>): List<ListRow> = rows.map { it.copy(id = "list-${it.id}") }
 
 private fun rounded(value: Double, parts: Int): Double = (value * parts).roundToLong() / parts.toDouble()

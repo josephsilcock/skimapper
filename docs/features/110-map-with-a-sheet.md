@@ -1,5 +1,5 @@
 ---
-status: ready
+status: built
 release: first
 ---
 
@@ -303,3 +303,6 @@ Add checks for criterion 2's "Route covered: no", the three heights by tapping, 
 - **The sizes** of 46%, 64, 296, 400 and 45% come from the prototype, rounded. The prototype stops high at 68% of the screen. This goes higher, because the design says "as many steps as fit".
 - **The status strip and the credit's background** follow the prototype, in today's colours.
 - **The location button keeps its round shape** until 151 joins search to it.
+- **While the heading is dragged,** the sheet already shows what it would settle at, so that nothing jumps when it is let go. If two heights are the same size, it settles at the taller one, because low shows less.
+- **While a route from "My location" is found again at low,** the warning stays under the heading, so that the sheet doesn't shrink and grow.
+- **At low, what doesn't fit scrolls,** which can happen with the largest text on a small phone.

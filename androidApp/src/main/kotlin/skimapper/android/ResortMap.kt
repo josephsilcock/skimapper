@@ -6,10 +6,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.doOnLayout
 import androidx.lifecycle.Lifecycle
@@ -28,6 +31,7 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
 import skimapper.core.BaseMap
+import skimapper.core.Edges
 import skimapper.core.LocationState
 import skimapper.core.MapArea
 import skimapper.core.MapCamera
@@ -38,13 +42,20 @@ import skimapper.core.MapPart
 import skimapper.core.MapSource
 import skimapper.core.MapState
 import skimapper.core.ResortScreen
+import skimapper.core.ScreenArea
+import skimapper.core.ScreenLayout
+import skimapper.core.SheetHeight
 import skimapper.core.Wording
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Draws the resort, [overlay] and the user's position, and moves to [focus] each time it changes. In debug builds only,
- * [onDrawn] says which of the style's layers are drawn in the current view and whether the route is behind the location
- * button, and [onCamera] says where the map is each time it stops moving.
+ * Draws the resort, [overlay] and the user's position, and moves to [focus] each time it changes. It aims at the part
+ * that [layout] leaves uncovered with the sheet at [sheet], and stays where it is when only the sheet changes. In debug
+ * builds only, [onDrawn] says which of the style's layers are drawn there and whether any of the route is covered, and
+ * [onCamera] says where the map is each time it stops moving.
+ *
+ * Put it on the screen from the first frame, with [layout] null until the screen has been measured. If it is added later,
+ * Android gives it nothing to draw on until something else on the screen changes.
  */
 @Composable
 fun ResortMap(
@@ -53,13 +64,17 @@ fun ResortMap(
     overlay: MapOverlay,
     location: LocationState,
     onLocation: ((LocationState) -> LocationState) -> Unit,
+    layout: ScreenLayout?,
+    sheet: SheetHeight,
     onState: (MapState) -> Unit,
-    onDrawn: (drawnLayers: Set<String>, isRouteBehindButton: Boolean) -> Unit,
+    onDrawn: (drawnLayers: Set<String>, isRouteCovered: Boolean) -> Unit,
     onCamera: (MapCamera) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val currentOnLocation by rememberUpdatedState(onLocation)
+    val currentLayout by rememberUpdatedState(layout)
+    val currentSheet by rememberUpdatedState(sheet)
     val currentOnState by rememberUpdatedState(onState)
     val currentOnDrawn by rememberUpdatedState(onDrawn)
     val currentOnCamera by rememberUpdatedState(onCamera)
@@ -83,12 +98,26 @@ fun ResortMap(
             }
         }
     }
-    LaunchedEffect(mapView, focus) {
+    val density = LocalDensity.current.density
+    // The sheet's height when the map last moved, which says what the map is padded for.
+    var paddedFor by remember(mapView) { mutableStateOf<SheetHeight?>(null) }
+    val isMeasured = layout != null
+    LaunchedEffect(mapView, focus, isMeasured) {
+        if (!isMeasured) return@LaunchedEffect
         mapView.getMapAsync { map ->
             // The map can only fit an area once it knows its own size.
             mapView.doOnLayout {
-                map.moveTo(focus, it.resources.displayMetrics.density)
+                val now = currentLayout ?: return@doOnLayout
+                paddedFor = currentSheet
+                map.moveTo(focus, now, currentSheet, density)
             }
+        }
+    }
+    LaunchedEffect(mapView, layout?.shape) {
+        mapView.getMapAsync { map ->
+            // Such as when the phone is turned. The place in the middle stays there.
+            val covered = paddedFor?.let { currentLayout?.covered(it) }
+            if (covered != null) map.moveCamera(map.cameraPosition.target, map.cameraPosition.zoom, covered, density)
         }
     }
     LaunchedEffect(mapView, overlay) {
@@ -105,12 +134,15 @@ fun ResortMap(
             map.getStyle { it.getSourceAs<GeoJsonSource>(MapSource.LOCATION)?.setGeoJson(location.geoJson) }
         }
     }
-    LaunchedEffect(mapView, location.move) {
+    LaunchedEffect(mapView, location.move, isMeasured) {
         val move = location.move ?: return@LaunchedEffect
+        if (!isMeasured) return@LaunchedEffect
         mapView.getMapAsync { map ->
             // Waits its turn after the focus above, which is always the older of the two.
             mapView.doOnLayout {
-                map.moveTo(move)
+                val now = currentLayout ?: return@doOnLayout
+                paddedFor = currentSheet
+                map.moveTo(move, now.covered(currentSheet), density)
                 currentOnLocation(LocationState::moved)
             }
         }
@@ -123,15 +155,22 @@ fun ResortMap(
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 while (true) {
                     delay(1.seconds)
-                    mapView.getMapAsync { currentOnDrawn(it.drawnLayers(mapView), it.isRouteBehindButton(mapView)) }
+                    mapView.getMapAsync {
+                        val now = currentLayout ?: return@getMapAsync
+                        val uncovered = now.uncoveredArea(currentSheet)
+                        val elsewhere = now.areasToKeepRouteOut(currentSheet, LOCATION_BUTTON_CORNER)
+                        val isRouteCovered = elsewhere.any { area -> it.isAnyDrawn(area, density, MapPart.routeLayers) }
+                        currentOnDrawn(
+                            MapPart.allLayers.filter { layer -> it.isAnyDrawn(uncovered, density, listOf(layer)) }.toSet(),
+                            isRouteCovered,
+                        )
+                    }
                 }
             }
         }
     }
     AndroidView(factory = { mapView }, modifier = modifier)
 }
-
-private const val TOP_AND_BOTTOM_MARGIN = 32
 
 private fun MapLibreMap.show(resort: ResortScreen.Ready) {
     // The credit is always on the screen, so the map doesn't need its own.
@@ -146,31 +185,33 @@ private fun MapLibreMap.show(resort: ResortScreen.Ready) {
     }
 }
 
-private fun MapLibreMap.moveTo(focus: MapFocus, density: Float) {
-    val side = (focus.sideMargin * density).toInt()
-    val end = (TOP_AND_BOTTOM_MARGIN * density).toInt()
-    val fitted = getCameraForLatLngBounds(focus.area.toBounds(), intArrayOf(side, end, side, end)) ?: return
-    val zoom = minOf(fitted.zoom, BaseMap.CLOSEST_FOCUS_ZOOM)
-    moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(fitted).zoom(zoom).build()))
+private fun MapLibreMap.moveTo(focus: MapFocus, layout: ScreenLayout, sheet: SheetHeight, density: Float) {
+    val covered = layout.covered(sheet)
+    val side = focus.sideMargin
+    val end = layout.endMargin(sheet)
+    val padding = covered.run { doubleArrayOf(left + side, top + end, right + side, bottom + end) }
+    val fitted = getCameraForLatLngBounds(focus.area.toBounds(), padding.map { (it * density).toInt() }.toIntArray())
+    // The margins are the same on opposite sides, so without them the same place is in the middle.
+    if (fitted != null) moveCamera(fitted.target, minOf(fitted.zoom, BaseMap.CLOSEST_FOCUS_ZOOM), covered, density)
 }
 
-private fun MapLibreMap.moveTo(move: MapMove) {
+private fun MapLibreMap.moveTo(move: MapMove, covered: Edges, density: Float) {
     val zoom = maxOf(cameraPosition.zoom, move.minimumZoom ?: 0.0)
-    moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(move.latitude, move.longitude), zoom))
+    moveCamera(LatLng(move.latitude, move.longitude), zoom, covered, density)
 }
 
-/** Asks MapLibre what it rendered, instead of assuming that a layer in the style has been drawn. */
-private fun MapLibreMap.drawnLayers(mapView: MapView): Set<String> {
-    val view = RectF(0f, 0f, mapView.width.toFloat(), mapView.height.toFloat())
-    return MapPart.allLayers.filter { queryRenderedFeatures(view, it).isNotEmpty() }.toSet()
+/** Puts [target] in the middle of what isn't [covered]. */
+private fun MapLibreMap.moveCamera(target: LatLng?, zoom: Double, covered: Edges, density: Float) {
+    val padding = covered.run { doubleArrayOf(left * density, top * density, right * density, bottom * density) }
+    moveCamera(
+        CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(target).zoom(zoom).padding(padding).build()),
+    )
 }
 
-private fun MapLibreMap.isRouteBehindButton(mapView: MapView): Boolean {
-    val button = LOCATION_BUTTON_CORNER * mapView.resources.displayMetrics.density
-    val right = mapView.width.toFloat()
-    val bottom = mapView.height.toFloat()
-    val corner = RectF(right - button, bottom - button, right, bottom)
-    return queryRenderedFeatures(corner, *MapPart.routeLayers.toTypedArray()).isNotEmpty()
+/** Asks MapLibre what it rendered in [area], instead of assuming that a layer in the style has been drawn. */
+private fun MapLibreMap.isAnyDrawn(area: ScreenArea, density: Float, layers: List<String>): Boolean {
+    val (left, top, right, bottom) = listOf(area.left, area.top, area.right, area.bottom).map { it.toFloat() * density }
+    return queryRenderedFeatures(RectF(left, top, right, bottom), *layers.toTypedArray()).isNotEmpty()
 }
 
 private fun MapLibreMap.camera(): MapCamera? =

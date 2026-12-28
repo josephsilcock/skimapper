@@ -46,7 +46,7 @@ class RoutePlan private constructor(
         get() = RouteLimit.entries.map { LimitChoice(it, it.words(resort.country), isCurrent = it == limit) }
 
     /** Null until both ends are chosen. */
-    val status: String?
+    internal val status: String?
         get() = when (outcome) {
             null -> null
             is Outcome.Finding -> Wording.FINDING_ROUTE
@@ -59,23 +59,56 @@ class RoutePlan private constructor(
             is Outcome.Found -> Wording.stepCount(outcome.route.steps.size)
         }
 
-    /** What to show below [status] about a route from the user's location, or empty. */
-    val notes: List<ListRow>
-        get() {
-            val place = (outcome as? Outcome.Found)?.route?.place
-            return listOfNotNull(
-                ListRow(ElementId.ROUTE_MOVED, Wording.START_MOVED, detail = null)
-                    .takeIf { hasMoved && outcome !is Outcome.Finding },
-                place?.let(::startRow),
-                ListRow(ElementId.ROUTE_CAUTION, Wording.START_CAUTION, detail = null)
-                    .takeIf { place != null || outcome is Outcome.EndIsClose },
-            )
-        }
+    /** The words at the top of the sheet. */
+    internal val heading: String get() = status.takeIf { message == null } ?: Wording.PLAN_ROUTE
+
+    /** Why there is no route, or null if there is one, it is still being found, or an end hasn't been chosen. */
+    val message: String? get() = status.takeIf { outcome !is Outcome.Finding && outcome !is Outcome.Found }
+
+    /** What came of choosing both ends, for a screen reader to say. Null until they are chosen. */
+    val announcement: String?
+        get() = startRow?.let { "$status. ${it.title}. ${it.detail}." } ?: status
+
+    /**
+     * What the list shows between **Clear route** and [steps]. The row called [ElementId.UPDATE_ROUTE], here, in
+     * [belowSteps] or in [atLow], is a button that calls [SearchState.routeUpdated]. The list never has two.
+     */
+    val aboveSteps: List<ListRow>
+        get() = listOfNotNull(
+            message?.let { ListRow(ElementId.ROUTE_STATUS, it, detail = null) },
+            ListRow(ElementId.ROUTE_MOVED, Wording.START_MOVED, detail = null).takeIf { isOutOfDate },
+            updateRow.takeIf { isOutOfDate },
+            ListRow(ElementId.ROUTE_CAUTION, Wording.START_CAUTION, detail = null)
+                .takeIf { place != null || outcome is Outcome.EndIsClose },
+        )
+
+    /** What the list shows straight after [steps]. */
+    val belowSteps: List<ListRow>
+        get() = listOfNotNull(startRow, updateRow.takeIf { canUpdate && !isOutOfDate })
+
+    /** What the sheet shows below its heading at [SheetHeight.LOW]. Text over 1.3 times the normal size is large. */
+    fun atLow(hasLargeText: Boolean): List<ListRow> {
+        val caution = if (hasLargeText) Wording.START_CHECK else Wording.START_CAUTION
+        return listOfNotNull(
+            ListRow(ElementId.ROUTE_MOVED, Wording.START_MOVED_SHORT, detail = null).takeIf { isOutOfDate },
+            updateRow.takeIf { isOutOfDate },
+            // It stays while the route is being found again, so that the sheet keeps its height.
+            ListRow(ElementId.ROUTE_CAUTION, caution, detail = null)
+                .takeIf { place != null || outcome is Outcome.Finding && isFromMyLocation },
+        )
+    }
+
+    private val place: StartingPlace? get() = (outcome as? Outcome.Found)?.route?.place
+
+    /** Whether to say that the user has moved. */
+    private val isOutOfDate: Boolean get() = hasMoved && outcome !is Outcome.Finding
+
+    private val updateRow = ListRow(ElementId.UPDATE_ROUTE, Wording.UPDATE_ROUTE, detail = null)
 
     /** Whether to offer to find the route again from where the user is now. */
     val canUpdate: Boolean get() = isFromMyLocation && end != null
 
-    /** Whether [status] will change by itself once the user's location is good enough. */
+    /** Whether [message] will change by itself once the user's location is good enough. */
     val isWaitingForLocation: Boolean get() = outcome is Outcome.Waiting
 
     val canClear: Boolean get() = start != null || end != null
@@ -164,15 +197,16 @@ class RoutePlan private constructor(
         return RoutePlan(resort, limit, start, end, outcome, foundFrom, hasMoved)
     }
 
-    private fun startRow(place: StartingPlace): ListRow {
-        val label = resort.rowOf(place.id).label
-        val isLift = resort.lifts.any { it.id == place.id }
-        return ListRow(
-            ElementId.ROUTE_STARTS_AT,
-            if (isLift) Wording.startsAt(label) else Wording.startsOn(label),
-            Wording.metresAwayWhenFound(place.centimetres),
-        )
-    }
+    private val startRow: ListRow?
+        get() = place?.let { place ->
+            val label = resort.rowOf(place.id).label
+            val isLift = resort.lifts.any { it.id == place.id }
+            ListRow(
+                ElementId.ROUTE_STARTS_AT,
+                if (isLift) Wording.startsAt(label) else Wording.startsOn(label),
+                Wording.metresAwayWhenFound(place.centimetres),
+            )
+        }
 
     private fun endButton(id: String, heading: String, prompt: String, end: SearchResult?) =
         RouteButton(id, heading, end?.row?.title ?: prompt, end?.row?.detail)

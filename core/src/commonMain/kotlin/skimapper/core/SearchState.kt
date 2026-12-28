@@ -1,9 +1,9 @@
 package skimapper.core
 
 /**
- * What the user is searching for, and what they have chosen: a run or lift to look at, and the ends and limit of a
- * route. Each function returns the state after something the user does. The ones that can start to find a route need the
- * user's location as it is now.
+ * What the user is searching for, and what they have chosen: a run or lift to look at, the ends and limit of a route, and
+ * the height of the sheet. Each function returns the state after something the user does. The ones that can start to find
+ * a route need the user's location as it is now.
  *
  * It can hold the user's position, so it must never be saved, logged or sent anywhere.
  */
@@ -22,7 +22,26 @@ class SearchState private constructor(
     val choice: Choice?,
     /** The last thing cleared, or null if there is none or the user has since opened search. */
     val clearing: Clearing?,
+    /** The last place that the list had to scroll to because of a route or a message, or null. */
+    val listMove: ListMove?,
+    height: SheetHeight,
+    /** Why [RoutePlan.request] is being found, or the last one was. */
+    private val reason: Reason,
 ) {
+    private enum class Reason {
+        /** The user chose an end. */
+        END,
+
+        /** The user's location became good enough. */
+        POSITION,
+
+        /** The user chose a limit or updated the route, when there was no route. */
+        CHANGE,
+
+        /** The same, in place of a route that was showing. */
+        REPLACEMENT,
+    }
+
     private enum class Purpose(val prompt: String) {
         SELECT(Wording.SEARCH),
         START(Wording.CHOOSE_START),
@@ -51,6 +70,9 @@ class SearchState private constructor(
         overlay = MapOverlay(highlighted = emptyList(), route = emptyList()),
         choice = null,
         clearing = null,
+        listMove = null,
+        height = SheetHeight.MIDDLE,
+        reason = Reason.END,
     )
 
     /** Whether search covers the screen. */
@@ -69,6 +91,18 @@ class SearchState private constructor(
 
     /** The run or lift to look at, or null. */
     val selected: ListRow? = selection?.row?.copy(id = ElementId.SELECTED)
+
+    /** The sheet is never low without a route, because that would hide planning and messages. */
+    val sheet: Sheet = run {
+        val hasLow = route.foundSteps.isNotEmpty() || route.request != null && reason == Reason.REPLACEMENT
+        Sheet(if (hasLow) height else maxOf(height, SheetHeight.MIDDLE), route.heading, hasLow)
+    }
+
+    /** The identifier of the part of the screen where a screen reader goes after the last choice or clearing, or null. */
+    val destination: String?
+        get() = clearing?.elementId ?: choice?.elementId?.let {
+            if (it == ElementId.SHEET_HEADING && route.message != null) ElementId.ROUTE_STATUS else it
+        }
 
     val key: List<KeyEntry> = mapKey(source.resort, hasRoute = route.foundSteps.isNotEmpty())
 
@@ -94,21 +128,39 @@ class SearchState private constructor(
             selection = result,
             focus = MapFocus(MapArea.around(lines(result).flatten())),
             choice = Choice(ElementId.SELECTED),
+            height = SheetHeight.MIDDLE,
         )
     }
+
+    fun withSheet(height: SheetHeight): SearchState = with(height = height)
+
+    /** The user has tapped the button that shows their location, which is at the top of the list. */
+    fun locationShown(): SearchState = with(height = SheetHeight.MIDDLE)
 
     /** Stops looking at the selected run or lift. */
     fun cleared(): SearchState = with(
         selection = null,
         focus = focusWithoutSelection(route),
         clearing = Clearing(Wording.SELECTION_CLEARED, ElementId.SEARCH),
+        height = maxOf(sheet.height, SheetHeight.MIDDLE),
     )
 
     /** Does nothing if the user has changed an end or the limit since the route was asked for. */
     fun answered(answer: RouteAnswer): SearchState {
         if (answer.request !== route.request) return this
         val answered = route.answered(answer)
-        return with(route = answered, focus = if (selection == null) focusWithoutSelection(answered) else focus)
+        val isNew = reason == Reason.END || reason == Reason.POSITION
+        val isFound = answered.message == null
+        return with(
+            route = answered,
+            focus = if (selection == null) focusWithoutSelection(answered) else focus,
+            height = if (isFound && isNew) SheetHeight.MIDDLE else sheet.height,
+            listMove = when {
+                !isFound -> ListMove(ListMove.Target.MESSAGE, movesScreenReader = reason == Reason.END)
+                isNew -> ListMove(ListMove.Target.ROUTE, movesScreenReader = false)
+                else -> listMove
+            },
+        )
     }
 
     /** Changes the hardest runs that routes may use, and remembers it for the next time the app opens. */
@@ -132,7 +184,8 @@ class SearchState private constructor(
      */
     fun locationChanged(location: LocationState): SearchState {
         val changed = route.locationChanged(source.finder, location)
-        return if (changed === route) this else with(route = changed)
+        if (changed === route) return this
+        return with(route = changed, reason = if (changed.request === route.request) reason else Reason.POSITION)
     }
 
     /** Empties both ends. */
@@ -149,6 +202,12 @@ class SearchState private constructor(
         return with(
             route = route,
             focus = if (losesRoute && selection == null) MapFocus(source.openingArea) else focus,
+            listMove = if (route.message == null) listMove else ListMove(ListMove.Target.MESSAGE, movesScreenReader = false),
+            reason = when {
+                this.route.request != null -> reason
+                this.route.foundSteps.isNotEmpty() -> Reason.REPLACEMENT
+                else -> Reason.CHANGE
+            },
         )
     }
 
@@ -160,7 +219,16 @@ class SearchState private constructor(
             selection = null,
             route = route,
             focus = if (movesNow) MapFocus(source.openingArea) else focus,
-            choice = Choice(if (route.hasBothEnds) ElementId.ROUTE_STATUS else chosenEnd, isMyLocation),
+            choice = Choice(
+                when {
+                    route.request != null -> ElementId.SHEET_HEADING
+                    route.message != null -> ElementId.ROUTE_STATUS
+                    else -> chosenEnd
+                },
+                isMyLocation,
+            ),
+            height = if (route.hasBothEnds) sheet.height else SheetHeight.MIDDLE,
+            reason = Reason.END,
         )
     }
 
@@ -187,19 +255,30 @@ class SearchState private constructor(
         focus: MapFocus = this.focus,
         choice: Choice? = this.choice,
         clearing: Clearing? = this.clearing,
+        listMove: ListMove? = this.listMove,
+        height: SheetHeight = this.sheet.height,
+        reason: Reason = this.reason,
     ): SearchState {
         val overlay = if (selection === this.selection && route.foundSteps === this.route.foundSteps) {
             overlay
         } else {
             MapOverlay(selection?.let(::lines).orEmpty(), route.foundSteps)
         }
-        return SearchState(source, purpose, text, results, selection, route, focus, overlay, choice, clearing)
+        return SearchState(
+            source, purpose, text, results, selection, route, focus, overlay, choice, clearing, listMove, height, reason,
+        )
     }
 }
 
-/** A result that the user chose. Each is a new object, for which the list goes to the top. */
+/**
+ * A result that the user chose. Each is a new object, for which the list goes to the top. While a route is being found it
+ * stays where it is instead, until [SearchState.listMove] says where to go.
+ */
 class Choice internal constructor(
-    /** The identifier of the part of the screen that shows what came of it, where a screen reader should go. */
+    /**
+     * The identifier of the part of the screen that shows what came of it. It is [ElementId.SHEET_HEADING] if a route has
+     * to be found, and [SearchState.destination] changes if the answer is a message.
+     */
     val elementId: String,
     /** Whether the user chose their own location. */
     val isMyLocation: Boolean = false,
@@ -220,7 +299,10 @@ class Clearing internal constructor(
 class MapFocus internal constructor(
     /** To fit in view, without zooming in further than [BaseMap.CLOSEST_FOCUS_ZOOM]. */
     val area: MapArea,
-    /** The space to leave at the left and right of the area, in points on iPhone and dp on Android. */
+    /**
+     * The space to leave at the left and right of the area, in points on iPhone and dp on Android.
+     * [ScreenLayout.endMargin] is for the top and bottom.
+     */
     val sideMargin: Int = SIDE_MARGIN,
 ) {
     internal companion object {

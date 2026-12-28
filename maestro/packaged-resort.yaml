@@ -15,27 +15,25 @@ appId: io.github.josephsilcock.skimapper
 - assertVisible: { id: map, text: "Map of Verbier" }
 - assertVisible: { id: credit, text: ".*OpenSkiData.*OpenSkiMap.org.*OpenStreetMap contributors.*ODbL.*Protomaps.*" }
 
-# The diagnostics are after every lift and run, so it is a long way down.
-- scrollUntilVisible: { element: { id: diagnostic-centre }, timeout: 300000, speed: 80 }
-- scrollUntilVisible: { element: { id: diagnostic-resort, text: "Resort: Copied this launch" }, direction: UP, speed: 15 }
-- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: diagnostic-map, TEXT: "Map: ready" } }
-- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: drawn-base-map, TEXT: "Base map: drawn" } }
-- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: drawn-runs, TEXT: "Runs: drawn" } }
-- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: drawn-lifts, TEXT: "Lifts: drawn" } }
-- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: drawn-icons, TEXT: "Icons: drawn" } }
-- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: drawn-highlight, TEXT: "Highlight: not drawn" } }
-- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: diagnostic-network, TEXT: "Network requests: 0" } }
+- assertVisible: { id: diagnostic-resort, text: "Resort: Copied this launch" }
+- extendedWaitUntil:
+    visible: { id: diagnostic-map, text: "Map: ready" }
+    timeout: 30000
+- assertVisible: { id: drawn-base-map, text: "Base map: drawn" }
+- assertVisible: { id: drawn-runs, text: "Runs: drawn" }
+- assertVisible: { id: drawn-lifts, text: "Lifts: drawn" }
+- assertVisible: { id: drawn-icons, text: "Icons: drawn" }
+- assertVisible: { id: drawn-highlight, text: "Highlight: not drawn" }
+- assertVisible: { id: diagnostic-network, text: "Network requests: 0" }
 
 # It opens on the whole resort. The trial is much smaller, so it opens closer in, at about zoom 12.
-- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: diagnostic-zoom, TEXT: ".*" } }
 - assertVisible: { id: diagnostic-zoom, text: "Zoom: (9|10)\\..*" }
 
 # The map pans further east than the trial's edge at 7.282.
-- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: diagnostic-centre, TEXT: ".*" } }
 - repeat:
     times: 3
     commands:
-      - swipe: { from: { id: map }, direction: LEFT }
+      - runFlow: steps/pan-map.yaml
 - extendedWaitUntil:
     visible: { id: diagnostic-centre, text: "Centre: .*, 7\\.[3-9]\\d*" }
     timeout: 10000
@@ -61,13 +59,16 @@ appId: io.github.josephsilcock.skimapper
       RESULT: "result-(run|lift)-.*"
       LABEL: "To, (Top|Bottom) of .*"
 - extendedWaitUntil:
-    visible: { id: route-status, text: "\\d+ steps?|No route found\\..*|The start and end are the same place\\." }
+    visible: { id: sheet-heading, text: "(\\d+ steps?|Plan a route), .*" }
     timeout: 5000
+- runFlow:
+    when: { visible: { id: sheet-heading, text: "Plan a route, .*" } }
+    commands:
+      - assertVisible: { id: route-status, text: "No route found\\..*|The start and end are the same place\\." }
 
 # Choosing a run or lift highlights it.
 - tapOn: { id: search }
 - inputText: a
 - tapOn: { id: "result-(run|lift)-.*", index: 0 }
-- scrollUntilVisible: { element: { id: diagnostic-centre }, timeout: 300000, speed: 80 }
-- scrollUntilVisible: { element: { id: drawn-highlight, text: "Highlight: drawn" }, direction: UP, speed: 15 }
-- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: diagnostic-network, TEXT: "Network requests: 0" } }
+- assertVisible: { id: drawn-highlight, text: "Highlight: drawn" }
+- assertVisible: { id: diagnostic-network, text: "Network requests: 0" }

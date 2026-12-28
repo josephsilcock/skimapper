@@ -366,12 +366,12 @@ class VerbierPackageTest {
         assertTrue(area.west > limit.west && area.east < limit.east)
         assertTrue(area.south > limit.south && area.north < limit.north)
 
-        // On a small phone the map is about 320 by 200 points, with 32 of padding at the top and bottom.
+        // On a small phone the uncovered map is about 320 by 180 points, with margins of 32 at the top and bottom.
         val pointsPerDegree = 512 * 2.0.pow(BaseMap.MIN_ZOOM) / 360
         for (sideMargin in listOf(MapFocus.SIDE_MARGIN, MapFocus.ROUTE_SIDE_MARGIN)) {
             assertTrue((area.east - area.west) * pointsPerDegree < 320 - 2 * sideMargin)
         }
-        assertTrue((area.north - area.south) * pointsPerDegree / cos(area.north * PI / 180) < 200 - 64)
+        assertTrue((area.north - area.south) * pointsPerDegree / cos(area.north * PI / 180) < 180 - 64)
     }
 
     @Test

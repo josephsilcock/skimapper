@@ -33,6 +33,7 @@ appId: io.github.josephsilcock.skimapper
 - assertNotVisible: { id: location-nearest }
 - assertVisible: { id: map }
 - assertVisible: { id: route-start }
+- runFlow: raise-sheet.yaml
 - runFlow: { file: scroll-down-to.yaml, env: { ID: key-novice, TEXT: ".*" } }
 
 # Allowing shows the position, moves the map to it, and brings the list back to the top.
@@ -54,16 +55,11 @@ appId: io.github.josephsilcock.skimapper
 # The iPhone simulator sends a position only once, so it may be old by now.
 - assertVisible: { id: location-updated, text: "Last updated (just now|\\d+ minutes? ago)" }
 - assertNotVisible: { id: open-settings }
-- runFlow: copy-view.yaml
-- assertTrue: '${output.zoom == "Zoom: 15.0" && output.centre == "Centre: 46.0931, 7.2508"}'
+- assertVisible: { id: diagnostic-centre, text: "Centre: 46.0931, 7.2508" }
+- assertVisible: { id: diagnostic-zoom, text: "Zoom: 15.0" }
 - runFlow: { file: check-drawn-location.yaml, env: { DRAWN: drawn } }
 
 # Moving changes the section without a tap, and leaves the map alone.
-# Scrolling stops as soon as any part of the row shows. The message below is shorter than the row it replaces, so it could
-# be above the top of the list. The swipe goes to the top. Scrolling to the heading isn't enough, because iPhone keeps it
-# in view while its rows scroll under it.
-- scrollUntilVisible: { element: { id: location-nearest }, direction: UP, timeout: 60000, speed: 80 }
-- runFlow: { file: flick-to-top.yaml, env: { HEADING: Your location } }
 - setLocation: { latitude: 46.0936, longitude: 7.2336 }
 - extendedWaitUntil:
     visible: { id: location-nearest, text: "Nearest: Médran 2, Lift, About 10 metres away" }
@@ -80,8 +76,8 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: copy-view.yaml
 - assertTrue: '${output.centre == "Centre: 46.0931, 7.2508"}'
 - tapOn: { id: my-location }
-- runFlow: copy-view.yaml
-- assertTrue: '${output.zoom == "Zoom: 15.0" && output.centre == "Centre: 46.095, 7.22"}'
+- assertVisible: { id: diagnostic-centre, text: "Centre: 46.095, 7.22" }
+- assertVisible: { id: diagnostic-zoom, text: "Zoom: 15.0" }
 - runFlow: { file: check-drawn-location.yaml, env: { DRAWN: drawn } }
 
 # Outside the map, the button has nowhere to go.
@@ -91,8 +87,8 @@ appId: io.github.josephsilcock.skimapper
 - extendedWaitUntil:
     visible: { id: location-message, text: "You're outside the area of this map." }
     timeout: 30000
-- runFlow: copy-view.yaml
-- assertTrue: '${output.zoom == "Zoom: 15.0" && output.centre == "Centre: 46.095, 7.22"}'
+- assertVisible: { id: diagnostic-centre, text: "Centre: 46.095, 7.22" }
+- assertVisible: { id: diagnostic-zoom, text: "Zoom: 15.0" }
 
 # The section works without the map.
 - setLocation: { latitude: 46.0931, longitude: 7.2508 }
@@ -124,17 +120,13 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: { file: check-drawn-location.yaml, env: { DRAWN: drawn } }
 
 # The map stays where the user moves it as positions arrive, until the button is tapped.
-- swipe:
-    from: { id: map }
-    direction: LEFT
-    duration: 1000
+- runFlow: pan-map.yaml
 - extendedWaitUntil:
     notVisible: { id: diagnostic-centre, text: "${output.openingCentre}" }
     timeout: 10000
 - runFlow: copy-view.yaml
 - evalScript: ${output.pannedCentre = output.centre}
 - setLocation: { latitude: 46.0936, longitude: 7.2336 }
-- scrollUntilVisible: { element: { id: location-nearest }, direction: UP, timeout: 60000, speed: 80 }
 - extendedWaitUntil:
     visible: { id: location-nearest, text: "Nearest: Médran 2, .*" }
     timeout: 30000
@@ -142,8 +134,8 @@ appId: io.github.josephsilcock.skimapper
 - assertTrue: ${output.centre == output.pannedCentre}
 - tapOn: { id: my-location }
 - assertVisible: { id: location-nearest, text: "Nearest: Médran 2, .*" }
-- runFlow: copy-view.yaml
-- assertTrue: '${output.zoom == "Zoom: 15.0" && output.centre == "Centre: 46.0936, 7.2336"}'
+- assertVisible: { id: diagnostic-centre, text: "Centre: 46.0936, 7.2336" }
+- assertVisible: { id: diagnostic-zoom, text: "Zoom: 15.0" }
 
 # A map that is already closer keeps its zoom.
 - runFlow: zoom-in.yaml
@@ -162,11 +154,10 @@ appId: io.github.josephsilcock.skimapper
     id: location-nearest
     text: "Nearest: Médran 2, .*"
     below: { id: selected }
+- assertNotVisible: { id: diagnostic-centre, text: "Centre: 46.0936, 7.2336" }
 - runFlow: copy-view.yaml
-- assertTrue: '${output.centre != "Centre: 46.0936, 7.2336"}'
 - evalScript: ${output.combeZoom = output.zoom; output.combeCentre = output.centre}
 - setLocation: { latitude: 46.0931, longitude: 7.2508 }
-- scrollUntilVisible: { element: { id: selected }, direction: UP, timeout: 60000, speed: 80 }
 - extendedWaitUntil:
     visible: { id: location-nearest, text: "Nearest: Combe, .*" }
     timeout: 30000
@@ -180,28 +171,25 @@ appId: io.github.josephsilcock.skimapper
 # A route does the same, and tapping the button keeps it.
 - runFlow: choose-route.yaml
 - extendedWaitUntil:
-    visible: { id: route-status, text: "8 steps" }
+    visible: { id: sheet-heading, text: "8 steps, .*" }
     timeout: 5000
-# On iPhone "Your location" leaves too little room for the choices, so the list has scrolled on to them.
-- runFlow:
-    when: { platform: iOS }
-    commands:
-      - runFlow: { file: flick-to-top.yaml, env: { HEADING: Your location } }
+- runFlow: { file: flick-to-top.yaml, env: { HEADING: Your location } }
 - assertVisible: { id: route-start, below: { id: location-nearest } }
+- assertNotVisible: { id: diagnostic-centre, text: "Centre: 46.0931, 7.2508" }
 - runFlow: copy-view.yaml
-- assertTrue: '${output.centre != "Centre: 46.0931, 7.2508"}'
 - evalScript: ${output.routeZoom = output.zoom; output.routeCentre = output.centre}
 - runFlow: { file: check-drawn-location.yaml, env: { DRAWN: drawn } }
-- scrollUntilVisible: { element: { id: drawn-route-ends, text: "Route ends: drawn" }, direction: UP, speed: 15 }
+- assertVisible: { id: drawn-route-ends, text: "Route ends: drawn" }
 - setLocation: { latitude: 46.0936, longitude: 7.2336 }
-- scrollUntilVisible: { element: { id: location-nearest }, direction: UP, timeout: 60000, speed: 80 }
 - extendedWaitUntil:
     visible: { id: location-nearest, text: "Nearest: Médran 2, .*" }
     timeout: 30000
 - runFlow: copy-view.yaml
 - assertTrue: ${output.zoom == output.routeZoom && output.centre == output.routeCentre}
+# The button is hidden while the sheet is high.
+- runFlow: { file: set-sheet.yaml, env: { HEIGHT: middle } }
 - tapOn: { id: my-location }
-- runFlow: { file: scroll-down-to.yaml, env: { ID: route-status, TEXT: "8 steps" } }
+- assertVisible: { id: sheet-heading, text: "8 steps, .*" }
 - runFlow: copy-view.yaml
 - assertTrue: '${output.centre == "Centre: 46.0936, 7.2336"}'
 - assertVisible: { id: diagnostic-network, text: "Network requests: 0" }

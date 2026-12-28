@@ -94,7 +94,7 @@ class RoutePlanTest {
     fun saysThatItIsFindingTheRouteWithoutMovingTheMapYet() {
         val finding = start.chooseStart(medran).chooseEnd(mayentzet)
         assertEquals("Finding a route…", finding.route.status)
-        assertEquals("route-status", finding.choice?.elementId)
+        assertEquals("sheet-heading", finding.destination)
         assertSame(start.focus, finding.focus)
         assertShowsNoRoute(finding)
     }

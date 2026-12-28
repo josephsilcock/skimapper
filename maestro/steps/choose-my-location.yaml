@@ -1,6 +1,7 @@
 # Chooses the user's location as the start of a route.
 appId: io.github.josephsilcock.skimapper
 ---
+- runFlow: raise-sheet.yaml
 - scrollUntilVisible: { element: { id: route-start }, direction: UP, timeout: 60000, speed: 80 }
 # As in choose-end.yaml, the whole button has to be in view.
 - runFlow: { file: flick-to-top.yaml, env: { HEADING: Route } }
