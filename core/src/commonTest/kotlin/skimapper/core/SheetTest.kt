@@ -122,9 +122,23 @@ class SheetTest {
         assertEquals("Plan a route", waiting.sheet.heading)
         val finding = waiting.locationChanged(phoneAt(combe))
         assertMovesTo(null, waiting, finding)
+        assertEquals("sheet-heading", finding.destination)
         val found = finding.withRouteFound()
         assertEquals(MIDDLE, found.sheet.height)
         assertMovesTo(ListMove.Target.ROUTE, waiting, found)
+        assertEquals("sheet-heading", found.destination)
+    }
+
+    @Test
+    fun onceAPositionArrivesTheScreenReaderStillGoesToAMessage() = runTest {
+        val unknown = LocationState(realResort, trialBaseMapArea).checked(LocationAccess.PRECISE, 0)
+        val waiting = start.chooseMyLocation(unknown).chooseEnd("Top of Médran 4", unknown)
+        assertEquals("route-status", waiting.destination)
+        val finding = waiting.locationChanged(phoneAt(combe))
+        assertEquals("sheet-heading", finding.destination)
+        val none = finding.withRouteFound()
+        assertEquals("No route found. Try another start or end.", none.route.message)
+        assertEquals("route-status", none.destination)
     }
 
     @Test

@@ -3,6 +3,8 @@ appId: io.github.josephsilcock.skimapper
 ---
 - runFlow: { file: set-sheet.yaml, env: { HEIGHT: middle } }
 - assertVisible: { id: my-location }
+# What the sheet covers can still count as visible, so this looks at where the credit is.
+- assertVisible: { id: credit, above: { id: sheet-heading } }
 - runFlow: copy-view.yaml
 - evalScript: ${output.heightsZoom = output.zoom; output.heightsCentre = output.centre}
 # The centre is of the part that the map is padded for, so it would stay the same if new padding moved the map. The middle
@@ -13,6 +15,7 @@ appId: io.github.josephsilcock.skimapper
 - assertVisible: { id: sheet-heading, text: ".*, high height" }
 - assertVisible: { id: list }
 - assertNotVisible: { id: my-location }
+- assertVisible: { id: credit, above: { id: sheet-heading } }
 - runFlow: copy-view.yaml
 - assertTrue: ${output.zoom == output.heightsZoom && output.centre == output.heightsCentre}
 - runFlow: { file: copy-screen-middle.yaml, env: { HEIGHT: high } }
@@ -21,7 +24,7 @@ appId: io.github.josephsilcock.skimapper
 - assertVisible: { id: sheet-heading, text: ".*, low height" }
 - assertNotVisible: { id: step-1 }
 - assertVisible: { id: my-location }
-- assertVisible: { id: credit }
+- assertVisible: { id: credit, above: { id: sheet-heading } }
 - runFlow: copy-view.yaml
 - assertTrue: ${output.zoom == output.heightsZoom && output.centre == output.heightsCentre}
 - runFlow: { file: copy-screen-middle.yaml, env: { HEIGHT: low } }

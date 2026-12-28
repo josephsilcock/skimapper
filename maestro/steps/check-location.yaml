@@ -75,9 +75,17 @@ appId: io.github.josephsilcock.skimapper
 - assertNotVisible: { id: location-nearest }
 - runFlow: copy-view.yaml
 - assertTrue: '${output.centre == "Centre: 46.0931, 7.2508"}'
+- runFlow: { file: copy-screen-middle.yaml, env: { HEIGHT: middle } }
 - tapOn: { id: my-location }
 - assertVisible: { id: diagnostic-centre, text: "Centre: 46.095, 7.22" }
 - assertVisible: { id: diagnostic-zoom, text: "Zoom: 15.0" }
+# The centre is the user's position whatever the map is padded for. The middle of the whole screen shows that the user is
+# above it, in the middle of what the sheet leaves. It changes up to a second after the map moves.
+- extendedWaitUntil:
+    notVisible: { id: diagnostic-screen-middle, text: "${output.screenMiddle}, middle height" }
+    timeout: 10000
+- runFlow: { file: copy-screen-middle.yaml, env: { HEIGHT: middle } }
+- assertTrue: ${46.0950 - output.screenMiddle.match(/[\d.]+/g)[0] > 0.001}
 - runFlow: { file: check-drawn-location.yaml, env: { DRAWN: drawn } }
 
 # Outside the map, the button has nowhere to go.

@@ -6,6 +6,22 @@ appId: io.github.josephsilcock.skimapper
 - assertTrue: ${output.routeCentre != output.openingCentre}
 - runFlow: check-heights.yaml
 
+# Turning the phone and back leaves the map as it was. The centre would stay the same with the padding for the wrong shape,
+# so this looks at the middle of the whole screen, and waits for it to change so that it doesn't read an old answer.
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    notVisible: { id: diagnostic-screen-middle, text: "${output.heightsMiddle}, middle height" }
+    timeout: 10000
+- runFlow: { file: copy-screen-middle.yaml, env: { HEIGHT: middle } }
+- evalScript: ${output.landscapeMiddle = output.screenMiddle}
+- setOrientation: PORTRAIT
+- extendedWaitUntil:
+    notVisible: { id: diagnostic-screen-middle, text: "${output.landscapeMiddle}, middle height" }
+    timeout: 10000
+- runFlow: { file: copy-screen-middle.yaml, env: { HEIGHT: middle } }
+- evalScript: ${output.before = output.heightsMiddle.match(/[\d.]+/g); output.after = output.screenMiddle.match(/[\d.]+/g)}
+- assertTrue: ${Math.abs(output.after[0] - output.before[0]) <= 0.0002 && Math.abs(output.after[1] - output.before[1]) <= 0.0002}
+
 # The map shows the whole route in landscape too, so it has the same centre. Turning the phone keeps the zoom, so it isn't the one that portrait would choose.
 - setOrientation: LANDSCAPE_LEFT
 - runFlow: { file: flick-to-top.yaml, env: { HEADING: Route } }
@@ -21,6 +37,7 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: { file: flick-to-top.yaml, env: { HEADING: Route } }
 - assertVisible: { id: route-start, text: "From, Bottom of Médran 2, Lift" }
 - assertVisible: { id: diagnostic-route-covered, text: "Route covered: no" }
+- assertVisible: { id: credit, rightOf: { id: sheet-heading } }
 - setOrientation: PORTRAIT
 - assertVisible: { id: sheet-heading, text: "8 steps, middle height" }
 - runFlow: copy-view.yaml
@@ -183,3 +200,4 @@ appId: io.github.josephsilcock.skimapper
     timeout: 5000
 - assertNotVisible: { id: route-status }
 - setOrientation: PORTRAIT
+- assertVisible: { id: sheet-heading, text: "Plan a route, high height" }

@@ -101,7 +101,11 @@ class SearchState private constructor(
     /** The identifier of the part of the screen where a screen reader goes after the last choice or clearing, or null. */
     val destination: String?
         get() = clearing?.elementId ?: choice?.elementId?.let {
-            if (it == ElementId.SHEET_HEADING && route.message != null) ElementId.ROUTE_STATUS else it
+            when {
+                it == ElementId.SHEET_HEADING && route.message != null -> ElementId.ROUTE_STATUS
+                it == ElementId.ROUTE_STATUS && route.hasBothEnds && route.message == null -> ElementId.SHEET_HEADING
+                else -> it
+            }
         }
 
     val key: List<KeyEntry> = mapKey(source.resort, hasRoute = route.foundSteps.isNotEmpty())
@@ -276,8 +280,9 @@ class SearchState private constructor(
  */
 class Choice internal constructor(
     /**
-     * The identifier of the part of the screen that shows what came of it. It is [ElementId.SHEET_HEADING] if a route has
-     * to be found, and [SearchState.destination] changes if the answer is a message.
+     * The identifier of the part of the screen that showed what came of it at the time. It is [ElementId.SHEET_HEADING] if
+     * a route had to be found, and [ElementId.ROUTE_STATUS] if there was a message instead. Either can give way to the
+     * other later, such as when a position arrives, so [SearchState.destination] says which of them it is now.
      */
     val elementId: String,
     /** Whether the user chose their own location. */
