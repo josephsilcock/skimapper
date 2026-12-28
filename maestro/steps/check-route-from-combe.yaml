@@ -22,7 +22,8 @@ appId: io.github.josephsilcock.skimapper
       ID: route-starts-at
       TEXT: "Starts on Combe, Run, Red \\(intermediate\\), About 10 metres away when this route was found"
 - runFlow: { file: scroll-down-to.yaml, env: { ID: update-route, TEXT: ".*" } }
-- assertVisible: "Update route"
+# On Android, the button counts as in view when only its edge is.
+- scrollUntilVisible: { element: "Update route", speed: 15 }
 - assertVisible: { id: update-route, below: { id: route-starts-at } }
 - takeScreenshot: route-from-my-location
 - assertVisible: { id: drawn-location, text: "Location: drawn" }
