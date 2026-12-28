@@ -30,7 +30,7 @@ A skier who opens the map of a whole resort, or drags it to its edge, sees three
 "Mont-Fort" on the opening map is the lift's name. It is drawn beside the middle of the lift, but the lift's icon was hidden for lack of room, so the name seems to belong to the run next to it.
 
 - **Zoomed out further than zoom 12:** a lift's name is only shown together with its icon. If the icon doesn't fit, neither is shown. If only the name doesn't fit, the icon is shown alone, as now.
-- **From zoom 12:** nothing changes.
+- **From zoom 12:** icons, runs, the base map and the look of names don't change. After zooming in from further out, a lift's name may be on a different side of its icon, which can move or hide a few names near it. The likely cause, which isn't proved, is that MapLibre keeps a name on the side it was last on, and fewer names are now drawn when zoomed out.
 
 In `style.json`, a new layer called `lift-overview`, with `maxzoom` 12, draws the icon and name as one symbol, with `text-optional` true and `icon-optional` false. It looks the same as `lift-icons` and `lift-labels`, and goes where `lift-labels` is in the order. Those two get `minzoom` 12, and `lift-icons` no longer needs its step at zoom 12. In diagnostics, `lift-overview` counts for "Icons". "Labels" still needs `run-labels` and `lift-labels`, so it says "not drawn" below zoom 12.
 
@@ -53,7 +53,8 @@ This is one rule in `LocationState` in the core. The world is 512 × 2^zoom poin
 The package already holds the map for a much larger area at low zooms, because its tiles are whole squares. One zoom 7 tile covers 5.63 to 8.44 degrees east, and has forests, lakes and main roads. So the strips can be filled with that, instead of limiting where the map can go.
 
 - **In `style.json`,** add a second source, `basemap-wide`, for the same `basemap.pmtiles` with `"maxzoom": 7`. MapLibre then stretches the zoom 7 tiles at every closer zoom.
-- **Draw it under the detailed map,** straight after `background`: earth, forest, water and roads, in layers named `basemap-wide-…` that look the same as the detailed ones. The detailed earth covers them wherever there is a detailed tile. No names come from this source, so no font file is needed.
+- **Draw it under the detailed map,** after `background` and `basemap-under-wide`: earth, forest, water and roads, in layers named `basemap-wide-…` that look the same as the detailed ones. The detailed earth covers them wherever there is a detailed tile. No names come from this source, so no font file is needed.
+- **Straight after `background`, just below the wide map,** add `basemap-under-wide`, a copy of the detailed earth layer that can't be seen. Without it, MapLibre on iPhone leaves the wide map out when only one tile of the detailed map is in view. [Things to know about MapLibre](../development.md#things-to-know-about-maplibre) has the details.
 - **The background** takes the colour of the earth layer, `#f6f7f5`. If a later resort has a gap, it looks like open ground.
 - **The limits on the map's centre and zoom don't change.** Everything that can be brought to the middle of the map today still can be.
 
@@ -81,7 +82,7 @@ How far the zoom 7 tiles reach past each base map, in points at zoom 9, where th
 Check each on both iPhone and Android with the packaged Verbier and the network blocked, unless it says otherwise.
 
 1. On the opening map, every lift name has its lift icon beside it. If "Mont-Fort" is shown, it is beside the icon on the Mont-Fort lift. Other lift names are still shown.
-2. Zoomed in past 12, lift icons, lift names and run names look the same as on `main`.
+2. Zoomed in past 12, icons, runs, the base map and the look of names are the same as on `main`. After zooming in from further out, a lift's name may be on a different side of its icon, which can move or hide a few names near it.
 3. With an accurate location at 46.16, 7.36, tapping "Show my location" on the opening map puts the blue dot in the middle, with the run or lift named in "Nearest" in view. This works in portrait and landscape.
 4. On the trial at 46.0931, 7.2508, the button still gives zoom 15.0. A map that is already closer keeps its zoom.
 5. At zoom 9, dragged as far as it goes to the west, east, north and south, the map shows forests and valleys right to every edge of the screen, with no plain strip. Check in portrait and landscape.
@@ -94,7 +95,7 @@ Check each on both iPhone and Android with the packaged Verbier and the network 
 - **Core, location:** the zoom at 10, 300 and 500 metres, with nothing within 500 metres, and with an inaccurate position. At 300 and 500 metres, the nearest place is 50 points from the user at that zoom.
 - **Core, style:** `basemap-wide` uses the same file as `basemap` with a `maxzoom` of 7. Its layers are below every detailed one, match them in filter and paint, and show no text. The background matches the earth. `lift-overview` ends where `lift-icons` and `lift-labels` start, and shows no name without an icon. Replace the existing test of the step at zoom 12.
 - **Resort job:** nothing is printed for the areas of the three resorts, and an area just inside a zoom 7 tile's edge names the right side.
-- **Maestro:** no new steps, because it can't see strips or which name is beside which icon. Both existing flows have to pass on both apps on the commit to be merged.
+- **Maestro:** one new check, that `packaged-resort.yaml` finds "Icons: drawn" on the opening map, because `lift-overview` is the only layer that draws lift icons below zoom 12. Nothing else is added, because Maestro can't see strips or which name is beside which icon. Both existing flows have to pass on both apps on the commit to be merged.
 - **By hand:** criteria 1 to 7. Attach before and after screenshots of the opening map and of zoom 9 dragged fully west, in portrait and landscape, without a real location in them.
 
 ### Non-functional needs

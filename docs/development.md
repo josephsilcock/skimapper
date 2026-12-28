@@ -269,7 +269,7 @@ After you merge a change to the words, [publish by hand](#publish-resorts) with 
    `country` is a two-letter ISO 3166-1 code. `route` is an example that must work, using at least one lift and one run. Each end must be within 10 metres of either end of a lift, or of any point on a run.
 3. Build it on a computer, and read the report. This is optional, but it is quicker than using the workflow for each attempt.
 4. Merge the settings through a pull request. CI checks that they can be read.
-5. [Publish it](#publish-resorts), because phones can't get it before then. Give a `base_map_date`, because it has no base map online yet.
+5. [Publish it](#publish-resorts), because phones can't get it before then. Give a `base_map_date`, because it has no base map online yet. To check first that its map fills the screen, [make its package](#make-a-package) on a computer.
 
 If the resort doesn't join up, look at the gap on OpenSkiMap. The missing connection may be a run that was left out on purpose, such as a freeride route or one with no difficulty. That needs `lowerLimits`, not a link. There are two optional corrections, and both need a reason:
 
@@ -359,7 +359,9 @@ Base maps go in `resort-data/.base-maps/`. To share them between worktrees, add 
 
 This doesn't use the network, and doesn't need OpenSkiData's files. It puts each package in `resort-data/.packages/<resort>/`, and prints its version and the size of each file. The version comes from the contents, so the same files always give the same version.
 
-If it prints "the map may not fill the screen on the west side", or another side, the package is still made and works. But zoomed right out, a phone may show a plain strip past that edge, because the resort is close to the edge of one of the [wide map's](#things-to-know-about-maplibre) tiles. Look at the resort in an app before you publish it. Nothing is printed for the first three resorts.
+If it prints "the map may not fill the screen on the west side", or another side, the package is still made and works. But zoomed right out, a phone may show a plain strip past that edge, because the resort is close to the edge of one of the [wide map's](#things-to-know-about-maplibre) tiles. Nothing is printed for the first three resorts.
+
+In a [publish run](#publish-resorts), the message is only in the log of the "Make the packages" step, and the run doesn't wait for you to read it. To check before publishing, run `base-map` and `package` on a computer. If the message appears, look at the resort in an app: [Get the package for the apps](#get-the-package-for-the-apps) says how to try a package you made yourself.
 
 #### If it fails
 
