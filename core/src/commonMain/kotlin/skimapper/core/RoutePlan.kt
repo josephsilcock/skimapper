@@ -86,16 +86,18 @@ class RoutePlan private constructor(
     val belowSteps: List<ListRow>
         get() = listOfNotNull(startRow, updateRow.takeIf { canUpdate && !isOutOfDate })
 
-    /** What the sheet shows below its heading at [SheetHeight.LOW]. Text over 1.3 times the normal size is large. */
+    /**
+     * What the sheet shows below its heading at [SheetHeight.LOW]. Text over 1.3 times the normal size is large. The
+     * warning then comes first, because not everything fits on a small phone.
+     */
     fun atLow(hasLargeText: Boolean): List<ListRow> {
-        val caution = if (hasLargeText) Wording.START_CHECK else Wording.START_CAUTION
-        return listOfNotNull(
-            ListRow(ElementId.ROUTE_MOVED, Wording.START_MOVED_SHORT, detail = null).takeIf { isOutOfDate },
-            updateRow.takeIf { isOutOfDate },
-            // It stays while the route is being found again, so that the sheet keeps its height.
-            ListRow(ElementId.ROUTE_CAUTION, caution, detail = null)
-                .takeIf { place != null || outcome is Outcome.Finding && isFromMyLocation },
-        )
+        // It stays while the route is being found again, so that the sheet keeps its height.
+        val hasCaution = place != null || outcome is Outcome.Finding && isFromMyLocation
+        val words = if (hasLargeText) Wording.START_CHECK else Wording.START_CAUTION
+        val caution = listOf(ListRow(ElementId.ROUTE_CAUTION, words, detail = null)).filter { hasCaution }
+        val moved = listOf(ListRow(ElementId.ROUTE_MOVED, Wording.START_MOVED_SHORT, detail = null), updateRow)
+            .filter { isOutOfDate }
+        return if (hasLargeText) caution + moved else moved + caution
     }
 
     private val place: StartingPlace? get() = (outcome as? Outcome.Found)?.route?.place

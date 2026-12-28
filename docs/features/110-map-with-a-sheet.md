@@ -149,7 +149,7 @@ Loading, "Couldn't load this resort." and "This resort has no runs or lifts." st
 
 | Height | Size | What it shows |
 |---|---|---|
-| Low | Fits its content. Only when a route has been found, or is being found again | The heading, then "You've moved." with **Update route** if that applies, then the warning if there is one. No list |
+| Low | Fits its content. Only when a route has been found, or is being found again | The heading, then "You've moved." with **Update route** if that applies, then the warning if there is one. With text over 1.3 times the normal size, the warning comes first. No list |
 | Middle | 46% of the screen, or less so that at least 120 of uncovered map is left | The heading and the list |
 | High | Up to 64 below the search control, not counting the credit | The heading and the list. "Show my location" is hidden, for screen readers too |
 
@@ -238,7 +238,8 @@ The rows at the end of the list stay, for people. The app tests can't scroll to 
 - Each row is a tiny element with no visible text, near the left edge of the uncovered map. It takes no touches. These have the `diagnostic-…` and `drawn-…` identifiers, and the rows in the list no longer do.
 - Check first that Maestro can read them on both apps. If it can't, use the smallest visible text that it can read. Record the result in the pull request.
 - **What counts as drawn** is only what is in the uncovered map. Today the apps ask about the whole map, which would now include what is hidden under the sheet. At high, use the uncovered map at middle, as when the map moves.
-- "Centre" is the middle of the uncovered map, as it was when the map last moved. Changing the sheet's height doesn't change it.
+- "Centre" is the middle of the part that was uncovered when the app last moved the map, such as for a new route. Dragging the map or changing the sheet's height doesn't change which part that is.
+- "Screen middle" is the place in the middle of the whole screen, and the sheet's height when the app asked, `diagnostic-screen-middle`. It doesn't depend on the map's padding, so it shows if a new height has moved the map, which "Centre" might not.
 - "Route behind button" becomes "Route covered: yes" or "Route covered: no", `diagnostic-route-covered`. It is "yes" if any of the route, its markers or their labels is drawn outside that same uncovered map, or under the location button.
 
 ### Acceptance criteria
@@ -248,7 +249,7 @@ Check each one on both apps, with `resort` set to `trial` and the network blocke
 1. **Opening, in portrait.** The map fills the screen from the very top to the sheet. The sheet is at middle and says "Plan a route", with From, To and Hardest runs in view. Every run and lift is in the uncovered map. The credit is in full just above the sheet. With the packaged Verbier, the whole resort is in the uncovered map too.
 2. **A route.** "Bottom of Médran 2" to "Bottom of Mayentzet" gives "8 steps" in the heading at middle, with at least the first four steps in view without scrolling, on a phone about 400 by 870. The line, both markers and their labels are all in the uncovered map, and diagnostics say "Route covered: no".
 3. **Changing the height.** Tapping the heading goes to high, low, then middle. Dragging it reaches each height too, and dragging the steps scrolls them. The map's zoom and centre never change. The credit is in full above the sheet each time. At middle, at least 120 of the map is uncovered. At high the location button is gone, and a strip of map is in view.
-4. **A route from "My location".** At 46.0931, 7.2508 to "Bottom of Mayentzet", the heading says "3 steps" and the first thing in view below it is the warning, in its new order. Steps 1 to 3 follow, then "Starts on Combe, Run, Red (intermediate)", its distance and **Update route**. At low, the warning is under the heading. After moving to 46.0936, 7.2336, "You've moved…" and **Update route** are above the warning at every height, and only there. **Update route** then gives 8 steps at the same height.
+4. **A route from "My location".** At 46.0931, 7.2508 to "Bottom of Mayentzet", the heading says "3 steps" and the first thing in view below it is the warning, in its new order. Steps 1 to 3 follow, then "Starts on Combe, Run, Red (intermediate)", its distance and **Update route**. At low, the warning is under the heading. After moving to 46.0936, 7.2336, "You've moved…" and **Update route** are above the warning at every height, and only there. The exception is at low with text over 1.3 times the normal size, where they are below it. **Update route** then gives 8 steps at the same height.
 5. **No route.** With that route at low, a change that ends in a message brings the sheet to middle with the message in view. A limit of Blue (easy) on the route in criterion 2 shows "No route without runs harder than Blue (easy). There is one if you choose Red (intermediate).", and the heading says "Plan a route".
 6. **Everything else still works from the sheet:** selecting Combe from search and **Clear**, "Show my location" with its section and every message in feature [006](006-my-location.md), the limit, **Clear route**, the key and the full list. "Show my location" puts the blue dot in the middle of the uncovered map. On Android, Back does what it does now.
 7. **Landscape, small phones and large text.** In landscape, the sheet is a panel on the left, a new route fits beside it, and everything in the list can be reached. Turning the phone keeps the zoom, the centre, the route and the portrait height. On a phone 320 by 569 at the largest text size, portrait keeps 120 of the map uncovered at low and middle, the credit is in full, and every row and button can be reached and read.
@@ -305,4 +306,4 @@ Add checks for criterion 2's "Route covered: no", the three heights by tapping, 
 - **The location button keeps its round shape** until 151 joins search to it.
 - **While the heading is dragged,** the sheet already shows what it would settle at, so that nothing jumps when it is let go. If two heights are the same size, it settles at the taller one, because low shows less.
 - **While a route from "My location" is found again at low,** the warning stays under the heading, so that the sheet doesn't shrink and grow.
-- **At low, what doesn't fit scrolls,** which can happen with the largest text on a small phone.
+- **At low, what doesn't fit scrolls,** which can happen with the largest text on a small phone. So that the warning is never what is out of view, it comes before "You've moved." and **Update route** there when text is over 1.3 times the normal size.

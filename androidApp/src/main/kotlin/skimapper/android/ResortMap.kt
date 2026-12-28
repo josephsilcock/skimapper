@@ -1,6 +1,7 @@
 package skimapper.android
 
 import android.annotation.SuppressLint
+import android.graphics.PointF
 import android.graphics.RectF
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -44,6 +45,7 @@ import skimapper.core.MapState
 import skimapper.core.ResortScreen
 import skimapper.core.ScreenArea
 import skimapper.core.ScreenLayout
+import skimapper.core.ScreenMiddle
 import skimapper.core.SheetHeight
 import skimapper.core.Wording
 import kotlin.time.Duration.Companion.seconds
@@ -51,8 +53,8 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Draws the resort, [overlay] and the user's position, and moves to [focus] each time it changes. It aims at the part
  * that [layout] leaves uncovered with the sheet at [sheet], and stays where it is when only the sheet changes. In debug
- * builds only, [onDrawn] says which of the style's layers are drawn there and whether any of the route is covered, and
- * [onCamera] says where the map is each time it stops moving.
+ * builds only, [onDrawn] says which of the style's layers are drawn there, whether any of the route is covered, and what is
+ * in the middle of the screen. [onCamera] says where the map is each time it stops moving.
  *
  * Put it on the screen from the first frame, with [layout] null until the screen has been measured. If it is added later,
  * Android gives it nothing to draw on until something else on the screen changes.
@@ -67,7 +69,7 @@ fun ResortMap(
     layout: ScreenLayout?,
     sheet: SheetHeight,
     onState: (MapState) -> Unit,
-    onDrawn: (drawnLayers: Set<String>, isRouteCovered: Boolean) -> Unit,
+    onDrawn: (drawnLayers: Set<String>, isRouteCovered: Boolean, ScreenMiddle) -> Unit,
     onCamera: (MapCamera) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -163,6 +165,7 @@ fun ResortMap(
                         currentOnDrawn(
                             MapPart.allLayers.filter { layer -> it.isAnyDrawn(uncovered, density, listOf(layer)) }.toSet(),
                             isRouteCovered,
+                            it.screenMiddle(mapView, currentSheet),
                         )
                     }
                 }
@@ -216,6 +219,11 @@ private fun MapLibreMap.isAnyDrawn(area: ScreenArea, density: Float, layers: Lis
 
 private fun MapLibreMap.camera(): MapCamera? =
     cameraPosition.target?.let { MapCamera(cameraPosition.zoom, it.latitude, it.longitude) }
+
+private fun MapLibreMap.screenMiddle(view: MapView, sheet: SheetHeight): ScreenMiddle {
+    val place = projection.fromScreenLocation(PointF(view.width / 2f, view.height / 2f))
+    return ScreenMiddle(place.latitude, place.longitude, sheet)
+}
 
 private fun MapArea.toBounds() = LatLngBounds.from(north, east, south, west)
 

@@ -53,6 +53,7 @@ private struct ResortView: View {
     @State private var drawn: Set<String> = []
     @State private var isRouteCovered = false
     @State private var camera: MapCamera?
+    @State private var screenMiddle: ScreenMiddle?
     @State private var search: SearchState
     @State private var location: LocationModel
     /// Nil until they have been measured.
@@ -134,7 +135,7 @@ private struct ResortView: View {
                     searchButton
                 } above: {
                     VStack(alignment: .trailing, spacing: 0) {
-                        if mapState != .failed && (size.hasPanel || search.sheet.height != .high) {
+                        if mapState != .failed && layout.hasLocationButton(height: search.sheet.height) {
                             LocationButton {
                                 search = search.locationShown()
                                 listStarts += 1
@@ -219,6 +220,7 @@ private struct ResortView: View {
             drawnLayers: drawn,
             isRouteCovered: isRouteCovered,
             camera: camera,
+            screenMiddle: screenMiddle,
             networkRequests: Int32(MapNetwork.shared.requests)
         )
     }
@@ -238,19 +240,6 @@ private struct ResortView: View {
     }
     #endif
 
-    /// The part of the map in view, which at the high height is less than what the map aims at.
-    private func uncovered(by layout: ScreenLayout) -> Path {
-        let shape = layout.shape
-        var insets = layout.covered(height: search.sheet.height).insets
-        if !shape.size.hasPanel { insets.bottom = layout.sheetHeight(height: search.sheet.height) + shape.credit }
-        return Path(CGRect(
-            x: insets.leading,
-            y: insets.top,
-            width: shape.size.width - insets.leading - insets.trailing,
-            height: shape.size.height - insets.top - insets.bottom
-        ))
-    }
-
     @ViewBuilder private func map(_ layout: ScreenLayout) -> some View {
         if mapState == .failed {
             let covered = layout.covered(height: search.sheet.height)
@@ -267,15 +256,16 @@ private struct ResortView: View {
                 layout: layout,
                 sheet: search.sheet.height,
                 onState: { mapState = $0 },
-                onDrawn: { layers, isCovered in
+                onDrawn: { layers, isCovered, middle in
                     drawn = layers
                     isRouteCovered = isCovered
+                    screenMiddle = middle
                 },
                 onCamera: { camera = $0 }
             )
             .accessibilityElement(children: .ignore)
             // Otherwise touching the sheet with VoiceOver on selects the map behind it.
-            .contentShape(.accessibility, uncovered(by: layout))
+            .contentShape(.accessibility, Path(layout.areaInView(height: search.sheet.height).rect))
             .accessibilityLabel(Wording.shared.mapLabel(resortName: resort.resortName))
             .accessibilityIdentifier(ElementId.shared.MAP)
             .accessibilitySortPriority(ReadingOrder.map)

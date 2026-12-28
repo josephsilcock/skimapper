@@ -11,8 +11,10 @@ class MapDiagnosticsTest {
         drawnLayers: Set<String> = allLayers,
         isRouteCovered: Boolean = false,
         camera: MapCamera? = null,
-    ) = diagnosticRows("Already stored", MapState.READY, drawnLayers, isRouteCovered, camera, networkRequests = 3)
-        .map { it.title }
+        screenMiddle: ScreenMiddle? = null,
+    ) = diagnosticRows(
+        "Already stored", MapState.READY, drawnLayers, isRouteCovered, camera, screenMiddle, networkRequests = 3,
+    ).map { it.title }
 
     @Test
     fun saysWhatIsDrawnAndWhereTheMapIs() {
@@ -21,15 +23,22 @@ class MapDiagnosticsTest {
                 "Resort: Already stored", "Map: ready", "Base map: drawn", "Runs: not drawn", "Lifts: drawn",
                 "Labels: drawn", "Icons: drawn", "Route: drawn", "Route ends: drawn", "Highlight: drawn", "Location: drawn",
                 "Route covered: no", "Network requests: 3",
-                "Zoom: 13.26", "Centre: 46.0958, 7.2451",
+                "Zoom: 13.26", "Centre: 46.0958, 7.2451", "Screen middle: 46.0912, 7.2451, high height",
             ),
-            rows(allLayers - "runs", camera = MapCamera(zoom = 13.2571, latitude = 46.09584, longitude = 7.24508)),
+            rows(
+                allLayers - "runs",
+                camera = MapCamera(zoom = 13.2571, latitude = 46.09584, longitude = 7.24508),
+                screenMiddle = ScreenMiddle(latitude = 46.09123, longitude = 7.24508, SheetHeight.HIGH),
+            ),
         )
     }
 
     @Test
     fun doesNotGuessWhereTheMapIs() {
-        assertEquals(listOf("Zoom: unknown", "Centre: unknown"), rows(camera = null).takeLast(2))
+        assertEquals(
+            listOf("Zoom: unknown", "Centre: unknown", "Screen middle: unknown"),
+            rows(camera = null, screenMiddle = null).takeLast(3),
+        )
     }
 
     @Test
@@ -68,7 +77,9 @@ class MapDiagnosticsTest {
 
     @Test
     fun theListHasTheSameWordsUnderOtherIdentifiers() {
-        val rows = diagnosticRows("Already stored", MapState.READY, allLayers, false, camera = null, networkRequests = 0)
+        val rows = diagnosticRows(
+            "Already stored", MapState.READY, allLayers, false, camera = null, screenMiddle = null, networkRequests = 0,
+        )
         val listed = diagnosticRowsForList(rows)
         assertEquals(rows.map { it.title }, listed.map { it.title })
         assertEquals(emptySet(), rows.map { it.id }.toSet() intersect listed.map { it.id }.toSet())

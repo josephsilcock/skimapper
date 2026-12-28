@@ -1,0 +1,11 @@
+# Puts the place in the middle of the whole screen in output.screenMiddle. The sheet has to be at HEIGHT, which is low,
+# middle or high. The app asks the map once a second, and says how high the sheet was then, so this waits for an answer
+# from the new height.
+appId: io.github.josephsilcock.skimapper
+---
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: { id: diagnostic-screen-middle, text: "Screen middle: \\d.*, ${HEIGHT} height" }
+    timeout: 10000
+- copyTextFrom: { id: diagnostic-screen-middle }
+- evalScript: ${output.screenMiddle = maestro.copiedText.replace(', ' + HEIGHT + ' height', '')}

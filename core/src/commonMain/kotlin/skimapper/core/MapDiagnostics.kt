@@ -48,6 +48,9 @@ enum class MapPart(
 /** The place in the middle of the uncovered map, and how close it is, once it has stopped moving. */
 data class MapCamera(val zoom: Double, val latitude: Double, val longitude: Double)
 
+/** The place in the middle of the whole screen, whatever covers it or pads the map, when the sheet was at [sheet]. */
+data class ScreenMiddle(val latitude: Double, val longitude: Double, val sheet: SheetHeight)
+
 enum class MapState(internal val label: String) {
     LOADING("loading"),
     READY("ready"),
@@ -72,7 +75,8 @@ object LaunchOption {
 /**
  * What debug builds say about the map, for the tests to read. [drawnLayers] are those of [MapPart.allLayers] that the map
  * says it is showing where it is uncovered. [isRouteCovered] is whether any of [MapPart.routeLayers] is drawn in
- * [ScreenLayout.areasToKeepRouteOut]. [camera] is null until the map has first been placed.
+ * [ScreenLayout.areasToKeepRouteOut]. [camera] is null until the map has first been placed, and [screenMiddle] until it has
+ * first been asked.
  */
 fun diagnosticRows(
     loadedFrom: String,
@@ -80,6 +84,7 @@ fun diagnosticRows(
     drawnLayers: Set<String>,
     isRouteCovered: Boolean,
     camera: MapCamera?,
+    screenMiddle: ScreenMiddle?,
     networkRequests: Int,
 ): List<ListRow> =
     listOf(
@@ -97,12 +102,19 @@ fun diagnosticRows(
         ListRow("diagnostic-zoom", "Zoom: ${camera?.run { rounded(zoom, 100) } ?: "unknown"}", detail = null),
         ListRow(
             "diagnostic-centre",
-            "Centre: ${camera?.run { "${rounded(latitude, 10_000)}, ${rounded(longitude, 10_000)}" } ?: "unknown"}",
+            "Centre: ${camera?.run { place(latitude, longitude) } ?: "unknown"}",
+            detail = null,
+        ),
+        ListRow(
+            "diagnostic-screen-middle",
+            "Screen middle: ${screenMiddle?.run { "${place(latitude, longitude)}, ${sheet.words}" } ?: "unknown"}",
             detail = null,
         ),
     )
 
 /** The same rows for the end of the list, where people read them. Their identifiers differ, so that tests find one of each. */
 fun diagnosticRowsForList(rows: List<ListRow>): List<ListRow> = rows.map { it.copy(id = "list-${it.id}") }
+
+private fun place(latitude: Double, longitude: Double) = "${rounded(latitude, 10_000)}, ${rounded(longitude, 10_000)}"
 
 private fun rounded(value: Double, parts: Int): Double = (value * parts).roundToLong() / parts.toDouble()

@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,7 +72,7 @@ class SheetMotion(initial: Float) {
     internal val height = Animatable(initial)
     internal var isDragged by mutableStateOf(false)
 
-    /** To be read only during layout, because it changes with each frame. */
+    /** To be read only during layout or in a derived state, because it changes with each frame. */
     val current: Float get() = height.value
 }
 
@@ -109,7 +110,9 @@ fun SheetView(
         onLowContent((headingHeight + rowsHeight) / density.density + layout.shape.system.bottom)
     }
     // While it is dragged, it already shows what it would settle at.
-    val shown = if (motion.isDragged) layout.nearest(motion.current.toDouble(), sheet) else sheet.height
+    val shown by remember(layout, sheet) {
+        derivedStateOf { if (motion.isDragged) layout.nearest(motion.current.toDouble(), sheet) else sheet.height }
+    }
     val shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
 
     Surface(

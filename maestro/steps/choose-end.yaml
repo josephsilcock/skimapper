@@ -2,19 +2,7 @@
 # sheet at its high height.
 appId: io.github.josephsilcock.skimapper
 ---
-- runFlow: raise-sheet.yaml
-- scrollUntilVisible: { element: { id: "${BUTTON}" }, direction: UP, timeout: 60000, speed: 80 }
-# A button behind a heading can count as visible and miss its tap, so flick the list back to its top.
-- runFlow: { file: flick-to-top.yaml, env: { HEADING: Route } }
-- tapOn: { id: "${BUTTON}" }
-- assertVisible: { id: search-status, text: "Type the name of a run or lift." }
-# A new iPhone simulator explains sliding to type before it shows the keyboard. This is the first step to open it.
-- runFlow:
-    when: { platform: iOS, visible: { id: UIContinuousPathIntroductionView } }
-    commands:
-      - tapOn: "Continue"
-- inputText: ${TYPED}
-- tapOn: { id: "${RESULT}" }
+- runFlow: { file: pick-end.yaml, env: { BUTTON: "${BUTTON}", TYPED: "${TYPED}", RESULT: "${RESULT}" } }
 # A new route scrolls the list past the button.
 - runFlow: raise-sheet.yaml
 - scrollUntilVisible: { element: { id: "${BUTTON}", text: "${LABEL}" }, direction: UP, timeout: 60000, speed: 80 }

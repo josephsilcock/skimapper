@@ -5,12 +5,18 @@ appId: io.github.josephsilcock.skimapper
 - assertVisible: { id: my-location }
 - runFlow: copy-view.yaml
 - evalScript: ${output.heightsZoom = output.zoom; output.heightsCentre = output.centre}
+# The centre is of the part that the map is padded for, so it would stay the same if new padding moved the map. The middle
+# of the screen wouldn't.
+- runFlow: { file: copy-screen-middle.yaml, env: { HEIGHT: middle } }
+- evalScript: ${output.heightsMiddle = output.screenMiddle}
 - tapOn: { id: sheet-heading }
 - assertVisible: { id: sheet-heading, text: ".*, high height" }
 - assertVisible: { id: list }
 - assertNotVisible: { id: my-location }
 - runFlow: copy-view.yaml
 - assertTrue: ${output.zoom == output.heightsZoom && output.centre == output.heightsCentre}
+- runFlow: { file: copy-screen-middle.yaml, env: { HEIGHT: high } }
+- assertTrue: ${output.screenMiddle == output.heightsMiddle}
 - tapOn: { id: sheet-heading }
 - assertVisible: { id: sheet-heading, text: ".*, low height" }
 - assertNotVisible: { id: step-1 }
@@ -18,8 +24,12 @@ appId: io.github.josephsilcock.skimapper
 - assertVisible: { id: credit }
 - runFlow: copy-view.yaml
 - assertTrue: ${output.zoom == output.heightsZoom && output.centre == output.heightsCentre}
+- runFlow: { file: copy-screen-middle.yaml, env: { HEIGHT: low } }
+- assertTrue: ${output.screenMiddle == output.heightsMiddle}
 - tapOn: { id: sheet-heading }
 - assertVisible: { id: sheet-heading, text: ".*, middle height" }
 - assertVisible: { id: list }
 - runFlow: copy-view.yaml
 - assertTrue: ${output.zoom == output.heightsZoom && output.centre == output.heightsCentre}
+- runFlow: { file: copy-screen-middle.yaml, env: { HEIGHT: middle } }
+- assertTrue: ${output.screenMiddle == output.heightsMiddle}

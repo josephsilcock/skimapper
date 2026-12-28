@@ -477,6 +477,8 @@ class RouteFromLocationTest {
         val outOfDate = found.locationChanged(location)
         assertEquals(listOf("route-moved", "update-route", "route-caution"), ids(outOfDate.route.atLow(hasLargeText = false)))
         assertEquals("You've moved.", outOfDate.route.atLow(hasLargeText = false).first().title)
+        // With large text, the rest may not fit on a small phone.
+        assertEquals(listOf("route-caution", "route-moved", "update-route"), ids(outOfDate.route.atLow(hasLargeText = true)))
         // The sheet fits its content, so it would jump if the warning went while the route is found again.
         assertEquals(listOf(caution), outOfDate.routeUpdated(location).route.atLow(hasLargeText = false).map { it.title })
     }

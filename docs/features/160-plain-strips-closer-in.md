@@ -25,6 +25,8 @@ The strips have the colour of open ground now, instead of blue-grey. But forests
 
 **Where it was seen**
 
+These strips, and the measurements below, were taken on the smaller map from before [feature 110](110-map-with-a-sheet.md). The map now fills the screen, so look for them again first.
+
 On the Android emulator, whose map is 411 points wide in portrait and 914 in landscape, and on an iPhone 18 Pro simulator:
 
 | App | Zoom | Where | Plain part |
@@ -42,7 +44,7 @@ At zoom 9 and 9.4 there were no strips on any side.
 
 **Likely cause, from the package:** the only thing drawn past the detailed map is the zoom 7 map, stretched. It leaves out much of what is there. In the strip at the south-west corner, forest covers 5% at zoom 7, and 57% at zoom 8. The lake and the roads are there from zoom 9. The strip at the east edge is empty at zoom 7 and 8, and about a third of it is woodland from zoom 9. The package has all of those levels, but they aren't drawn there.
 
-How far the detailed map reaches past the limit on the map's centre, in points, at the start of each zoom level. Half of a phone's map is about 200 points wide in portrait and 460 in landscape, and 50 to 140 high. Where the number is smaller than that, only the zoom 7 map can fill the rest:
+How far the detailed map reaches past the limit on the map's centre, in points, at the start of each zoom level. On the full-screen map, up to about 590 points can be below the centre, with the sheet low. In portrait about 200 are on each side. In landscape, the left side is the panel's width plus half of the uncovered width. Where the number is smaller than that, only the zoom 7 map can fill the rest:
 
 | Zoom | West | East | North | South |
 |---|---|---|---|---|
@@ -66,4 +68,4 @@ The button keeps the nearest run or lift within 50 points of the user, because 0
 
 Criterion 3's own place, 46.16, 7.36, works on this screen. On the usual emulator, whose map is 107 dp high in landscape, the run is just in view at the top edge. On the iPhone simulator it is just in view too.
 
-[Feature 110](110-map-with-a-sheet.md) keeps at least 120 points of map clear, which would settle this. If it is built first, check this again and leave it out here.
+[Feature 110](110-map-with-a-sheet.md) is now built, and keeps at least 120 points of map clear in portrait. In landscape, the uncovered map is the full height above the credit. That should settle this, so repeat the steps before changing anything for it. If the run is in view, leave this out.

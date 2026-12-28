@@ -280,6 +280,25 @@ class SheetTest {
     }
 
     @Test
+    fun atHighOnlyAStripOfTheMapIsReallyInView() {
+        for (layout in listOf(normal, small)) {
+            for (height in listOf(LOW, MIDDLE)) assertEquals(layout.uncoveredArea(height), layout.areaInView(height))
+            val strip = layout.areaInView(HIGH)
+            assertEquals(layout.uncoveredArea(HIGH).copy(bottom = strip.bottom), strip)
+            assertClose(64.0, strip.bottom - strip.top)
+        }
+        for (height in SheetHeight.entries) assertEquals(landscape.uncoveredArea(height), landscape.areaInView(height))
+    }
+
+    @Test
+    fun theLocationButtonHidesOnlyAtHighInPortrait() {
+        for (layout in listOf(normal, small)) {
+            assertEquals(listOf(true, true, false), SheetHeight.entries.map(layout::hasLocationButton))
+        }
+        assertTrue(SheetHeight.entries.all(landscape::hasLocationButton))
+    }
+
+    @Test
     fun landscapeHasAPanelAtTheSide() {
         assertClose(0.45 * 870, landscape.shape.size.panelWidth)
         assertClose(296.0, ScreenSize(569.0, 320.0).panelWidth)

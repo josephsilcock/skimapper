@@ -72,7 +72,7 @@ struct SheetView<Search: View, Above: View, Low: View, Rows: View>: View {
             ZStack(alignment: .top) {
                 // Always there, because the height of the low sheet depends on it.
                 ScrollView {
-                    low.onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { if !hasPanel { lowHeight = $0 } }
+                    low.onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { lowHeight = $0 }
                 }
                 .opacity(isLow ? 1 : 0)
                 .accessibilityHidden(!isLow)

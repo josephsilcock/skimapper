@@ -4,8 +4,8 @@ import SwiftUI
 
 /// Draws the resort, `overlay` and the user's position, and moves to `focus` each time it changes. It aims at the part that
 /// `layout` leaves uncovered with the sheet at `sheet`, and stays where it is when only the sheet changes. In debug builds
-/// only, `onDrawn` says which of the style's layers are drawn there and whether any of the route is covered, and
-/// `onCamera` says where the map is each time it stops moving.
+/// only, `onDrawn` says which of the style's layers are drawn there, whether any of the route is covered, and what is in
+/// the middle of the screen. `onCamera` says where the map is each time it stops moving.
 struct ResortMap: UIViewRepresentable {
     let resort: ResortScreenReady
     let focus: MapFocus
@@ -14,7 +14,7 @@ struct ResortMap: UIViewRepresentable {
     let layout: ScreenLayout
     let sheet: SheetHeight
     let onState: (MapState) -> Void
-    let onDrawn: (_ drawnLayers: Set<String>, _ isRouteCovered: Bool) -> Void
+    let onDrawn: (_ drawnLayers: Set<String>, _ isRouteCovered: Bool, ScreenMiddle?) -> Void
     let onCamera: (MapCamera) -> Void
 
     /// MapLibre crashes if it is given a style that isn't JSON, so check this before showing the map.
@@ -148,7 +148,7 @@ struct ResortMap: UIViewRepresentable {
             watching = Task { [weak self, weak map] in
                 while (try? await Task.sleep(for: .seconds(1))) != nil {
                     guard let self, let map else { return }
-                    parent.onDrawn(drawnLayers(map), isRouteCovered(map))
+                    parent.onDrawn(drawnLayers(map), isRouteCovered(map), screenMiddle(map))
                 }
             }
         }
@@ -164,9 +164,14 @@ struct ResortMap: UIViewRepresentable {
                 .contains { isAnyDrawn(map, in: $0, layers: Set(MapPart.companion.routeLayers)) }
         }
 
+        private func screenMiddle(_ map: MLNMapView) -> ScreenMiddle? {
+            guard !map.bounds.isEmpty else { return nil }
+            let place = map.convert(CGPoint(x: map.bounds.midX, y: map.bounds.midY), toCoordinateFrom: map)
+            return ScreenMiddle(latitude: place.latitude, longitude: place.longitude, sheet: parent.sheet)
+        }
+
         private func isAnyDrawn(_ map: MLNMapView, in area: ScreenArea, layers: Set<String>) -> Bool {
-            let area = CGRect(x: area.left, y: area.top, width: area.right - area.left, height: area.bottom - area.top)
-            return !map.visibleFeatures(in: area, styleLayerIdentifiers: layers).isEmpty
+            !map.visibleFeatures(in: area.rect, styleLayerIdentifiers: layers).isEmpty
         }
         #endif
     }
@@ -279,4 +284,8 @@ private extension MapArea {
             ne: CLLocationCoordinate2D(latitude: north, longitude: east)
         )
     }
+}
+
+extension ScreenArea {
+    var rect: CGRect { CGRect(x: left, y: top, width: right - left, height: bottom - top) }
 }

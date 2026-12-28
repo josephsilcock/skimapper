@@ -57,18 +57,25 @@ class ScreenLayout(val shape: ScreenShape, private val lowContent: Double) {
      * How much of the map is covered on each side. At [SheetHeight.HIGH] it is what [SheetHeight.MIDDLE] would cover,
      * because almost none of the map is left to aim at.
      */
-    fun covered(height: SheetHeight): Edges {
-        val system = shape.system
-        if (shape.size.hasPanel) return Edges(shape.size.panelWidth, system.top, system.right, shape.credit)
-        val sheet = sheetHeight(minOf(height, SheetHeight.MIDDLE))
-        return Edges(system.left, system.top + shape.search, system.right, sheet + shape.credit)
-    }
+    fun covered(height: SheetHeight): Edges = reallyCovered(minOf(height, SheetHeight.MIDDLE))
 
     /** The part of the map that nothing covers, with the same rule for [SheetHeight.HIGH] as [covered]. */
-    fun uncoveredArea(height: SheetHeight): ScreenArea {
-        val covered = covered(height)
-        return shape.size.run { ScreenArea(covered.left, covered.top, width - covered.right, this.height - covered.bottom) }
+    fun uncoveredArea(height: SheetHeight): ScreenArea = areaInside(covered(height))
+
+    /** The part of the map that is really in view, which at [SheetHeight.HIGH] is only a strip. */
+    fun areaInView(height: SheetHeight): ScreenArea = areaInside(reallyCovered(height))
+
+    /** Whether there is room on the map for the location button. */
+    fun hasLocationButton(height: SheetHeight): Boolean = shape.size.hasPanel || height != SheetHeight.HIGH
+
+    private fun reallyCovered(height: SheetHeight): Edges {
+        val system = shape.system
+        if (shape.size.hasPanel) return Edges(shape.size.panelWidth, system.top, system.right, shape.credit)
+        return Edges(system.left, system.top + shape.search, system.right, sheetHeight(height) + shape.credit)
     }
+
+    private fun areaInside(edges: Edges): ScreenArea =
+        shape.size.run { ScreenArea(edges.left, edges.top, width - edges.right, height - edges.bottom) }
 
     /** The space to leave above and below what the map fits in view. */
     fun endMargin(height: SheetHeight): Double {

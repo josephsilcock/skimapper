@@ -105,10 +105,10 @@ import skimapper.core.ResortScreen
 import skimapper.core.RouteButton
 import skimapper.core.RoutePlan
 import skimapper.core.ScreenLayout
+import skimapper.core.ScreenMiddle
 import skimapper.core.ScreenShape
 import skimapper.core.ScreenSize
 import skimapper.core.SearchState
-import skimapper.core.SheetHeight
 import skimapper.core.Wording
 import skimapper.core.diagnosticRows
 import skimapper.core.diagnosticRowsForList
@@ -222,6 +222,7 @@ private fun ResortView(
     var drawn by remember(resort) { mutableStateOf(emptySet<String>()) }
     var isRouteCovered by remember(resort) { mutableStateOf(false) }
     var camera by remember(resort) { mutableStateOf<MapCamera?>(null) }
+    var screenMiddle by remember(resort) { mutableStateOf<ScreenMiddle?>(null) }
     var searchHeight by remember { mutableStateOf<Double?>(null) }
     var creditHeight by remember { mutableStateOf<Double?>(null) }
     var lowContent by remember { mutableStateOf(0.0) }
@@ -232,7 +233,7 @@ private fun ResortView(
     RouteAnnouncement(search.route, result)
 
     val diagnostics = if (BuildConfig.DEBUG) {
-        diagnosticRows(resort.loadedFrom, mapState, drawn, isRouteCovered, camera, MapNetwork.requests)
+        diagnosticRows(resort.loadedFrom, mapState, drawn, isRouteCovered, camera, screenMiddle, MapNetwork.requests)
     } else {
         emptyList()
     }
@@ -276,13 +277,15 @@ private fun ResortView(
                     search.overlay,
                     location,
                     onLocation,
-                    // The map aims at what these leave uncovered.
+                    // The map aims at what these leave uncovered. Null until they are measured. The map is added before
+                    // that, because Android sometimes gives a map added a frame later nowhere to draw.
                     layout.takeIf { searchHeight != null && creditHeight != null },
                     search.sheet.height,
                     onState = { mapState = it },
-                    onDrawn = { layers, isCovered ->
+                    onDrawn = { layers, isCovered, middle ->
                         drawn = layers
                         isRouteCovered = isCovered
+                        screenMiddle = middle
                     },
                     onCamera = { camera = it },
                     Modifier.fillMaxSize(),
@@ -301,7 +304,7 @@ private fun ResortView(
                 .padding(start = if (hasPanel) size.panelWidth.dp else 0.dp)
                 .offset { IntOffset(0, -sheetHeight().dp.roundToPx()) },
         ) {
-            if (mapState != MapState.FAILED && (hasPanel || search.sheet.height != SheetHeight.HIGH)) {
+            if (mapState != MapState.FAILED && layout.hasLocationButton(search.sheet.height)) {
                 LocationButton(
                     onClick = {
                         onSearch(search.locationShown())
