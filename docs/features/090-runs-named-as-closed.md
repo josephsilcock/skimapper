@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 ---
 
@@ -153,3 +153,35 @@ Check these by running the job and its tests. Never publish.
 - **Hiding a stretch that an open run shares with a closed one is acceptable.** It happens in no run today.
 - **The live version was built from the source of 23 December 2026.** The trial compared against that build's files.
 - **The made-up resort's expected reports** need the new lines. Changing them also runs the server's tests in CI.
+
+## QA
+
+Checked on 27 December 2026 from `main` at 530ca4b. The resort job was run on a computer with the OpenSkiData files of 23 December 2026, and compared with the version just before this feature (fcae462). Both started from the published ID lists, and from a Verbier `resort.json` that is the same as the live one. Nothing was published, and no phone was used, because the apps don't change.
+
+**Result: passed.** No name in today's source is wrongly left out, and none in the three resorts is missed by mistake.
+
+| Criterion | Result | What was seen |
+|---|---|---|
+| 1. Verbier | Pass | 350 runs became 347. Only Les Chottes, La Meina and Piste Noire Greppon Blanc 3 went, and `ids.json` has them as gone. All 78 lifts and the other runs are the same, and three walking links went. The open runs with the same names, Les Chottes, La Meina and Greppon Blanc 3, are still there |
+| 2. The other resorts | Pass | Arolla's and Crans-Montana's `resort.json` files are the same, byte for byte |
+| 3. The words | Pass | The tests pass. A made-up source with 122 other names was also built, each on a run and a lift, and all were left out. They had every word in the table, endings, capitals, mixed, nested and unclosed brackets, odd spaces, decomposed accents, joined names and names of 20,000 characters |
+| 4. Real names stay | Pass | The tests pass. In a second made-up source, all of the names in this criterion stayed, as did others with a word inside a longer word, outside the brackets or split between two notes |
+| 5. Closed for a while | Pass | The tests pass. In Verbier, a run renamed "(CLOSED FOR 2027)" went, and stayed gone in the next build. With the note removed it got its old ID, even with a new OpenSkiData ID or OpenStreetMap way, and the resort file was the same as at first. So did a lift, and the three runs above |
+| 6. The report | Pass | Verbier's gives 3 runs and 0 lifts, and names the three with where they start. A run named as closed that was also abandoned, or freeride, was counted only for that. New lines and other control characters were replaced with spaces |
+| 7. Holding back | Pass | The tests pass. In Verbier, 7 removed runs that nothing depends on gave nothing, and 8 gave "8 runs were removed. The limit is 7". Of 60 runs closed one at a time, 43 gave nothing, and the other 17 were held back because they cut something off or broke the resort. Each of 40 lifts was held back |
+| 8. The whole source and the documents | Pass | Counted again from the source files: 62 runs, 57 of them for downhill skiing, and 29 lifts, with the names in the lists above and in pull request 50. That pull request says what the next publish does, both documents are right, and its CI passed |
+
+**Also checked**
+
+- With every run or every lift in Arolla named as closed, or Verbier's example route broken, the build failed and the resort's files didn't change.
+- A lift that crosses the edge of Crans-Montana, named as closed, moved from that count to the new one.
+- A package could be made for all three resorts. The builds took the same time as before.
+- A separate search of the source, for about 200 words and word stems in more than 20 languages, with or without brackets. It found no other run or lift in the three resorts that seems to be closed, apart from the "ancienne" ones above. Elsewhere, it found one lift that the near misses don't mention: "第３ペアリフト ー休止中ー", which has dashes instead of brackets.
+
+**Not faults, because the spec doesn't cover them and no operating run or lift in the source has them today**
+
+1. Some notes that mean closed are kept: "(FERMEE)" without its accent, "(hors service)", "(désaffecté)", "(out-of-service)" with hyphens, "(gesperrt)", "(cerrado)" and "(閉鎖)".
+2. "Chiusa" is also a town in South Tyrol, so a run named "Klausen (Chiusa)" would be left out. The report would name it.
+3. A run that comes back can hold a resort back in an automatic run, if it can't be reached or has no way back to a lift. The three Verbier runs would add that reason for two of them.
+
+**Not seen:** the publish workflow on GitHub with this change. The commands that it runs were tested instead.
