@@ -113,6 +113,19 @@ class PackageTest {
     }
 
     @Test
+    fun saysIfTheMapMayNotFillTheScreenAndStillMakesThePackage() {
+        make()
+        assertFalse("may not fill the screen" in output, output)
+
+        // 5.63 degrees east, in ten-millionths, just inside the edge of a zoom 7 tile.
+        workspace.baseMap(bytes = workspace.trialBaseMap.with(102, 0xe0, 0x11, 0x5b, 0x03))
+        workspace.resortInTrialArea(area = trialArea.copy(west = 5.65))
+        make()
+        assertContains(output, "test: the map may not fill the screen on the west side.")
+        assertEquals(5.63, workspace.manifest().baseMapArea?.west)
+    }
+
+    @Test
     fun theSameFilesGiveTheSamePackage() {
         make()
         val first = contents(workspace.packaged())

@@ -23,7 +23,7 @@ A skier who has stopped on the mountain wants to know where they are. Signs are 
 
 **Tapping the button** when location is allowed:
 
-- Shows the user's position, and moves the map once to centre on it. The map zooms in to level 15, or stays as it is if it is already closer.
+- Shows the user's position, and moves the map once to centre on it. The map zooms in to level 15, or less if the nearest run or lift would otherwise be out of view (since [feature 092](092-whole-resort-map-polish.md)), or stays as it is if it is already closer.
 - Scrolls the list to the top, where the "Your location" section is, below any "Selected" section.
 - Leaves the selected item, the route, its ends and the limit as they are.
 - Doesn't make the map follow the user. Tapping again centres it again. If there is no position yet, the map moves when the first one arrives, unless the user has done something else with the map since tapping, as described below. If the precise position is over 60 seconds old, the map moves to it at once, and once more when a new position arrives, with the same exception.

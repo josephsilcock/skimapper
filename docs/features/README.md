@@ -53,7 +53,7 @@ The state of every feature on `main`. The [statuses](#status) are explained belo
 | [080. Don't suggest a hand run that would fail](080-held-back-advice.md) | ✅ Done | first |
 | [090. Leave out runs whose name says they are closed](090-runs-named-as-closed.md) | 🔨 Built, not fully tested | first |
 | [091. Put the list of runs and lifts in a useful order](091-order-the-list.md) | 📋 Ready to build | first |
-| [092. Small polish for the map of a whole resort](092-whole-resort-map-polish.md) | 📋 Ready to build | first |
+| [092. Small polish for the map of a whole resort](092-whole-resort-map-polish.md) | 🔨 Built, not fully tested | first |
 | [110. A full map, with the list in a sheet](110-map-with-a-sheet.md) | 📋 Ready to build | first |
 | [111. A clearer, better-looking map and app colours](111-map-look-and-colours.md) | 📋 Ready to build | first |
 | [112. Tap a step, run or lift to show it on the map](112-tap-to-show-on-map.md) | 📋 Ready to build | first |

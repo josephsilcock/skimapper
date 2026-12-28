@@ -40,6 +40,13 @@ class MapDiagnosticsTest {
     }
 
     @Test
+    fun iconsNeedOnlyTheLayerForTheCurrentZoom() {
+        assertContains(rows(setOf("lift-overview")), "Icons: drawn")
+        assertContains(rows(setOf("lift-icons")), "Icons: drawn")
+        assertContains(rows(allLayers - "lift-overview" - "lift-icons"), "Icons: not drawn")
+    }
+
+    @Test
     fun theRouteEndsNeedBothTheirMarkersAndTheirWords() {
         assertContains(rows(setOf("route-ends", "route-end-labels")), "Route ends: drawn")
         assertContains(rows(allLayers - "route-ends"), "Route ends: not drawn")

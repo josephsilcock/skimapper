@@ -37,7 +37,7 @@ These add the rest of what the prototype shows:
 | [114](114-planning-shortcuts.md) | The "Use" button, the start marker, names on zooming and the key | 151 |
 | [115](115-mountain-shading.md) | Mountain shading | 111 |
 
-Where features 111 to 114 say that they need feature 110, they mean the layout, so follow this table. Until those are built, the map, colours, steps and route line stay as they are now, inside the new layout.
+Until features 111 to 115 are built, the map, colours, steps and route line stay as they are now, inside the new layout.
 
 ## Design
 
@@ -117,11 +117,11 @@ Buttons are the normal size for each platform. Each can be touched over at least
 | [040](040-keep-map-position.md) | Turning the phone still keeps the map's centre and zoom |
 | [041](041-credit-at-large-text.md) | The credit moves onto the map. Its size limit still applies |
 | [091](091-order-the-list.md) | Still needed, for the list in search. In Verbier 198 named runs share 93 names, because one run is often several lines, so sorting alone leaves repeats |
-| [092](092-whole-resort-map-polish.md) | A taller map shows more ground to the north and south, so its plain strips may appear there too. Feature 114 leaves run and lift names off the opening map, which may settle its first point |
+| [092](092-whole-resort-map-polish.md) | A taller map shows more ground to the north and south. The wide map that 092 added also has to fill that |
 
 ## Spec
 
-This covers only this feature's row in [the table above](#which-feature-builds-what). It is built after [feature 092](092-whole-resort-map-polish.md) merges. Sizes are in points on iPhone and dp on Android.
+This covers only this feature's row in [the table above](#which-feature-builds-what). It builds on [feature 092](092-whole-resort-map-polish.md), which has merged. Sizes are in points on iPhone and dp on Android.
 
 ### Problem
 
@@ -193,6 +193,7 @@ At low height the line is only "You've moved." At the other heights it is in ful
 ### The map
 
 - **Everything that moves the map aims at the uncovered map:** the opening view, a route, a selected run or lift, and "Show my location", which puts the user in the middle of it. The size of the uncovered map is taken when the map moves. At high, the size at middle is used, because there is almost no uncovered map.
+- **"Show my location" keeps feature 092's zoom,** which draws the nearest run or lift no more than 50 from the user. With at least 120 uncovered, that place is still in view.
 - **Margins** stay as in feature [038](038-route-behind-button.md): 32 on every side, and 84 at the left and right of a route. When the uncovered map is under 160 high, the top and bottom margins are a fifth of its height. The closest and furthest zooms don't change.
 - **At the furthest zoom,** a whole resort may still not fit in a very small uncovered map, such as at the largest text on a small phone. Its middle is then in the middle.
 - **Turning the phone** keeps the zoom, and keeps the same place in the middle of the uncovered map.
@@ -224,9 +225,9 @@ At low height the line is only "You've moved." At the other heights it is in ful
 
 - **Core.** The heights, their sizes, what changes them, the heading's words, what low shows, the order of the Route section, the margins, and the announcements are decided in the core, with tests. The apps measure the screen, the search control, the credit and the text, pass them on, and draw the result.
 - **The sheet is the apps' own view.** Neither platform's sheet can meet the design. Material 3's has only one height between hidden and full. SwiftUI's has several, but always comes from the bottom, so it can't be a panel at the side in landscape. Only the heading drags, so a plain container is enough. Use each platform's own drag, animation and accessibility features, and no new library.
-- **Map padding.** Give MapLibre the covered parts as padding (`contentInset` on iPhone, the camera's padding on Android), and change it only when the map moves or the screen's shape changes. A change of padding by itself moves the map. Try this first, with the limit on the map's centre. If it doesn't work on one platform, work out the offset in the core instead.
+- **Map padding.** Give MapLibre the covered parts as padding (`contentInset` on iPhone, the camera's padding on Android), and change it only when the map moves or the screen's shape changes. A change of padding by itself moves the map. Try this first, with the limit on the map's centre. If it doesn't work on one platform, work out the offset in the core instead. Record what each platform did in the pull request.
 - **Keep the sheet's state** where the search state is kept, so that Android restarting the screen doesn't lose it.
-- **Wide map.** The map is now taller. At low height on the tallest phones, about 590 of it can be below its centre, by estimate. The wide map from feature 092 reaches at least 624 on every side of the first three resorts, so nothing plain shows. Raise `REACH_NEEDED` in `BaseMaps.kt` from 480 to 600, so that the resort job checks later resorts for this.
+- **Wide map.** The map is now taller. At low height on the tallest phones, about 590 of it can be below its centre, by estimate. The wide map from feature 092 reaches at least 624 on every side of the first three resorts, so nothing plain shows. Raise `REACH_NEEDED` in `BaseMaps.kt` from 480 to 600, so that the resort job checks later resorts for this. `BaseMapTest.kt` tests the old number and its message, so change those too. Nothing is printed for the first three resorts, because their shortest side is 624.
 - **Style and package.** No change to `style.json`, the resort file or the packages.
 - **Identifiers,** the same in both apps: `sheet-heading` for the heading. `route-status` is now only the message in the list. All others stay.
 
@@ -235,8 +236,10 @@ At low height the line is only "You've moved." At the other heights it is in ful
 The rows at the end of the list stay, for people. The app tests can't scroll to them quickly any more, so the same words are also on the map:
 
 - Each row is a tiny element with no visible text, near the left edge of the uncovered map. It takes no touches. These have the `diagnostic-…` and `drawn-…` identifiers, and the rows in the list no longer do.
-- Check first that Maestro can read them on both apps. If it can't, use the smallest visible text that it can read.
-- "Route behind button" becomes "Route covered: yes" or "Route covered: no", `diagnostic-route-covered`. It is "yes" if any of the route, its markers or their labels is drawn under the search control, the location button, the credit or the sheet.
+- Check first that Maestro can read them on both apps. If it can't, use the smallest visible text that it can read. Record the result in the pull request.
+- **What counts as drawn** is only what is in the uncovered map. Today the apps ask about the whole map, which would now include what is hidden under the sheet. At high, use the uncovered map at middle, as when the map moves.
+- "Centre" is the middle of the uncovered map, as it was when the map last moved. Changing the sheet's height doesn't change it.
+- "Route behind button" becomes "Route covered: yes" or "Route covered: no", `diagnostic-route-covered`. It is "yes" if any of the route, its markers or their labels is drawn outside that same uncovered map, or under the location button.
 
 ### Acceptance criteria
 
@@ -280,7 +283,8 @@ Add checks for criterion 2's "Route covered: no", the three heights by tapping, 
 
 ### Documents to update
 
-- `docs/development.md`: "Debug builds", for where diagnostics are and what "Route covered" means; the steps for checking real phones, which look below the map; the notes on writing app tests; the camera's limit under "Things to know about MapLibre"; and the number in the resort job's message.
+- `docs/development.md`: "Debug builds", for where diagnostics are and what "Route covered" means; the steps for checking real phones, which look below the map; the notes on writing app tests; the camera's limit under "Things to know about MapLibre"; and what "drawn" counts.
+- What features 091, 112, 113 and 114 say about this one, which was written before it was split. [112](112-tap-to-show-on-map.md) needs feature 152. [113](113-steps-and-route-line.md) and [114](114-planning-shortcuts.md) need feature 151. In [091](091-order-the-list.md), it is feature 150 that moves the list into search.
 - `README.md` only if what it says is no longer true.
 
 ### Out of scope
