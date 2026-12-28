@@ -19,13 +19,17 @@ private const val ENOUGH_WITH_SAME_WAY = 0.5
 private const val ENOUGH_WITH_SAME_NAME = 0.8
 private const val ENOUGH_TO_BE_UNCERTAIN = 0.5
 
-/** A run or lift in the downloaded data. [line] is in the direction of travel, and [kind] is `run` or `lift`. */
+/**
+ * A run or lift in the downloaded data. [line] is in the direction of travel, and [kind] is `run` or `lift`. Freeride runs
+ * are matched last, so that they can't change the ID of any other run.
+ */
 internal class FoundLine(
     val kind: String,
     val source: String,
     val name: String?,
     val ways: List<Long>,
     val line: List<Point>,
+    val isFreeride: Boolean = false,
 )
 
 /**
@@ -54,10 +58,11 @@ private fun updateOnce(saved: IdList?, found: List<FoundLine>, version: SourceVe
         if (isSameVersion || it.state == IdState.REPLACED) it else it.copy(before = it.state)
     }
     // In a fixed order, so that the order of the source files doesn't matter.
-    val sorted = found.sortedWith(compareBy({ it.kind }, { it.source }))
-    val matches = sorted.groupBy { it.kind }.flatMap { (kind, lines) ->
-        match(old.filter { it.kind == kind }, lines).entries
-    }.associate { it.key to it.value }
+    val sorted = found.sortedWith(compareBy({ it.kind }, { it.isFreeride }, { it.source }))
+    val matches = mutableMapOf<FoundLine, IdEntry>()
+    for ((group, lines) in sorted.groupBy { it.kind to it.isFreeride }) {
+        matches += match(old.filter { it.kind == group.first && it !in matches.values }, lines)
+    }
 
     val matched = matches.map { (line, entry) ->
         entry.copy(state = IdState.IN_USE, source = line.source, name = line.name, ways = line.ways, line = line.line)

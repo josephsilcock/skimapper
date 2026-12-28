@@ -1,31 +1,34 @@
-import type { NamedItem } from "./id-list.ts";
+import type { NamedItem, ResortItems } from "./id-list.ts";
 
-export interface BuiltResort {
+export interface BuiltResort extends ResortItems {
   id: string;
   reason: string;
-  runs: NamedItem[];
-  lifts: NamedItem[];
   /** The runs and lifts in the live version, or null if the resort isn't live. */
   live: NamedItem[] | null;
   report: string;
-  /** The build failed its checks, so [runs] and [lifts] are empty. */
+  /** The build failed its checks, so it has no runs or lifts here. */
   failed?: boolean;
 }
 
-/** Returns the runs and lifts that a built resort has and the live version doesn't, and the other way round. */
-export function changesIn({ runs, lifts, live }: BuiltResort): { added: NamedItem[]; removed: NamedItem[] } {
-  const now = [...runs, ...lifts];
+/**
+ * Returns the runs and lifts that a built resort has and the live version doesn't, and the other way round. A run that
+ * becomes a freeride run, or stops being one, is in both.
+ */
+export function changesIn({ runs, lifts, freeride, live }: BuiltResort): { added: NamedItem[]; removed: NamedItem[] } {
+  const now = [...runs, ...lifts, ...freeride];
+  const key = ({ id, isFreeride }: NamedItem) => `${id} ${isFreeride ?? false}`;
   const without = (items: NamedItem[], others: NamedItem[]) => {
-    const ids = new Set(others.map(({ id }) => id));
-    return items.filter(({ id }) => !ids.has(id));
+    const keys = new Set(others.map(key));
+    return items.filter((item) => !keys.has(key(item)));
   };
   return { added: without(now, live ?? []), removed: without(live ?? [], now) };
 }
 
 export function describeChanges(built: BuiltResort): string {
   const { added, removed } = changesIn(built);
-  const part = (title: string, items: NamedItem[]) =>
-    [`${title}: ${items.length}`, ...items.map(({ id, name }) => `  ${id}, ${name?.replace(/\p{Cc}/gu, " ") ?? "no name"}`)];
+  const describe = ({ id, name, isFreeride }: NamedItem) =>
+    `  ${id}, ${name?.replace(/\p{Cc}/gu, " ") ?? "no name"}${isFreeride ? " (freeride)" : ""}`;
+  const part = (title: string, items: NamedItem[]) => [`${title}: ${items.length}`, ...items.map(describe)];
   return [...part("Added", added), ...part("Removed", removed)].join("\n") + "\n";
 }
 
@@ -44,7 +47,7 @@ export function describeBuilt(resorts: BuiltResort[], limit: number): string {
       ? "It isn't live, so all of them are added."
       : `Since the live version, ${added.length} added and ${removed.length} removed.`;
     return {
-      heading: `### ${resort.id}\n\n${resort.reason}. It has ${resort.runs.length} runs and ${resort.lifts.length} lifts. ${compared}`,
+      heading: `### ${resort.id}\n\n${resort.reason}. It has ${resort.runs.length} runs, ${resort.freeride.length} freeride runs and ${resort.lifts.length} lifts. ${compared}`,
       changes: added.length + removed.length === 0 ? "" : fold("Added and removed", describeChanges(resort), true),
       report: fold("Full report", resort.report, false),
     };

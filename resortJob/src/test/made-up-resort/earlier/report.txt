@@ -9,13 +9,16 @@ In the resort file
   Lifts: 2
   Walking links: 10
   Shared points added: 8
+  Freeride runs: 0
+  Walking links for freeride runs: 0
 
 Left out, wholly or partly inside the area
   runs that aren't operating: 0
   runs that aren't for downhill skiing: 0
-  runs with difficulty freeride or extreme: 0
+  runs with difficulty extreme: 0
   runs with no difficulty: 0
   runs drawn as an area: 0
+  freeride runs that aren't patrolled: 0
   lifts that aren't operating: 0
   private lifts: 0
   railways: 0
@@ -30,6 +33,7 @@ Not joined
 
 Main part
   Lifts: 2 of 2
+  Lifts, with freeride runs included: 2 of 2
   Runs that can be reached from it: 7 of 7
 
 IDs
@@ -48,6 +52,14 @@ Runs that can't be reached from the main part: 0
 Runs that can only be joined part way along: 0
 
 Runs with no way back to a lift: 0
+
+Freeride runs: 0
+
+Counted as freeride because of their name: 0
+
+Freeride runs that can't be reached from the main part, even on other freeride runs: 0
+
+Freeride runs with no way back to a lift: 0
 
 Runs that cross the area's edge: 0
 

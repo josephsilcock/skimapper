@@ -54,8 +54,11 @@ internal fun sourceRun(
     status: String? = "operating",
     geometry: JsonObject = line(*places),
     sources: List<String> = listOf(wayFor(id)),
+    patrolled: JsonPrimitive = JsonNull,
+    grooming: String? = null,
 ) = feature(geometry, "id" to JsonPrimitive(id), "name" to JsonPrimitive(name), "difficulty" to JsonPrimitive(difficulty),
-    "uses" to JsonArray(uses.map(::JsonPrimitive)), "status" to JsonPrimitive(status), "sources" to sourcesOf(sources))
+    "uses" to JsonArray(uses.map(::JsonPrimitive)), "status" to JsonPrimitive(status), "sources" to sourcesOf(sources),
+    "patrolled" to patrolled, "grooming" to JsonPrimitive(grooming))
 
 internal fun sourceLift(
     id: String,

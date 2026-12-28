@@ -27,6 +27,8 @@ internal data class ResortFile(
     val walkingLinks: List<WalkingLink>,
     /** A two-letter ISO 3166-1 code in capitals, which decides how difficulties are shown. */
     val country: String? = null,
+    /** Null if there are no freeride runs. */
+    val freeride: Freeride? = null,
 ) {
     fun encode(): ByteArray = Json.encodeToString(this).encodeToByteArray()
 
@@ -51,7 +53,9 @@ internal data class ResortFile(
         private fun validate(resort: ResortFile) {
             val lines = resort.runs.map { it.id to it.line } +
                 resort.lifts.map { it.id to it.line } +
-                resort.walkingLinks.map { it.id to it.line }
+                resort.walkingLinks.map { it.id to it.line } +
+                resort.freeride?.runs.orEmpty().map { it.id to it.line } +
+                resort.freeride?.walkingLinks.orEmpty().map { it.id to it.line }
             lines.forEach { (id, line) -> require(line.size >= 2) { "$id has no line" } }
             require(lines.distinctBy { it.first }.size == lines.size) { "Two items share an ID" }
         }
@@ -77,6 +81,21 @@ internal data class Lift(val id: String, val name: String? = null, val line: Lis
 /** A short walk between two points, usable both ways. */
 @Serializable
 internal data class WalkingLink(val id: String, val line: List<Point>)
+
+/**
+ * Runs that aren't groomed and may not be made safe from avalanches. They are kept apart from [ResortFile.runs] so that
+ * nothing can show or use one as an ordinary run by accident.
+ */
+@Serializable
+internal data class Freeride(
+    val runs: List<FreerideRun>,
+    /** The links that join these runs to the resort. A route may use one only when it may use these runs. */
+    val walkingLinks: List<WalkingLink>,
+)
+
+/** It has no difficulty on purpose, because a colour would make it look like a groomed run. */
+@Serializable
+internal data class FreerideRun(val id: String, val name: String? = null, val line: List<Point>)
 
 /** Easiest first. */
 @Serializable

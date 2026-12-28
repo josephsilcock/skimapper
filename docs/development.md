@@ -241,6 +241,8 @@ Some runs and lifts are left out on purpose. The report counts them, and the tab
 - **New, back and gone** runs and lifts are compared with the last build from a different version of the source files. **Back** means that something returned after being gone, and got its old ID again. The first version has nothing to compare with.
 - **Uncertain** ones may be an old run or lift that was redrawn. [Settle them](#settle-an-uncertain-match), because a publish stops if there are any, or holds the resort back if it is automatic.
 - **Lines that cross the area's edge** aren't in the file. If one belongs to the resort, make the area bigger.
+- **Freeride runs** aren't groomed, and nothing in the data says that one is marked or made safe from avalanches. They are in their own part of the file, and the numbers above don't count them. "Lifts, with freeride runs included" shows what more they join up. The report also lists those that **can't be reached** or have **no way back to a lift**.
+- **Counted as freeride because of their name** lists runs with "itinéraire" in their name that the source gives an ordinary difficulty. If one is wrong, see [below](#correct-a-run-that-is-counted-as-freeride). Look at this section when you add a resort, because some are groomed.
 - **Left out because their name says they are closed** lists each run or lift with a note in brackets such as "(abandonné)" or "(CLOSED FOR 2027)", even if the note is only about part of a year. If one is wrong, see [below](#correct-a-run-that-is-left-out-as-closed).
 
 Each line gives a place as latitude and longitude, so that you can find it on a map such as [OpenSkiMap](https://openskimap.org).
@@ -254,6 +256,17 @@ The words that mean closed are at the top of `resortJob/src/main/kotlin/skimappe
 - **To add a word,** put it in its language's line with its feminine and plural endings, or add a line. Put a word from a language with no spaces between words in the list below instead. Add it to `leavesOutEveryWordInAnyCapitalsAndBrackets` too. Then build every resort and check what this section of each report names.
 
 After you merge a change to the words, [publish by hand](#publish-resorts) with `build_all`.
+
+#### Correct a run that is counted as freeride
+
+A run is a freeride run if its difficulty in the source is `freeride`, or if its name has the word "itinéraire" or "itinéraires", whatever its capitals and accents. The rule for names is in `resortJob/src/main/kotlin/skimapper/job/FreerideNames.kt`, and is the same for every resort. [Feature 032](features/032-freeride-runs.md#which-runs-go-in) has the whole rule. No setting changes one run.
+
+- **If the name or the difficulty is wrong,** correct it in OpenStreetMap, if a source its rules allow shows that. The run keeps its ID.
+- **To add a word,** such as one from another language, ask the maintainer first. Then add it to the pattern and to `aNameWithTheWordItineraireMakesARunFreeride` in `FreerideTest`, build every resort, and check what this section of each report names.
+
+A freeride run that the source says isn't patrolled is left out. The job stops if the source has anything but true, false or `null` there.
+
+After you merge a change to the rule, [publish by hand](#publish-resorts) with `build_all`.
 
 ### Add a resort
 
@@ -275,7 +288,7 @@ After you merge a change to the words, [publish by hand](#publish-resorts) with 
 4. Merge the settings through a pull request. CI checks that they can be read.
 5. [Publish it](#publish-resorts), because phones can't get it before then. Give a `base_map_date`, because it has no base map online yet. To check first that its map fills the screen, [make its package](#make-a-package) on a computer.
 
-If the resort doesn't join up, look at the gap on OpenSkiMap. The missing connection may be a run that was left out on purpose, such as a freeride route or one with no difficulty. That needs `lowerLimits`, not a link. There are two optional corrections, and both need a reason:
+If the resort doesn't join up, look at the gap on OpenSkiMap. The missing connection may be a freeride run, which doesn't count, because ordinary routes have to work without one. Or it may be a run that was left out on purpose, such as one with no difficulty. Either needs `lowerLimits`, not a link. There are two optional corrections, and both need a reason:
 
 ```json
 "links": [{ "from": [7.1, 46.1], "to": [7.101, 46.1], "reason": "The path past the restaurant" }],
@@ -302,6 +315,8 @@ To bring in newer data without changing any settings, give the resort's ID in `r
 | Over 60 metres | Nothing, unless the settings have a link |
 
 Two lines can be joined in more than one place, such as a run that goes from the top of a lift to its bottom. In each place, only the shortest join is added.
+
+Freeride runs are joined last, by the same limits, but only at points that the other lines already have. So they never change an ordinary run, lift or walking link. Their own walking links are in the `freeride` part of the file, because an ordinary route mustn't use them.
 
 ### Keep IDs the same
 
@@ -548,7 +563,7 @@ This is a hand run.
    | `resorts` | You want newer data for only some resorts, or to [let through one that was held back](#let-a-change-through). Give their IDs with spaces between them, such as `arolla verbier`. They are built as well as any that are new or have changed settings |
    | `first_publish` | Nothing is online yet. The first publish also needs a date |
 
-2. Read the summary on the run's page. The run doesn't wait for you, so if something is wrong, [undo the publish](#undo-a-publish). For each resort that was built, it says why, lists the runs and lifts that were added or removed, and has the full [report](#read-the-report). It also says why an automatic run would have held back the resort's data. A hand run holds nothing back. If nothing would change, the run ends without publishing.
+2. Read the summary on the run's page. The run doesn't wait for you, so if something is wrong, [undo the publish](#undo-a-publish). For each resort that was built, it says why, lists the runs and lifts that were added or removed, with "(freeride)" beside freeride runs, and has the full [report](#read-the-report). It also says why an automatic run would have held back the resort's data. A hand run holds nothing back. If nothing would change, the run ends without publishing.
 
 If a run fails, its summary or log says what to fix. In an automatic run, the problems with only one resort [hold it back](#what-is-held-back) instead.
 
@@ -583,7 +598,7 @@ If anything was held back, the run fails after it has published the rest, and Gi
 
 ##### What is held back
 
-A resort is held back if any of these is true. The limits for the data are constants at the top of `resortJob/src/main/kotlin/skimapper/job/Changes.kt`, and [feature 036](features/036-automatic-resort-updates.md#what-is-held-back) gives the reason for each.
+A resort is held back if any of these is true. The limits for the data are constants at the top of `resortJob/src/main/kotlin/skimapper/job/Changes.kt`, and [feature 036](features/036-automatic-resort-updates.md#what-is-held-back) gives the reason for each. [Feature 032](features/032-freeride-runs.md#checks-and-what-holds-a-resort-back) covers the checks for freeride runs.
 
 - **It couldn't be made.** The build or the package failed, or it has uncertain IDs.
 - **Its data looks wrong.**
@@ -592,6 +607,8 @@ A resort is held back if any of these is true. The limits for the data are const
   - Any run became easier.
   - Any run or lift goes the other way, or under 80% of its line is in the same place.
   - Any run can no longer be reached or no longer has a way back to a lift, or is new and has the same problem.
+  - The same for freeride runs, which are counted by themselves: more than 2, or 2% of the live ones if that is more, were added, removed or renamed, or any goes the other way or has moved, or can no longer be reached or no longer has a way back to a lift, or is new and has the same problem. This is worked out with freeride runs included.
+  - Any freeride run became an ordinary one. This is under "Runs became easier".
 - **You haven't published it by hand.** It is a new resort, its folder was removed, its settings differ from those that the live version was built with, or its style, fonts, icons or base map have changed.
 
 Changed settings hold a resort back only if its package or its area has changed too. If a hand run finds nothing to publish, it doesn't keep the new settings. So the next change to that resort's data is held back for its settings, and needs another hand run.
@@ -734,7 +751,7 @@ The examples in `formats/examples/` keep the TypeScript and Kotlin sides the sam
 | File | Contents |
 |---|---|
 | `manifest.json` | The package's version, and a SHA-256 checksum for each file. `baseMapArea` is the area that the base map covers, in degrees. The apps keep the map's centre inside it, and can't load a package without it |
-| `resort.json` | The resort's country, runs, lifts, walking links, the ends of an example route for the tests, and the credit. Published under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) |
+| `resort.json` | The resort's country, runs, lifts, walking links, the ends of an example route for the tests, and the credit. `freeride` has the [freeride runs](#freeride-runs) and their own walking links. Published under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `basemap.pmtiles` | The base map |
 | `style.json` | The map style. The core replaces `{package}` with the folder the package is stored in |
 | `fonts/` | Noto Sans, characters 0 to 511, under the SIL Open Font License |
@@ -749,6 +766,12 @@ tools/update-manifest.sh trial 2026-12-26.1
 `country` in `resort.json` is optional: a two-letter ISO 3166-1 code in capitals, such as `"CH"`. `Signs.kt` in the core turns it and a run's difficulty into a colour and words. A country that isn't listed there gets the European ones.
 
 The key takes its lift, route and land colours from `MapKey.kt` in the core, so change them there and in `style.json` together.
+
+### Freeride runs
+
+`freeride` in `resort.json` is optional. It has runs that aren't groomed and may not be made safe from avalanches, so **never show one as an ordinary run, or use one in a route that nobody asked to have them in**. They have no difficulty. The same goes for the walking links in it. The core reads and checks them, and nothing else uses them yet.
+
+The core refuses fields that it doesn't know. So once a published Verbier has `freeride`, app builds fail on a branch without [feature 032](features/032-freeride-runs.md). Merge `main` into it.
 
 ### The trial
 

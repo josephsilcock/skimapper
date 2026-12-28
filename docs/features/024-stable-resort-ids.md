@@ -59,6 +59,8 @@ Go through these steps in order. Each ID and each run or lift is matched at most
 
 Do steps 1 to 3 for IDs in use, then again for IDs that are gone, so that a returning run never takes an ID from one still in use. A run or lift left unmatched at step 3 because several fit can take a gone ID only at step 1. Settle any remaining tie by ID, so that the result is always the same.
 
+[Freeride runs](032-freeride-runs.md#joining-them) are matched after all the others, to the IDs that are left.
+
 Anything still unmatched is **new** and gets a new ID. It is also **uncertain** if there is an unmatched old ID of the same kind, and either:
 
 - they share a way ID, or
@@ -74,9 +76,10 @@ What this means in practice:
 | Run made longer | Same ID |
 | Run split | The part covering most of the old run keeps the ID. Another part is new |
 | Two runs merged | The longer one's ID is kept. The other is gone |
+| Run becomes freeride, or stops being freeride | Same ID |
 | Way deleted and drawn again in the same place, with the same name | Same ID |
 | The same, but with no name or a different one | Uncertain |
-| Run removed, or now left out, such as one changed to freeride | Gone. It gets the same ID if it returns |
+| Run removed, or now left out, such as one changed to extreme | Gone. It gets the same ID if it returns |
 | Lift removed, with another one beside it | Gone. The other lift keeps its own ID |
 
 Only count IDs of type `way`. OpenSkiData also lists relations, which can cover hundreds of runs.

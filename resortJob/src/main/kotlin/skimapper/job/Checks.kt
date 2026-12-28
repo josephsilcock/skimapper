@@ -1,5 +1,6 @@
 package skimapper.job
 
+import skimapper.core.FreerideRun
 import skimapper.core.Lift
 import skimapper.core.Point
 import skimapper.core.ResortFile
@@ -17,8 +18,8 @@ import kotlin.time.measureTimedValue
 internal const val USUAL_LIMIT = 90
 private const val SAMPLE_ROUTES = 50
 
-/** What can be reached from where in a finished resort file. */
-internal class Network(resort: ResortFile) {
+/** What can be reached from where in a finished resort file, using its freeride runs only if [withFreeride] is true. */
+internal class Network(resort: ResortFile, withFreeride: Boolean = false) {
     /** The largest group of lifts where each can be reached from all the others. */
     val mainPart: List<Lift>
     val liftsOutside: List<Lift>
@@ -28,10 +29,16 @@ internal class Network(resort: ResortFile) {
     val runsJoinedPartWay: List<Pair<Run, Int>>
     val runsWithNoWayBack: List<Run>
 
+    /** Both are empty without freeride runs. */
+    val freerideOutside: List<FreerideRun>
+    val freerideWithNoWayBack: List<FreerideRun>
+
     init {
-        val ways = resort.runs.flatMap { it.line.zipWithNext() } +
+        val freeride = resort.freeride.takeIf { withFreeride }
+        val freerideRuns = freeride?.runs.orEmpty()
+        val ways = (resort.runs.map { it.line } + freerideRuns.map { it.line }).flatMap { it.zipWithNext() } +
             resort.lifts.map { it.line.first() to it.line.last() } +
-            resort.walkingLinks.flatMap { listOf(it.line.first() to it.line.last(), it.line.last() to it.line.first()) }
+            (resort.walkingLinks + freeride?.walkingLinks.orEmpty()).flatMap { listOf(it.line.first() to it.line.last(), it.line.last() to it.line.first()) }
         val onward = ways.groupBy({ it.first }, { it.second })
         val back = ways.groupBy({ it.second }, { it.first })
 
@@ -52,16 +59,18 @@ internal class Network(resort: ResortFile) {
         liftsOutside = resort.lifts - mainPart.toSet()
         val reachable = reach(mainPart.map { it.line.last() }, onward)
         // The end of a run doesn't count, because there is nothing left to ski.
-        val firstPoints = resort.runs.associateWith { run -> run.line.dropLast(1).indexOfFirst { it in reachable } }
+        fun firstPoint(line: List<Point>) = line.dropLast(1).indexOfFirst { it in reachable }
+        val firstPoints = resort.runs.associateWith { firstPoint(it.line) }
         runsOutside = resort.runs.filter { firstPoints.getValue(it) < 0 }
         runsJoinedPartWay = resort.runs.filter { firstPoints.getValue(it) > 0 }.map { run ->
             run to run.line.take(firstPoints.getValue(run) + 1).zipWithNext(::metresBetween).sum().roundToInt()
         }
         val leadsToLift = reach(resort.lifts.map { it.line.first() }, back)
         // The way to a lift can leave the run just before its end.
-        runsWithNoWayBack = resort.runs.filter { run ->
-            run.line.none { it in leadsToLift && metresBetween(it, run.line.last()) <= LINK_LIMIT }
-        }
+        fun hasWayBack(line: List<Point>) = line.any { it in leadsToLift && metresBetween(it, line.last()) <= LINK_LIMIT }
+        runsWithNoWayBack = resort.runs.filterNot { hasWayBack(it.line) }
+        freerideOutside = freerideRuns.filter { firstPoint(it.line) < 0 }
+        freerideWithNoWayBack = freerideRuns.filterNot { hasWayBack(it.line) }
     }
 
     private fun reach(from: List<Point>, ways: Map<Point, List<Point>>): Set<Point> {
@@ -77,6 +86,7 @@ internal class Network(resort: ResortFile) {
 /** [problems] is empty if the resort can be used. */
 internal class CheckResult(
     val network: Network,
+    val networkWithFreeride: Network,
     val exampleRoute: List<RouteStep>?,
     val slowestSample: Duration?,
     val problems: List<String>,
@@ -127,7 +137,7 @@ internal fun check(resort: ResortFile, settings: Settings, links: List<Link>): C
         if (route == null) problems += "There is no route from ${from.id} to ${to.id}"
         time
     }
-    return CheckResult(network, exampleRoute, times.maxOrNull(), problems)
+    return CheckResult(network, Network(resort, withFreeride = true), exampleRoute, times.maxOrNull(), problems)
 }
 
 /** The lifts to find sample routes between: spread evenly over every pair, and the same each time. */

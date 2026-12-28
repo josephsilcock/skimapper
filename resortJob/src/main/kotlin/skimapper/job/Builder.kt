@@ -1,5 +1,7 @@
 package skimapper.job
 
+import skimapper.core.Freeride
+import skimapper.core.FreerideRun
 import skimapper.core.Lift
 import skimapper.core.ResortFile
 import skimapper.core.ResortFormatException
@@ -72,7 +74,7 @@ internal class Builder(private val data: Path, private val downloads: Downloads,
         val before = lastBuild(folder.resolve(RESORT_FILE))
         val ids = ids(settings, selection, record, folder, before)
 
-        print("$id: joining ${selection.lifts.size} lifts and ${selection.runs.size} runs")
+        print("$id: joining ${selection.lifts.size} lifts, ${selection.runs.size} runs and ${selection.freerideRuns.size} freeride runs")
         val directions = Directions()
         val tracks = (withOwnNames(selection.runs).map { track("run", it, ids, directions) } +
             selection.lifts.map { track("lift", it, ids, directions) }).sortedBy { it.id }
@@ -80,12 +82,17 @@ internal class Builder(private val data: Path, private val downloads: Downloads,
         settings.links.forEach(joiner::link)
         val route = RouteEnds(joiner.attach(settings.route.start).point, joiner.attach(settings.route.end).point)
         val joined = joiner.finish()
+        // After everything else, so that freeride runs can't change the ordinary resort.
+        val freeride = if (selection.freerideRuns.isEmpty()) null else {
+            val named = withOwnNames(selection.runs + selection.freerideRuns).drop(selection.runs.size)
+            Joiner(named.map { track("run", it.copy(difficulty = null), ids, directions) }.sortedBy { it.id }, joined).finish()
+        }
 
         val idsPart = folder.resolve("$IDS_FILE.part")
         val resortPart = folder.resolve("$RESORT_FILE.part")
         val reportPart = folder.resolve("$REPORT_FILE.part")
         try {
-            resortPart.writeBytes(resortFile(settings, joined, route).encode())
+            resortPart.writeBytes(resortFile(settings, joined, freeride, route).encode())
             print("$id: checking")
             val resort = ResortFile.decode(resortPart.readBytes())
             val result = check(resort, settings, joined.links)
@@ -120,7 +127,9 @@ internal class Builder(private val data: Path, private val downloads: Downloads,
         settings: Settings, selection: Selection, record: DownloadRecord, folder: Path, before: ResortFile?,
     ): IdList {
         val saved = IdList.read(folder.resolve(IDS_FILE))
-        val inFile = before?.let { resort -> resort.runs.map { it.id } + resort.lifts.map { it.id } }.orEmpty().toSet()
+        val inFile = before?.let { resort ->
+            resort.runs.map { it.id } + resort.lifts.map { it.id } + resort.freeride?.runs.orEmpty().map { it.id }
+        }.orEmpty().toSet()
         fun check(list: IdList, problem: String) {
             val missing = inFile - list.entries.map { it.id }.toSet()
             if (missing.isNotEmpty()) {
@@ -128,7 +137,8 @@ internal class Builder(private val data: Path, private val downloads: Downloads,
             }
         }
 
-        val found = selection.runs.map { found("run", it) } + selection.lifts.map { found("lift", it) }
+        val found = selection.runs.map { found("run", it) } + selection.lifts.map { found("lift", it) } +
+            selection.freerideRuns.map { found("run", it, isFreeride = true) }
         if (saved == null) {
             check(updateIds(null, found, record.version(), emptyList()), "There is no $IDS_FILE, and these IDs would change")
         } else {
@@ -149,8 +159,8 @@ internal class Builder(private val data: Path, private val downloads: Downloads,
         }
     }
 
-    private fun found(kind: String, source: SourceLine) = FoundLine(
-        kind, source.id, source.name, source.ways, inDirectionOfTravel(source, wrongBy(kind, source)).map { it.point },
+    private fun found(kind: String, source: SourceLine, isFreeride: Boolean = false) = FoundLine(
+        kind, source.id, source.name, source.ways, inDirectionOfTravel(source, wrongBy(kind, source)).map { it.point }, isFreeride,
     )
 
     /** How far the wrong way round a line's heights are, in metres, or null if they aren't known. */
@@ -174,11 +184,15 @@ internal class Builder(private val data: Path, private val downloads: Downloads,
             else -> null
         }
         list?.add(describe(id, source.name, source.line.first().point))
-        return Track(id, source.name, source.difficulty, inDirectionOfTravel(source, wrongBy))
+        return Track(id, source.name, kind == "lift", source.difficulty, inDirectionOfTravel(source, wrongBy))
     }
 
-    private fun resortFile(settings: Settings, joined: Joined, route: RouteEnds): ResortFile {
+    private fun resortFile(settings: Settings, joined: Joined, freeride: Joined?, route: RouteEnds): ResortFile {
         fun Track.points() = line.map { it.point }
+        fun walkingLinks(links: List<Link>) = links.map { link ->
+            val line = listOf(link.from.point, link.to.point).sortedWith(compareBy({ it.longitude }, { it.latitude }))
+            WalkingLink(ourId("walk", line.joinToString { "${it.longitude} ${it.latitude}" }), line)
+        }.sortedBy { it.id }
         return ResortFile(
             formatVersion = ResortFile.FORMAT_VERSION,
             name = settings.name,
@@ -189,11 +203,11 @@ internal class Builder(private val data: Path, private val downloads: Downloads,
                 track.difficulty?.let { Run(track.id, track.name, it, track.points()) }
             },
             lifts = joined.tracks.filter { it.isLift }.map { Lift(it.id, it.name, it.points()) },
-            walkingLinks = joined.links.map { link ->
-                val line = listOf(link.from.point, link.to.point).sortedWith(compareBy({ it.longitude }, { it.latitude }))
-                WalkingLink(ourId("walk", line.joinToString { "${it.longitude} ${it.latitude}" }), line)
-            }.sortedBy { it.id },
+            walkingLinks = walkingLinks(joined.links),
             country = settings.country,
+            freeride = freeride?.let {
+                Freeride(it.tracks.map { track -> FreerideRun(track.id, track.name, track.points()) }, walkingLinks(it.links))
+            },
         )
     }
 }

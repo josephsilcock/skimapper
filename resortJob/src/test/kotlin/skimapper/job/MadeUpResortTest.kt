@@ -16,6 +16,7 @@ import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -35,6 +36,7 @@ class MadeUpResortTest {
 
     private val earlier by lazy { resort("earlier") }
     private val later by lazy { resort("later") }
+    private val freeride by lazy { assertNotNull(later.freeride) }
     private val laterIds by lazy { list("later") }
 
     init {
@@ -128,6 +130,33 @@ class MadeUpResortTest {
     }
 
     @Test
+    fun hasEveryKindOfFreerideRun() {
+        fun freeride(name: String) = freeride.runs.single { it.name == name }
+        assertContains(earlier.runs.map { it.id }, freeride("Old Path").id)
+        assertContains(freeride("Itinéraire du Renard").id, "run-")
+        val end = freeride("Couloir").line.last()
+        val link = freeride.walkingLinks.first { end in it.line }.line.single { it != end }
+        assertTrue(later.runs.any { link in it.line.drop(1).dropLast(1) }, "It doesn't join a run part way along")
+    }
+
+    @Test
+    fun freerideRunsChangeNothingElseInTheFile() {
+        startFrom("earlier")
+        source("later")
+        val runs = workspace.source.resolve(RUNS_FILE)
+        val (freerideLines, others) = runs.readLines().partition { "\"freeride\"" in it || "Itinéraire" in it }
+        assertEquals(freeride.runs.size, freerideLines.size)
+        val text = others.joinToString("\n") + "\n"
+        runs.writeText(text.replace(",\n]}", "\n]}"))
+        assertEquals(0, workspace.run("build", ID), workspace.output.joinToString("\n"))
+
+        val bytes = folder.resolve(RESORT_FILE).readText()
+        assertFalse("freeride" in bytes)
+        val whole = example.resolve("later/$RESORT_FILE").readText()
+        assertEquals(bytes, whole.substringBefore(",\"freeride\":") + "}")
+    }
+
+    @Test
     fun theExampleRouteUsesALiftAndARun() {
         val steps = assertNotNull(RouteFinder(later).find(later.route)).map { it.kind }
         assertContains(steps, StepKind.LIFT)
@@ -137,7 +166,7 @@ class MadeUpResortTest {
     @Test
     fun theListHoldsTheIdsInTheResortFileWithOneEntryPerLine() {
         val inUse = laterIds.entries.filter { it.state == IdState.IN_USE }.map { it.id }
-        assertEquals((later.runs.map { it.id } + later.lifts.map { it.id }).toSet(), inUse.toSet())
+        assertEquals((later.runs.map { it.id } + later.lifts.map { it.id } + freeride.runs.map { it.id }).toSet(), inUse.toSet())
         val lines = example.resolve("later/$IDS_FILE").readLines()
         assertEquals(laterIds.entries.size, lines.count { it.startsWith("{\"id\":") })
     }
@@ -233,12 +262,13 @@ class MadeUpResortTest {
 
     @Test
     fun runsFromAPublishThatWasUndoneGetTheirIdsBackAndNothingElseDoes() {
-        val added = later.runs.map { it.id } - earlier.runs.map { it.id }.toSet()
+        val added = later.runs.map { it.id } + freeride.runs.map { it.id } - earlier.runs.map { it.id }.toSet()
         assertTrue(added.isNotEmpty())
         startFrom("undone")
         build("later")
         assertEquals(later.runs, workspace.resort(ID).runs)
         assertEquals(later.lifts, workspace.resort(ID).lifts)
+        assertEquals(freeride, workspace.resort(ID).freeride)
 
         // The same OpenSkiData IDs, but the added runs are now other runs, somewhere else.
         startFrom("undone")
