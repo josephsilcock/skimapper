@@ -594,7 +594,7 @@ If anything was held back, the run fails after it has published the rest, and Gi
 
 ##### What is held back
 
-A resort is held back if any of these is true. The limits for the data are constants at the top of `resortJob/src/main/kotlin/skimapper/job/Changes.kt`, and [feature 036](features/036-automatic-resort-updates.md#what-is-held-back) gives the reason for each.
+A resort is held back if any of these is true. The limits for the data are constants at the top of `resortJob/src/main/kotlin/skimapper/job/Changes.kt`, and [feature 036](features/036-automatic-resort-updates.md#what-is-held-back) gives the reason for each. [Feature 032](features/032-freeride-runs.md#checks-and-what-holds-a-resort-back) covers the checks for freeride runs.
 
 - **It couldn't be made.** The build or the package failed, or it has uncertain IDs.
 - **Its data looks wrong.**
@@ -603,7 +603,7 @@ A resort is held back if any of these is true. The limits for the data are const
   - Any run became easier.
   - Any run or lift goes the other way, or under 80% of its line is in the same place.
   - Any run can no longer be reached or no longer has a way back to a lift, or is new and has the same problem.
-  - The same for freeride runs, which are counted by themselves: more than 2, or 2% of the live ones if that is more, were added, removed or renamed, or any goes the other way, has moved, can't be reached or has no way back to a lift.
+  - The same for freeride runs, which are counted by themselves: more than 2, or 2% of the live ones if that is more, were added, removed or renamed, or any goes the other way or has moved, or can no longer be reached or no longer has a way back to a lift, or is new and has the same problem. This is worked out with freeride runs included.
   - Any freeride run became an ordinary one. This is under "Runs became easier".
 - **You haven't published it by hand.** It is a new resort, its folder was removed, its settings differ from those that the live version was built with, or its style, fonts, icons or base map have changed.
 

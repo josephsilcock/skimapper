@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import skimapper.core.FreerideRun
 import java.text.Normalizer
 import kotlin.io.path.readText
+import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -127,6 +128,18 @@ class FreerideTest {
     }
 
     @Test
+    fun aFreerideRunNeverChangesTheNameOfAnOrdinaryOne() {
+        fun trail(id: String, name: String, difficulty: String) =
+            sourceRun(id, top, west, bottom, name = name, difficulty = difficulty, sources = listOf("way/$id", "relation/7"))
+        val ordinary = trail("1", "Trail, First", "easy")
+        val before = built(ordinary)
+        assertContains(before.runs.map { it.name }, "Trail, First")
+        val resort = built(ordinary, trail("2", "Trail, Second", "freeride"))
+        assertEquals(before, resort.copy(freeride = null))
+        assertEquals("Second", freerideRuns().single().name)
+    }
+
+    @Test
     fun otherNamesAndGroomingLeaveARunOrdinary() {
         val names = listOf("Itinerario Luna", "Itinerari", "Itinérairement", "Semi-itinérairex", "Freeride", null)
         val backcountry = listOf("Mont-Fort", "Clambin").map { named(it, grooming = "backcountry") }
@@ -201,10 +214,20 @@ class FreerideTest {
             sourceRun(id, top, west, bottom, name = "West", difficulty = difficulty, sources = listOf("way/5"))
         built(west("old", "easy"), day = 23)
         val id = workspace.resort().runs.single { it.name == "West" }.id
-        // OpenSkiData's IDs are new, and the freeride one would come first in order.
-        val resort = built(west("a", "freeride"), west("b", "easy"), day = 24)
+        // OpenSkiData's IDs are new, and the freeride one comes before every other run in order, even "Run".
+        val resort = built(west("A", "freeride"), west("b", "easy"), day = 24)
         assertEquals(id, resort.runs.single { it.name == "West" }.id)
         assertNotEquals(id, freerideRuns().single().id)
+    }
+
+    @Test
+    fun aListWithoutTheIdOfAFreerideRunStopsTheJob() {
+        built(freeride("Off", top, west, bottom))
+        val id = freerideRuns().single().id
+        val list = workspace.data.resolve("test").resolve(IDS_FILE)
+        list.writeText(list.readText().replace(id, "run-000000000000"))
+        assertEquals(1, build(freeride("Off", top, west, bottom)))
+        assertContains(output, "IDs that aren't in ids.json: $id")
     }
 
     @Test

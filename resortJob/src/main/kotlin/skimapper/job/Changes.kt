@@ -8,7 +8,7 @@ import skimapper.core.metresBetween
 import kotlin.math.max
 
 // The limits for changes that can be published without anyone looking at them. docs/features/036-automatic-resort-updates.md
-// gives the reason for each.
+// gives the reason for each, and docs/features/032-freeride-runs.md covers the checks for freeride runs.
 
 /**
  * How many runs can be added, removed or renamed: this many, or this percentage of the live runs if that is more. Freeride
