@@ -42,7 +42,7 @@ No flick fell short on iPhone in these checks, but the tests there have the same
 A new shared step, `maestro/steps/flick-to-top.yaml`, takes `HEADING`, the words of a section heading such as `Route`:
 
 1. Flick the list down, as now.
-2. Check that the heading is in view with its top edge below the top edge of the list.
+2. Check that the heading is in view with its top edge below the top edge of the list, and above the first element of a section.
 3. If it isn't, flick again, up to 5 flicks in all.
 4. If it still isn't, fail with the label "The list didn't stop with the heading in view after 5 flicks". Maestro doesn't fill in variables in a label, so the words are fixed. The log shows which step ran it.
 
@@ -54,7 +54,11 @@ A new shared step, `maestro/steps/flick-to-top.yaml`, takes `HEADING`, the words
 | Scrolled a little further than that | The heading is pinned exactly at the list's edge, so the check fails | The heading is cut off at the list's edge, so the check fails |
 | Scrolled well past it | Still pinned, so the check fails | The heading isn't reported at all, so the check fails |
 
-These were measured in portrait and landscape. Two simpler checks don't work. "The button is visible" is true when most of it is covered. "The button is below its heading" was still true on iPhone with the list scrolled 48 points and part of the button behind the heading.
+These were measured in portrait and landscape.
+
+**Why "above the first element of a section".** While a route is shown, the map's key has an entry that also says "Route". With a one-step route, that entry can be on the screen while **From** is partly hidden, so words below the list's edge aren't enough. The key comes after every section that the tests go back to, so its entry is never above `selected`, a row of "Your location" or `route-start`. One pattern covers all three, so callers give only the heading.
+
+Two simpler checks don't work. "The button is visible" is true when most of it is covered. "The button is below its heading" was still true on iPhone with the list scrolled 48 points and part of the button behind the heading.
 
 **What it proves.** If `HEADING` is the first section in the list, the list is at its top, give or take the distances above. If another section comes first, such as "Selected", it proves that the heading and the start of its section are clear of the map, the credit and any pinned heading. That is what a tap there needs.
 
@@ -78,7 +82,7 @@ The `scrollUntilVisible` before most of them stays, because a flick isn't enough
 
 ### Technical notes
 
-This prototype passed on both phones. The comments still need writing: say why the check is "below the list" and not "visible".
+The comments in the step say why the check is "below the list" and not "visible", and why it needs `above`.
 
 ```yaml
 - evalScript: ${output.isAtTop = false}
@@ -88,7 +92,11 @@ This prototype passed on both phones. The comments still need writing: say why t
     commands:
       - swipe: { from: { id: list }, direction: DOWN, duration: 100 }
       - runFlow:
-          when: { visible: { text: "${HEADING}", below: { id: list } } }
+          when:
+            visible:
+              text: "${HEADING}"
+              below: { id: list }
+              above: { id: "selected|location-.*|route-start" }
           commands:
             - evalScript: ${output.isAtTop = true}
 - assertTrue:
@@ -96,7 +104,7 @@ This prototype passed on both phones. The comments still need writing: say why t
     label: The list didn't stop with the heading in view after 5 flicks
 ```
 
-- Maestro's `below` compares top edges only. That is why the list itself can be the reference.
+- Maestro's `below` and `above` compare top edges only. That is why the list itself can be the reference.
 - To imitate weak flicks, replace the flick with a slow drag, such as `swipe: { start: "50%,73%", end: "50%,82%", duration: 1500 }`. On iPhone, a slow drag that starts on the "Hardest runs" button doesn't move the list, so start it somewhere else. Real flicks from that button work.
 - In `docs/development.md`, under "To add a check", add a sentence that says to use this step to go back to the top of the list.
 - Nothing needs a new library, service, setting or download. No app or core code changes.
@@ -109,9 +117,10 @@ This prototype passed on both phones. The comments still need writing: say why t
 4. On both phones, with the flick temporarily replaced by a slow drag too short to reach the top in one go, the step repeats it and passes only once the heading is clear of the list's edge.
 5. On both phones, with a heading that doesn't exist, the step stops after 5 flicks, in about a minute at most, and the test fails with the label above.
 6. When the first flick works, the step adds less than a second to it on either phone.
-7. The whole app test passes on the commit to be merged: every Android part in CI without a rerun, and `maestro/resort.yaml` on an iPhone simulator.
+7. On both phones, with a one-step route, the map key's "Route" entry on the screen and **From** or **To** partly behind the list's edge, the check fails before a flick. The step then passes with the whole button clear.
+8. The whole app test passes on the commit to be merged: every Android part in CI without a rerun, and `maestro/resort.yaml` on an iPhone simulator.
 
-Criteria 2 to 5 can be checked with a small temporary flow, which isn't committed.
+Criteria 2 to 5 and 7 can be checked with a small temporary flow, which isn't committed.
 
 ### Non-functional needs
 
@@ -130,4 +139,5 @@ Criteria 2 to 5 can be checked with a small temporary flow, which isn't committe
 - Five flicks are enough. In the failed job one weak flick covered a quarter of the distance, so five of them would still get there. The number is easy to change.
 - Repeating the flick is acceptable because the tests aren't about how far one flick goes.
 - The headings keep the words "Route", "Selected" and "Your location". If one changes, the tests fail with the label above.
-- "Selected" and "Your location" weren't measured. Each app draws every section heading in the same way, so they should behave like "Route". The full runs in criterion 7 check them.
+- The distances for "Selected" and "Your location" weren't measured. Each app draws every section heading in the same way, so they should behave like "Route". The full runs in criterion 8 check them.
+- The first element of each section keeps an identifier that the pattern matches. If one changes, the tests fail with the label above.
