@@ -25,8 +25,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -473,13 +475,22 @@ private fun CreditBar(
         ) {
             Credit(credit, Modifier.weight(1f).readInOrder(ReadingOrder.CREDIT).testTag(ElementId.CREDIT))
             Box(Modifier.readInOrder(ReadingOrder.KEY_BUTTON)) {
-                TextButton(
-                    onKey,
+                Text(
+                    Wording.KEY,
                     keyModifier
-                        .heightIn(min = 48.dp)
-                        .testTag(ElementId.KEY_BUTTON)
-                        .semantics { contentDescription = keyLabel },
-                ) { Text(Wording.KEY, Modifier.clearAndSetSemantics {}) }
+                        .clip(MaterialTheme.shapes.medium)
+                        .clickable(role = Role.Button, onClick = onKey)
+                        .clearAndSetSemantics {
+                            testTag = ElementId.KEY_BUTTON
+                            contentDescription = keyLabel
+                        }
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        .wrapContentHeight()
+                        .padding(horizontal = 12.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
         }
     }

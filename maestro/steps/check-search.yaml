@@ -143,6 +143,7 @@ appId: io.github.josephsilcock.skimapper
 - assertVisible: { id: search-status, text: "Type the name of a run or lift." }
 - assertVisible: { id: result-my-location }
 - assertNotVisible: { id: lift-chable-verbier }
+- pressKey: Enter
 - assertVisible: { id: search-credit }
 - tapOn: { id: search-cancel }
 - tapOn: { id: route-end }

@@ -100,7 +100,9 @@ fun SearchView(search: SearchState, credit: String, onSearch: (SearchState) -> U
                         search.status,
                         Modifier
                             .testTag(ElementId.SEARCH_STATUS)
-                            .semantics { liveRegion = LiveRegionMode.Polite }
+                            // Only at the top, where each change of the text puts it. TalkBack takes a scroll for a change,
+                            // and reads this in place of the row that it went to.
+                            .semantics { if (!list.canScrollBackward) liveRegion = LiveRegionMode.Polite }
                             .padding(16.dp, 8.dp),
                     )
                 }
