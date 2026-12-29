@@ -12,6 +12,7 @@ appId: io.github.josephsilcock.skimapper
 - runFlow:
     when: { platform: Android }
     commands:
+      - assertNotVisible: { id: sheet-heading, text: ".* height" }
       - assertNotVisible: { id: list }
       - assertNotVisible: { id: step-1 }
 - runFlow: copy-view.yaml
