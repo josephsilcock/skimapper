@@ -16,4 +16,10 @@ object BaseMap {
 
     /** The style stretches the base map's tiles from this zoom to fill the screen past the edge of the detailed ones. */
     const val WIDE_ZOOM = 7
+
+    /** The same, with more detail but less far past the edge. The style draws these tiles from zoom 10 to 12. */
+    internal const val WIDE_MIDDLE_ZOOM = 9
+
+    /** The same, from zoom 12. */
+    internal const val WIDE_CLOSE_ZOOM = 11
 }
