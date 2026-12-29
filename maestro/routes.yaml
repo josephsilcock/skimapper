@@ -36,7 +36,7 @@ appId: io.github.josephsilcock.skimapper
 - assertVisible: { id: step-3 }
 - assertVisible: { id: step-4 }
 - assertNotVisible: { id: route-start }
-# Leaving with Back and opening the app again keeps the route. iPhone has no Back.
+# Leaving with Back and opening the app again keeps the route and the place in the list. iPhone has no Back.
 - runFlow:
     when: { platform: Android }
     commands:
@@ -51,6 +51,8 @@ appId: io.github.josephsilcock.skimapper
       - extendedWaitUntil:
           visible: { id: sheet-heading, text: "8 steps, .*" }
           timeout: 30000
+      - assertVisible: { id: step-1 }
+      - assertNotVisible: { id: route-start }
 - runFlow: steps/check-route-ends.yaml
 - runFlow: steps/check-limit.yaml
 - runFlow: steps/choose-route.yaml
@@ -63,3 +65,33 @@ appId: io.github.josephsilcock.skimapper
 - extendedWaitUntil:
     visible: { id: diagnostic-route-covered, text: "Route covered: yes" }
     timeout: 10000
+# Once Android has closed the app in the background, it opens as it does the first time, without the route.
+- runFlow:
+    when: { platform: Android }
+    commands:
+      # Choosing an end again scrolls the list to the steps.
+      - runFlow:
+          file: steps/pick-end.yaml
+          env:
+            BUTTON: route-end
+            TYPED: mayentzet
+            RESULT: result-lift-mayentzet-bottom
+      - extendedWaitUntil:
+          visible: { id: sheet-heading, text: "8 steps, middle height" }
+          timeout: 5000
+      - assertVisible: { id: step-1 }
+      - assertNotVisible: { id: route-start }
+      - pressKey: Home
+      - killApp
+      - launchApp:
+          permissions: { all: deny }
+          stopApp: false
+          arguments:
+            blockNetwork: "true"
+            resort: trial
+      - extendedWaitUntil:
+          visible: { id: sheet-heading, text: "Plan a route, middle height" }
+          timeout: 30000
+      - assertVisible: { id: route-start, text: "From, Choose a start" }
+      - assertVisible: { id: route-end, text: "To, Choose an end" }
+      - assertVisible: { id: route-limit, text: "Hardest runs, No limit" }

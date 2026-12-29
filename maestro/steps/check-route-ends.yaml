@@ -164,6 +164,31 @@ appId: io.github.josephsilcock.skimapper
 - assertNotVisible: { id: clear-route }
 - runFlow: check-no-route-shown.yaml
 
+# The same from the middle height, with the button for clearing at the top of the list. The start is out of view above it.
+- runFlow:
+    file: choose-end.yaml
+    env:
+      BUTTON: route-start
+      TYPED: medran 2
+      RESULT: result-lift-medran-2-bottom
+      LABEL: "From, Bottom of Médran 2, Lift"
+- runFlow:
+    file: pick-end.yaml
+    env:
+      BUTTON: route-end
+      TYPED: mayentzet
+      RESULT: result-lift-mayentzet-bottom
+- extendedWaitUntil:
+    visible: { id: sheet-heading, text: "8 steps, middle height" }
+    timeout: 5000
+- swipe: { start: "50%,75%", end: "50%,82%", duration: 1500 }
+- assertNotVisible: { id: route-end }
+- tapOn: { id: clear-route }
+- assertVisible: { id: route-start, text: "From, Choose a start" }
+- tapOn: { id: route-start, point: "50%,10%" }
+- assertVisible: { id: search-status, text: "Type the name of a run or lift." }
+- tapOn: { id: search-cancel }
+
 # Choosing the end first gives the same route.
 - runFlow:
     file: choose-end.yaml

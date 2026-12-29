@@ -29,7 +29,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -121,6 +120,7 @@ fun ResortScreenView(
     location: LocationState?,
     onLocation: ((LocationState) -> LocationState) -> Unit,
     onTryAgain: () -> Unit,
+    list: LazyListState,
 ) {
     Box(
         Modifier
@@ -136,7 +136,7 @@ fun ResortScreenView(
                 }
             }
             is ResortScreen.Ready ->
-                ResortWithSearch(screen, search ?: screen.search, onSearch, location ?: screen.location, onLocation)
+                ResortWithSearch(screen, search ?: screen.search, onSearch, location ?: screen.location, onLocation, list)
         }
     }
 }
@@ -165,8 +165,8 @@ private fun ResortWithSearch(
     onSearch: (SearchState) -> Unit,
     location: LocationState,
     onLocation: ((LocationState) -> LocationState) -> Unit,
+    list: LazyListState,
 ) {
-    val list = rememberLazyListState()
     val chosen = remember { Destination() }
     val onShowLocation = followLocation(location, onLocation)
     var wasJustChosen by remember { mutableStateOf(false) }
@@ -340,7 +340,7 @@ private fun ResortView(
                 headingModifier,
                 low = {
                     val hasLargeText = density.fontScale > LARGEST_MAP_TEXT_SCALE
-                    Column(Modifier.readInOrder(ReadingOrder.LIST)) {
+                    Column {
                         for (row in search.route.atLow(hasLargeText)) RouteRowView(row, onUpdateRoute)
                     }
                 },
@@ -458,7 +458,7 @@ private fun Diagnostics(rows: List<ListRow>, modifier: Modifier) {
 }
 
 /** What is here is read together, at this place in the [ReadingOrder]. */
-private fun Modifier.readInOrder(place: Float): Modifier = semantics {
+internal fun Modifier.readInOrder(place: Float): Modifier = semantics {
     isTraversalGroup = true
     traversalIndex = place
 }
@@ -514,10 +514,11 @@ private fun ClearingAnnouncement(clearing: Clearing?, list: LazyListState, contr
         view.announceForAccessibility(clearing.announcement)
         withFrameNanos {} // Until the list has been laid out without what was cleared.
         if (clearing.elementId == ElementId.ROUTE_START) {
-            list.showRoute() // The list may no longer have it, because it is shorter without its ends.
-            // Its top first, in case it is taller than the list.
-            control.position.bringIntoView(Rect(0f, 0f, 1f, 1f))
-            control.position.bringIntoView()
+            list.showStart(control)
+            // TalkBack only follows to a control that it already knew was on the screen, and it is told what is there a
+            // few times a second. It also takes the scrolling for the user's, which can make it scroll by itself.
+            delay(500.milliseconds)
+            list.showStart(control)
         }
         control.focus.requestFocus()
     }
@@ -571,6 +572,14 @@ private const val RESULT_ITEM = 3
 /** Scrolls to the item with the route's ends, unless some of it is in view. */
 private suspend fun LazyListState.showRoute() {
     if (layoutInfo.visibleItemsInfo.none { it.index == ROUTE_ITEM }) scrollToItem(ROUTE_ITEM)
+}
+
+/** Scrolls until all of [start], the button for the route's start, is in view. */
+private suspend fun LazyListState.showStart(start: Destination) {
+    showRoute() // The list may not have the button, because it is shorter without the route.
+    // Its top first, in case it is taller than the list.
+    start.position.bringIntoView(Rect(0f, 0f, 1f, 1f))
+    start.position.bringIntoView()
 }
 
 /** Scrolls to the item with the message, unless all of it is in view. */

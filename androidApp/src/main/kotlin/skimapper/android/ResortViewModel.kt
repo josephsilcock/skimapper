@@ -1,5 +1,6 @@
 package skimapper.android
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,6 +21,12 @@ class ResortViewModel(private val loader: ResortLoader) : ViewModel() {
     /** Null until the user has searched or chosen something since the resort was loaded. */
     var search: SearchState? by mutableStateOf(null)
         private set
+
+    /**
+     * The place in the list. Here so that it lasts exactly as long as the route. Android would bring back a remembered one
+     * after it had closed the app, without the route.
+     */
+    val list = LazyListState()
 
     private var finding: Job? = null
 
