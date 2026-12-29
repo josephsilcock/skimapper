@@ -31,13 +31,15 @@ These add the rest of what the prototype shows:
 
 | Feature | What it adds | Needs |
 |---|---|---|
-| [111](111-map-look-and-colours.md) | The map's look, the app's colours and peaks | Nothing, but it is easier to check after 110 |
+| [111](111-map-look-and-colours.md) | The map's look | Nothing, but it is easier to check after 110 |
 | [112](112-tap-to-show-on-map.md) | Tapping a step, run or lift | 152 |
 | [113](113-steps-and-route-line.md) | Symbols on steps, and the route line | 151 |
 | [114](114-planning-shortcuts.md) | The "Use" button, the start marker, names on zooming and the key | 151 |
 | [115](115-mountain-shading.md) | Mountain shading | 111 |
+| [185](185-app-colours.md) | The app's colours | Nothing |
+| [186](186-peaks-on-the-map.md) | Peaks and their heights | Nothing |
 
-Until features 111 to 115 are built, the map, colours, steps and route line stay as they are now, inside the new layout.
+Until features 111 to 115, 185 and 186 are built, the map, colours, steps and route line stay as they are now, inside the new layout.
 
 ## Design
 

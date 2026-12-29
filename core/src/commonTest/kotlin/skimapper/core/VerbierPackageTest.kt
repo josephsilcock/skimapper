@@ -195,6 +195,7 @@ class VerbierPackageTest {
         val overview = layer("lifts-overview")
         val close = layer("lifts")
         assertEquals(lifts - "line-dasharray", paint("lifts") - "line-dasharray")
+        assertEquals("[1,1.5]", paint("lifts").getValue("line-dasharray").toString())
         assertEquals(overview - "id" - "maxzoom" - "paint", close - "id" - "minzoom" - "paint")
         assertEquals("12", overview.getValue("maxzoom").toString())
         assertEquals("12", close.getValue("minzoom").toString())
@@ -206,6 +207,8 @@ class VerbierPackageTest {
         assertEquals(layers.indexOf("route") + 1, layers.indexOf("runs-edge"))
         assertTrue(layers.indexOf("runs-edge") < layers.indexOf("runs"), "$layers")
         assertEquals(layer("runs") - "id" - "paint", layer("runs-edge") - "id" - "paint")
+        assertEquals("#ffffff", paint("runs-edge").getValue("line-color").jsonPrimitive.content)
+        assertFalse("line-dasharray" in paint("runs-edge"))
 
         val edge = widthStops("runs-edge")
         val runs = widthStops("runs")

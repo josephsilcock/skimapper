@@ -93,6 +93,8 @@ A skier looks at the map to find runs. Today the ground is one flat grey-green w
 - None of the copies has cliffs, because their zooms have none. Cliffs end at the edge of the detailed map, as small roads and buildings do.
 - Keep `basemap-under-wide` straight below `basemap-wide`. iPhone needs it there.
 
+**Smoothing.** Every fill of the base map has `"fill-antialias": false`. Smoothing draws each fill twice, which made dragging on Android fail criterion 8. Without it, the edges of the ground are very slightly rougher.
+
 **Runs.** A new layer, `runs-edge`, draws every run in `#ffffff`, 2.9 wide at zoom 11 and 7.6 at zoom 16, with the same filter, caps and joins as `runs`. It goes straight above `route` and below `location-accuracy-edge`. So an edge never covers another run, or the dashes of the location circle.
 
 **Lifts.** Both layers are 2 wide, in `#46566a`:
