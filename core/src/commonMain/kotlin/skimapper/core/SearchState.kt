@@ -186,18 +186,25 @@ class SearchState private constructor(
         val answered = route.answered(answer)
         val isNew = reason == Reason.END || reason == Reason.POSITION
         val isFound = answered.message == null
+        val movesToMessage = !isFound && reason == Reason.END && !isKeyOpen
         return with(
             route = answered,
             focus = if (selection == null) focusWithoutSelection(answered) else focus,
             height = if (isFound && isNew) SheetHeight.MIDDLE else sheet.height,
             listMove = when {
-                !isFound -> ListMove(ListMove.Target.MESSAGE, movesScreenReader = reason == Reason.END && !isKeyOpen)
+                !isFound -> ListMove(ListMove.Target.MESSAGE, movesToMessage)
                 isNew -> ListMove(ListMove.Target.ROUTE, movesScreenReader = false)
                 else -> listMove
             },
             isKeyOpen = false,
-            // A screen reader could be in the key, which is no longer there.
-            keyMove = if (isKeyOpen) KeyMove(if (isFound) ElementId.SHEET_HEADING else ElementId.ROUTE_STATUS) else keyMove,
+            keyMove = when {
+                // A screen reader is in search, and stays there.
+                isKeyOpen && isOpen -> null
+                // It could be in the key, which is no longer there.
+                isKeyOpen -> KeyMove(if (isFound) ElementId.SHEET_HEADING else ElementId.ROUTE_STATUS)
+                movesToMessage -> null
+                else -> keyMove
+            },
         )
     }
 

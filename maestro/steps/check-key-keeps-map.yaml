@@ -1,5 +1,5 @@
-# Opens the map's key with the sheet at HEIGHT, and checks that the map stays as check-heights.yaml found it. CLOSE is how
-# to close the key again: cross, button, or back, which is the cross on iPhone.
+# Opens the map's key with the sheet at HEIGHT, and checks that the map stays as check-heights.yaml found it. That checks
+# the map again after this closes the key. CLOSE is how to close it: cross, button, or back, which is the cross on iPhone.
 appId: io.github.josephsilcock.skimapper
 ---
 - tapOn: { id: key-button }
@@ -7,8 +7,13 @@ appId: io.github.josephsilcock.skimapper
 - assertVisible: { id: my-location }
 - assertVisible: { id: key-button, text: "Close the key to the map" }
 - assertVisible: { id: credit, above: { id: sheet-heading } }
+# What is behind the key can't be reached.
+- assertNotVisible: { id: list }
+- assertNotVisible: { id: step-1 }
 - runFlow: copy-view.yaml
 - assertTrue: ${output.zoom == output.heightsZoom && output.centre == output.heightsCentre}
+- runFlow: { file: copy-screen-middle.yaml, env: { HEIGHT: "${HEIGHT}" } }
+- assertTrue: ${output.screenMiddle == output.heightsMiddle}
 - runFlow:
     when: { true: "${CLOSE == 'button'}" }
     commands:
@@ -27,7 +32,3 @@ appId: io.github.josephsilcock.skimapper
       - tapOn: { id: key-close }
 - assertVisible: { id: sheet-heading, text: ".*, ${HEIGHT} height" }
 - assertVisible: { id: key-button, text: "Key to the map" }
-- runFlow: copy-view.yaml
-- assertTrue: ${output.zoom == output.heightsZoom && output.centre == output.heightsCentre}
-- runFlow: { file: copy-screen-middle.yaml, env: { HEIGHT: "${HEIGHT}" } }
-- assertTrue: ${output.screenMiddle == output.heightsMiddle}

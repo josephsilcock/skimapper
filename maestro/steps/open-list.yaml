@@ -3,9 +3,5 @@ appId: io.github.josephsilcock.skimapper
 ---
 - tapOn: { id: search }
 - assertVisible: { id: search-status, text: "Type the name of a run or lift." }
-# A new iPhone simulator explains sliding to type before it shows the keyboard.
-- runFlow:
-    when: { platform: iOS, visible: { id: UIContinuousPathIntroductionView } }
-    commands:
-      - tapOn: "Continue"
+- runFlow: skip-keyboard-introduction.yaml
 - pressKey: Enter

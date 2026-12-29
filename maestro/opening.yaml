@@ -145,8 +145,7 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: { file: steps/scroll-down-to.yaml, env: { ID: step-8, TEXT: "8\\. Walk, About 20 metres" } }
 - runFlow: steps/open-list.yaml
 - runFlow: { file: steps/scroll-down-to.yaml, env: { ID: lift-medran-2, TEXT: "Médran 2, Lift", TIMEOUT: 60000 } }
-- tapOn: { id: search-cancel }
-- tapOn: { id: search }
+- tapOn: { id: search-text }
 - inputText: combe
 - tapOn: { id: result-run-combe-1 }
 - assertVisible: { id: selected, text: "Combe, Run, Red \\(intermediate\\)" }
@@ -175,8 +174,7 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: { file: steps/scroll-down-to.yaml, env: { ID: step-5, TEXT: "5\\. Les Profs, Run, Black diamond \\(advanced\\)" } }
 - runFlow: steps/open-list.yaml
 - runFlow: { file: steps/scroll-down-to.yaml, env: { ID: run-attelas, TEXT: "Attelas, Run, Blue \\(intermediate\\)", TIMEOUT: 60000 } }
-- tapOn: { id: search-cancel }
-- tapOn: { id: search }
+- tapOn: { id: search-text }
 - inputText: hattey
 - assertVisible: { id: result-run-hattey-1, text: "Hattey, Run, Green \\(easy\\), Blue \\(intermediate\\)" }
 

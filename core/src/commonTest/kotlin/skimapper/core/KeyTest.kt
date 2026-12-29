@@ -170,6 +170,31 @@ class KeyTest {
     }
 
     @Test
+    fun aMessageAfterItHasClosedMovesTheScreenReader() = runTest {
+        val open = start.chooseStart(medran).chooseEnd("Top of Médran 4").keyTapped()
+        for (closed in listOf(open.keyClosed(), open.locationShown())) {
+            val none = closed.withRouteFound()
+            assertEquals(true, none.listMove?.movesScreenReader)
+            assertEquals("route-status", none.destination)
+        }
+    }
+
+    @Test
+    fun anAnswerWhileSearchingClosesItAndLeavesSearchAlone() = runTest {
+        for ((end, heading) in listOf(mayentzet to "8 steps", "Top of Médran 4" to "Plan a route")) {
+            val searching = start.chooseStart(medran).chooseEnd(end).keyTapped().opened().typed("combe")
+            val answered = searching.withRouteFound()
+            assertFalse(answered.sheet.isKeyOpen)
+            assertEquals(heading, answered.sheet.heading)
+            assertTrue(answered.isOpen)
+            assertEquals("combe", answered.text)
+            assertSame(searching.results, answered.results)
+            assertNull(answered.keyMove, "A screen reader and the keyboard stay in search")
+            assertEquals(false, answered.listMove?.movesScreenReader)
+        }
+    }
+
+    @Test
     fun anAnswerThatIsNoLongerWantedLeavesItOpen() = runTest {
         val old = finding()
         val answer = assertNotNull(old.route.request).find()

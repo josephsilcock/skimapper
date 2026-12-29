@@ -98,17 +98,20 @@ appId: io.github.josephsilcock.skimapper
 - inputText: combe
 - tapOn: { id: result-run-combe-1 }
 - runFlow:
-    file: choose-end.yaml
+    file: pick-end.yaml
     env:
       BUTTON: route-end
       TYPED: medran 2
       RESULT: result-lift-medran-2-top
-      LABEL: "To, Top of Médran 2, Lift"
-- assertNotVisible: { id: selected }
 - extendedWaitUntil:
-    visible: { id: sheet-heading, text: "1 step, .*" }
+    visible: { id: sheet-heading, text: "1 step, middle height" }
     timeout: 5000
-- runFlow: { file: scroll-down-to.yaml, env: { ID: step-1, TEXT: "1\\. Médran 2, Lift" } }
+# The list is too short to put the step at its top, so it stops at its end, with what is above still in view.
+- assertVisible: { id: clear-route }
+- assertVisible: { id: step-1, text: "1\\. Médran 2, Lift", below: { id: clear-route } }
+- assertNotVisible: { id: selected }
+- runFlow: raise-sheet.yaml
+- assertVisible: { id: route-end, text: "To, Top of Médran 2, Lift" }
 - assertNotVisible: { id: step-2 }
 
 # Ends that no route joins.

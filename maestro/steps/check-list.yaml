@@ -7,7 +7,8 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: { file: scroll-down-to.yaml, env: { ID: lift-medran-2, TEXT: "Médran 2, Lift", TIMEOUT: 60000 } }
 - runFlow: { file: scroll-down-to.yaml, env: { ID: lift-unnamed-3, TEXT: "Unnamed lift", TIMEOUT: 60000 } }
 - runFlow: { file: scroll-down-to.yaml, env: { ID: run-attelas, TEXT: "Attelas, Run, Red \\(intermediate\\)", TIMEOUT: 60000 } }
-- runFlow: { file: scroll-down-to.yaml, env: { ID: run-unnamed-19, TEXT: "Unnamed run, Blue \\(easy\\)", TIMEOUT: 60000 } }
+# Nothing comes after this one, so it can't be passed.
+- scrollUntilVisible: { element: { id: run-unnamed-19, text: "Unnamed run, Blue \\(easy\\)" }, timeout: 60000 }
 # The credit doesn't cover the last row.
 - assertVisible: { id: run-unnamed-19, above: { id: search-credit } }
 

@@ -39,9 +39,12 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: copy-view.yaml
 - assertTrue: ${output.zoom == output.openingZoom && output.centre == output.openingCentre}
 
-# It starts empty again.
+# It starts empty again. Dragging the list hides the keyboard, and tapping the text field brings it back.
 - tapOn: { id: search }
 - assertVisible: { id: search-status, text: "Type the name of a run or lift." }
+- swipe: { start: "50%,45%", end: "50%,38%", duration: 1000 }
+- assertVisible: { id: search-credit }
+- tapOn: { id: search-text }
 - inputText: MÉDRAN
 - assertVisible: { id: search-status, text: "3 results" }
 - assertVisible: { id: result-run-medran }

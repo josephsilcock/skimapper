@@ -132,22 +132,32 @@ fun SheetView(
         shape = shape,
         shadowElevation = 8.dp,
     ) {
-        if (sheet.isKeyOpen) key() else Column {
-            SheetHeading(sheet, layout, motion, onHeight, headingModifier.onSizeChanged { headingHeight = it.height })
-            Box(Modifier.weight(1f)) {
-                // Always measured, because the height of the low sheet depends on it.
-                val visibility = if (shown == SheetHeight.LOW) Modifier else Modifier.measuredOnly()
-                Column(
-                    visibility
-                        // On what scrolls, not on what is in it, because TalkBack takes that as a group with a place of its own.
-                        .readInOrder(ReadingOrder.LIST)
-                        .verticalScroll(rememberScrollState())
-                        .padding(bottom = layout.shape.system.bottom.dp),
-                ) {
-                    Box(Modifier.onSizeChanged { rowsHeight = it.height }) { low() }
+        Box {
+            // Measured behind the key too, because the height of the low sheet depends on it, and the map on that.
+            Column(if (sheet.isKeyOpen) Modifier.measuredOnly() else Modifier) {
+                SheetHeading(
+                    sheet,
+                    layout,
+                    motion,
+                    onHeight,
+                    (if (sheet.isKeyOpen) Modifier else headingModifier).onSizeChanged { headingHeight = it.height },
+                )
+                Box(Modifier.weight(1f)) {
+                    // Always measured, for the same reason.
+                    val visibility = if (shown == SheetHeight.LOW) Modifier else Modifier.measuredOnly()
+                    Column(
+                        visibility
+                            // On what scrolls, not on what is in it, because TalkBack takes that as a group with a place of its own.
+                            .readInOrder(ReadingOrder.LIST)
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = layout.shape.system.bottom.dp),
+                    ) {
+                        Box(Modifier.onSizeChanged { rowsHeight = it.height }) { low() }
+                    }
+                    if (shown != SheetHeight.LOW && !sheet.isKeyOpen) list()
                 }
-                if (shown != SheetHeight.LOW) list()
             }
+            if (sheet.isKeyOpen) key()
         }
     }
 }
