@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "peaks": [
+    {
+      "name": "Mont Fort",
+      "height": 3329,
+      "point": [7.31867, 46.08096]
+    },
+    {
+      "name": "Mont Brun",
+      "point": [7.18181, 46.06042]
+    }
+  ]
+}

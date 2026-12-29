@@ -27,6 +27,7 @@ enum class MapPart(
     LIFTS("Lifts", "drawn-lifts", listOf("lifts-overview", "lifts")),
     LABELS("Labels", "drawn-labels", listOf("run-labels", "lift-labels"), needsEveryLayer = true),
     ICONS("Icons", "drawn-icons", listOf("lift-overview", "lift-icons")),
+    PEAKS("Peaks", "drawn-peaks", listOf("peaks-overview", "peaks")),
     ROUTE("Route", "drawn-route", listOf("route")),
     ROUTE_ENDS("Route ends", "drawn-route-ends", listOf("route-ends", "route-end-labels"), needsEveryLayer = true),
     HIGHLIGHT("Highlight", "drawn-highlight", listOf("highlight-edge", "highlight"), needsEveryLayer = true),

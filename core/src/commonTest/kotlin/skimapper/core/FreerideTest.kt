@@ -23,7 +23,7 @@ class FreerideTest {
     private val remote get() = metres(8_000, 8_000)
 
     private fun ready(resort: ResortFile) =
-        ResortScreen.Ready(resort, trialBaseMapArea, mapStyle = "", loadedFrom = "", LimitStore(temporaryDirectory()))
+        ResortScreen.Ready(resort, peaks = emptyList(), trialBaseMapArea, mapStyle = "", loadedFrom = "", LimitStore(temporaryDirectory()))
 
     @Test
     fun theMapKeyAndListAreTheSame() {

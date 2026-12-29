@@ -1,17 +1,18 @@
 {
-  "version": "2026-12-29.1",
+  "version": "2026-12-29.2",
   "files": {
     "basemap.pmtiles": "dedf5954ecf5d07dcaccdf8ab0aff2852726149aaba46a56f7be1a2c9ecb419e",
     "fonts/NotoSansRegular/0-255.pbf": "62c6d49b15fa836eb6aa45e259c7ca6762f44b011b09e47776efbe4a6db1b397",
     "fonts/NotoSansRegular/256-511.pbf": "2eca7561f9f566bcacfda5dd04fb5880baec1328ec0f5484678289a13994de8a",
     "fonts/OFL.txt": "7713cfc8e3c36d5ec4aa3d6cffe7500a1b3310f8a86d914b8ea09c2a9dee7c2d",
+    "peaks.json": "ba4e83ecc822a7b822b3123dd69005037f7f7300e0c39a52f3660e6e7d24819a",
     "resort.json": "68523d4d62813de3175fe81bfd4c733d194866e1a1afef40725322e62739680e",
     "sprites/LICENSE-maki.txt": "36ffd9dc085d529a7e60e1276d73ae5a030b020313e6c5408593a6ae2af39673",
     "sprites/sprite.json": "9767dce92b3e8bef1d5490da7d48d94e68d83bbba5b02002d14f1f57c0718d44",
     "sprites/sprite.png": "6df7f4631f55912f664894ca835d3aeeefd2820a61694d3b90aa1ff690cb7097",
     "sprites/sprite@2x.json": "dfb15c1341a27bcd3be09242dd6e78c868cc2e702577d683029e6901ec63899a",
     "sprites/sprite@2x.png": "f0b665a244be95ad30a7bee41445f6e15b078d169f637470399b25c0998c49b7",
-    "style.json": "18ee7f71e75aec406028683b86df8d3ca785928ad3f28ddd9011c137ca4e1906"
+    "style.json": "f3f3b7e07116f71aa074cc5108015ad549b6d07f74071a4872be8e03cb3b84d8"
   },
   "baseMapArea": { "west": 7.19, "south": 46.064, "east": 7.282, "north": 46.122 }
 }

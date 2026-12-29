@@ -10,7 +10,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** The data for the map style's `resort` source. The style's layers use its properties. */
-internal fun resortGeoJson(resort: ResortFile): String = featureCollection(
+internal fun resortGeoJson(resort: ResortFile, peaks: List<Peak> = emptyList()): String = featureCollection(
     resort.runs.map { run ->
         feature(lineString(run.line), "run", run.name, signFor(run.difficulty, resort.country).colour)
     } + resort.lifts.flatMap { lift ->
@@ -18,6 +18,11 @@ internal fun resortGeoJson(resort: ResortFile): String = featureCollection(
             feature(lineString(lift.line), "lift", lift.name),
             feature(geometry("Point", middle(lift.line).toJson()), "lift-icon", lift.name),
         )
+    } + mainPeaks(peaks, resort).let { main ->
+        peaks.map { peak ->
+            val kind = if (peak in main) "main-peak" else "peak"
+            feature(geometry("Point", peak.point.toJson()), kind, name = null, label = peak.label, height = peak.height)
+        }
     },
 )
 
@@ -104,6 +109,8 @@ private fun feature(
     name: String?,
     colour: RunColour? = null,
     textAnchor: String? = null,
+    label: String? = null,
+    height: Int? = null,
 ) =
     buildJsonObject {
         put("type", "Feature")
@@ -113,6 +120,8 @@ private fun feature(
             name?.let { put("name", it) }
             colour?.let { put("colour", "#" + it.rgb.toString(16).padStart(6, '0')) }
             textAnchor?.let { put("text-anchor", it) }
+            label?.let { put("label", it) }
+            height?.let { put("height", it) }
         })
     }
 

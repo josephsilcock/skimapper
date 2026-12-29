@@ -323,6 +323,37 @@ class VerbierPackageTest {
         assertEquals(icons.getValue("filter"), overview.getValue("filter"))
     }
 
+    /** The map places the names of the highest layer first, so a peak comes before a village and gives way to the rest. */
+    @Test
+    fun peaksGiveWayToEveryNameButVillages() {
+        val layers = style.getValue("layers").jsonArray.map { it.jsonObject }
+        val names = layers.filter { it.getValue("type").jsonPrimitive.content == "symbol" }.map { it.getValue("id").jsonPrimitive.content }
+        assertEquals(listOf("basemap-places", "peaks-overview", "peaks"), names.take(3))
+        val first = layers.indexOf(layer("basemap-places"))
+        assertEquals(listOf(layer("peaks-overview"), layer("peaks")), layers.subList(first + 1, first + 3))
+        for (id in listOf("peaks-overview", "peaks")) {
+            assertEquals(emptyList(), layer(id).getValue("layout").jsonObject.keys.filter { "overlap" in it || "ignore-placement" in it })
+        }
+    }
+
+    @Test
+    fun onlyTheMainPeaksAreShownWhenZoomedOut() {
+        val overview = layer("peaks-overview")
+        val close = layer("peaks")
+        assertEquals("12", overview.getValue("maxzoom").toString())
+        assertEquals("12", close.getValue("minzoom").toString())
+        assertFalse("minzoom" in overview || "maxzoom" in close)
+        assertEquals("""["==",["get","kind"],"main-peak"]""", overview.getValue("filter").toString())
+        assertEquals("""["match",["get","kind"],["peak","main-peak"],true,false]""", close.getValue("filter").toString())
+
+        // The highest have the lowest key, which is placed first. A peak with no height counts as 0.
+        val layout = close.getValue("layout").jsonObject
+        assertEquals("""["-",["number",["get","height"],0]]""", layout.getValue("symbol-sort-key").toString())
+        assertEquals("""["get","label"]""", layout.getValue("text-field").toString())
+        assertEquals(overview.getValue("layout"), JsonObject(layout - "symbol-sort-key"))
+        assertEquals(paint("peaks-overview"), paint("peaks"))
+    }
+
     /** Otherwise there would be plain strips where the screen goes past the detailed base map. */
     @Test
     fun aWideMapIsDrawnUnderTheDetailedOne() {

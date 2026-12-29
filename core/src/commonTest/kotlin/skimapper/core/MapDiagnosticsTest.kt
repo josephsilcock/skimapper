@@ -21,7 +21,8 @@ class MapDiagnosticsTest {
         assertEquals(
             listOf(
                 "Resort: Already stored", "Map: ready", "Base map: drawn", "Runs: not drawn", "Lifts: drawn",
-                "Labels: drawn", "Icons: drawn", "Route: drawn", "Route ends: drawn", "Highlight: drawn", "Location: drawn",
+                "Labels: drawn", "Icons: drawn", "Peaks: drawn", "Route: drawn", "Route ends: drawn", "Highlight: drawn",
+                "Location: drawn",
                 "Route covered: no", "Network requests: 3",
                 "Zoom: 13.26", "Centre: 46.0958, 7.2451", "Screen middle: 46.0912, 7.2451, high height",
             ),
@@ -53,6 +54,13 @@ class MapDiagnosticsTest {
         assertContains(rows(setOf("lift-overview")), "Icons: drawn")
         assertContains(rows(setOf("lift-icons")), "Icons: drawn")
         assertContains(rows(allLayers - "lift-overview" - "lift-icons"), "Icons: not drawn")
+    }
+
+    @Test
+    fun peaksNeedOnlyTheLayerForTheCurrentZoom() {
+        assertContains(rows(setOf("peaks-overview")), "Peaks: drawn")
+        assertContains(rows(setOf("peaks")), "Peaks: drawn")
+        assertContains(rows(allLayers - "peaks-overview" - "peaks"), "Peaks: not drawn")
     }
 
     @Test

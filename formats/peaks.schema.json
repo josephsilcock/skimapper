@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "peaks.schema.json",
+  "title": "A package's peaks.json",
+  "description": "The named peaks inside the base map's area. A package made before there was a list doesn't have this file.",
+  "type": "object",
+  "required": ["formatVersion", "peaks"],
+  "properties": {
+    "formatVersion": { "const": 1 },
+    "peaks": {
+      "description": "Highest first, then those with no height.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "point"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "height": { "description": "In metres above the sea.", "type": "integer" },
+          "point": { "$ref": "resort.schema.json#/$defs/point" }
+        }
+      }
+    }
+  }
+}
