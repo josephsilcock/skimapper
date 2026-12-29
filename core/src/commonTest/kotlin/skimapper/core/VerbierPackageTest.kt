@@ -353,6 +353,18 @@ class VerbierPackageTest {
         assertEquals(paint("basemap-earth").getValue("fill-color"), paint("background").getValue("background-color"))
     }
 
+    /** Smoothing draws each fill twice, which made dragging slower on Android. docs/development.md says more. */
+    @Test
+    fun theBaseMapsFillsAreDrawnOnce() {
+        val fills = style.getValue("layers").jsonArray.map { it.jsonObject }.filter {
+            it.getValue("type").jsonPrimitive.content == "fill" && it.getValue("id").jsonPrimitive.content.startsWith("basemap")
+        }
+        assertTrue(fills.isNotEmpty())
+        for (fill in fills) {
+            assertEquals("false", fill.getValue("paint").jsonObject["fill-antialias"].toString(), "${fill["id"]}")
+        }
+    }
+
     @Test
     fun styleHasTheSourcesThatTheAppsFill() {
         val overlay = searchState(resort).overlay

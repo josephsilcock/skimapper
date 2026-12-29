@@ -11,7 +11,7 @@
     "sprites/sprite.png": "6df7f4631f55912f664894ca835d3aeeefd2820a61694d3b90aa1ff690cb7097",
     "sprites/sprite@2x.json": "dfb15c1341a27bcd3be09242dd6e78c868cc2e702577d683029e6901ec63899a",
     "sprites/sprite@2x.png": "f0b665a244be95ad30a7bee41445f6e15b078d169f637470399b25c0998c49b7",
-    "style.json": "947f3fbc3c5f12787211024160a8b73b57e65dd1e8cd7bcc5cbceb9a1f8e7f75"
+    "style.json": "18ee7f71e75aec406028683b86df8d3ca785928ad3f28ddd9011c137ca4e1906"
   },
   "baseMapArea": { "west": 7.19, "south": 46.064, "east": 7.282, "north": 46.122 }
 }
