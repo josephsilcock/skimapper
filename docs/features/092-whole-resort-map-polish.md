@@ -136,6 +136,8 @@ Checked on 28 December 2026 from `main` at 624ab40, using debug builds with the 
 
 **Result: criterion 6 fails on both apps.** [Feature 160](160-plain-strips-closer-in.md) has the steps and the fix.
 
+**Update, 29 December 2026:** feature 160 is in `main` and passed QA. Criterion 6 is now met on both apps. The rest of this section is from the first check.
+
 | Criterion | Android | iPhone | What was seen |
 |---|---|---|---|
 | 1. Lift names beside their icons | Pass | Pass | Every name on the opening map in portrait (11 on Android, 9 on iPhone) is beside the icon at the middle of its own lift, checked against the resort's data. "Mont-Fort" isn't shown there. On Android at zoom 10.4 it is, beside its lift |
