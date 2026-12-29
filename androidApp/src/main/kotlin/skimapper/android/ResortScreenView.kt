@@ -1,5 +1,6 @@
 package skimapper.android
 
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -63,6 +64,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -504,6 +506,8 @@ private fun FollowRoute(move: ListMove?, list: LazyListState, message: Destinati
 @Composable
 private fun ClearingAnnouncement(clearing: Clearing?, list: LazyListState, control: Destination) {
     val view = LocalView.current
+    val context = LocalContext.current
+    val accessibility = remember(context) { context.getSystemService(AccessibilityManager::class.java) }
     // Android can restart the screen after something was cleared, such as for a new text size, which starts this again.
     var last by remember { mutableStateOf(clearing) }
     LaunchedEffect(clearing) {
@@ -515,10 +519,12 @@ private fun ClearingAnnouncement(clearing: Clearing?, list: LazyListState, contr
         withFrameNanos {} // Until the list has been laid out without what was cleared.
         if (clearing.elementId == ElementId.ROUTE_START) {
             list.showStart(control)
-            // TalkBack only follows to a control that it already knew was on the screen, and it is told what is there a
-            // few times a second. It also takes the scrolling for the user's, which can make it scroll by itself.
-            delay(500.milliseconds)
-            list.showStart(control)
+            if (accessibility.isTouchExplorationEnabled) {
+                // TalkBack only follows to a control that it already knew was on the screen, and it is told what is there a
+                // few times a second. It also takes the scrolling for the user's, which can make it scroll by itself.
+                delay(500.milliseconds)
+                list.showStart(control)
+            }
         }
         control.focus.requestFocus()
     }

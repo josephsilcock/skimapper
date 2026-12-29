@@ -114,6 +114,8 @@ If iPhone has fault 2, fix it there in this feature. If something can't be check
 - **Likely causes,** from reading the code. Confirm each one before relying on it:
   1. In `SheetView.kt`, what shows at low is inside a scrolling column. The place in the reading order is set on the content, not on the column. A scrolling container is probably a group of its own for TalkBack, so its place counts as 0, the same as search.
   2. In `ResortScreenView.kt`, `ClearingAnnouncement` may look at the list before it has been laid out without the route. It then finds the route's ends still partly in view and doesn't scroll to them. The next frame has a shorter section, which can be out of view.
+     - **This turned out to be wrong,** because the list is already laid out by then. TalkBack ignores a move to a control that it hasn't yet been told is on the screen, and it takes the app's scroll for the user's.
+     - So with TalkBack on, the app scrolls at once, waits 500 ms, scrolls again and then moves TalkBack. Waiting for the layout instead doesn't fix it. If the user scrolls the list in that half second, it goes back to From. With TalkBack off there is no wait.
   3. Android saves the place in the list (`rememberLazyListState`) and brings it back after the app is closed. The route is only in `ResortViewModel`, which is lost.
 - **For 3, the place in the list has to last exactly as long as the route.** Keeping it in `ResortViewModel` does that. Don't start to save the route, the height or the user's location.
 - Don't wait for a fixed time to fix 2 if the layout itself can be waited for.

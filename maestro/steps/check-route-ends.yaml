@@ -153,7 +153,7 @@ appId: io.github.josephsilcock.skimapper
 # Leaves the start partly under the heading, where it counts as visible but has to be scrolled into view.
 - swipe: { start: "50%,90%", end: "50%,83%", duration: 1000 }
 - tapOn: { id: clear-route }
-- assertVisible: { id: route-start, text: "From, Choose a start" }
+- assertVisible: { id: route-start, text: "From, Choose a start", below: { id: list } }
 # Near its top, which only works if the heading doesn't cover it.
 - tapOn: { id: route-start, point: "50%,10%" }
 - assertVisible: { id: search-status, text: "Type the name of a run or lift." }
@@ -184,7 +184,7 @@ appId: io.github.josephsilcock.skimapper
 - swipe: { start: "50%,75%", end: "50%,82%", duration: 1500 }
 - assertNotVisible: { id: route-end }
 - tapOn: { id: clear-route }
-- assertVisible: { id: route-start, text: "From, Choose a start" }
+- assertVisible: { id: route-start, text: "From, Choose a start", below: { id: list } }
 - tapOn: { id: route-start, point: "50%,10%" }
 - assertVisible: { id: search-status, text: "Type the name of a run or lift." }
 - tapOn: { id: search-cancel }
