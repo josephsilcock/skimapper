@@ -40,21 +40,21 @@ A peak's name is centred on its summit, with its height on a second line, such a
 - **Names of runs, lifts and the route's ends come first.** A peak never hides one, or a lift's icon. A peak comes before a village.
 - **A peak that doesn't fit is left out,** and shows on zooming in.
 - **A peak with no height** in the data shows only its name, and only from zoom 12. One with no name is never shown.
-- Peaks can't be tapped, and aren't in the list or in search.
+- Peaks can't be tapped, and aren't in the list, in search or in the map's key.
 
-**Choosing the peaks for the whole resort.** Picture the map with the larger side of the resort's runs and lifts 350 points long. In that picture, a peak can be chosen if:
+**Choosing the peaks for the whole resort.** Picture the resort on a phone as it opens: a map 390 points wide and 330 high, with the runs and lifts in its middle, as large as fits with 32 points left on all four sides. Round each peak, picture a box 110 points wide and 32 high, which is the room that its words need. A peak can be chosen if:
 
 1. it has a name and a height,
-2. it isn't further east or west than the runs and lifts, or more than 40 points above or below them, and
-3. a box 100 points wide and 32 high round it has no run or lift in it.
+2. its box is wholly on that map, and
+3. its box has no run or lift in it.
 
-Take the highest, then the next highest whose box doesn't overlap one already taken, until there are four or no more.
+Take the highest, then the next highest whose box doesn't overlap one already taken, until there are four or no more. The choice is made once and is the same on every phone.
 
 | Resort | Peaks that this chose, in a try with the present data |
 |---|---|
-| Verbier | Pointe des Chamois, Le Métailler, Lui des Chamois, Pointe d'Allèves |
-| Crans-Montana | Les Faverges, Rohrbachstein |
-| Arolla | Mont Guitsa. Its runs fit on a phone at about zoom 12.7, so the opening map shows more |
+| Verbier | Pointe des Chamois, Le Métailler, Bec Termin, Sommet de l'Ardève |
+| Crans-Montana | Les Faverges |
+| Arolla | Mont Guitsa. Its runs fit on a phone at about zoom 12.6, so the opening map shows more |
 
 Mont Fort isn't one of Verbier's four, because runs and lifts reach almost to its summit. It shows from zoom 12.
 
@@ -81,18 +81,18 @@ Mont Fort isn't one of Verbier's four, because runs and lifts reach almost to it
 - Writes the file when it puts a package together, in `Packager.assemble`. That serves both the packages to be published and the one that the apps' builds make. A base map with no peaks gives an empty list.
 - Checks that the font can draw every name, as it does for places. All the names in the three resorts can be drawn now.
 
-**The core** reads the file if the manifest lists it. It chooses the peaks for the whole resort, and adds every peak to the `resort` source as a point with the kind `peak`, or `main-peak` for the chosen ones, a ready-made label and its height. The apps' own code doesn't change.
+**The core** reads the file if the manifest lists it, in the background with the rest of the resort. It chooses the peaks for the whole resort, and adds every peak to the `resort` source as a point with the kind `peak`, or `main-peak` for the chosen ones, a ready-made label and its height. The opening view still comes from runs and lifts only. The apps' own code doesn't change.
 
 **The style** has two new layers, straight above `basemap-places`, so that all other names come first:
 
 | Layer | Zoom | Shows |
 |---|---|---|
 | `peaks-overview` | `maxzoom` 12 | `main-peak` |
-| `peaks` | `minzoom` 12 | Both kinds, highest first (`symbol-sort-key`) |
+| `peaks` | `minzoom` 12 | Both kinds, highest first (`symbol-sort-key`), and those with no height last |
 
 Both use the packaged font at size 12, in `#3a4a5c`, with a white edge 1.5 wide.
 
-**Diagnostics** get a part called "Peaks", which looks for either layer.
+**Diagnostics** get a part called "Peaks", with the identifier `drawn-peaks`, which looks for either layer.
 
 **The trial** gets a `peaks.json` made from its own base map, and a new manifest. Its resort file and base map don't change.
 
@@ -111,19 +111,23 @@ Check each on both iPhone and Android, with the packaged Verbier and the network
 5. **A route.** Peaks never cover "Start", "End" or the blue dot.
 6. **No list.** With `peaks.json` taken out of the trial's package and manifest, and again with it damaged but its checksum right, the trial opens as normal without peaks.
 7. **Nothing moves.** The opening view, a selected run and a route have the same zoom and centre as on `main`. Diagnostics say "Peaks: drawn" on the opening map, and "Network requests: 0".
+8. **Speed.** Opening and dragging are within [the limits below](#non-functional-needs).
 
 ### Tests
 
 - **Resort job:** reading names, heights and places from a small base map; the same peak in several tiles and zooms; a peak with no name, with no height, and outside the area; the order; no peaks at all; a name that the font can't draw; and the same bytes each time. The trial's `peaks.json` is what the job makes from its base map.
-- **Core:** a list that is missing, damaged or in an unknown format; the choice of peaks, with one too near a run, two that overlap, one outside the limits, more than four, and none; the label with and without a height; and the layers, their order and where their zooms meet. The existing test that the opening view comes from runs and lifts only has to pass.
+- **Core:** a list that is missing, damaged or in an unknown format; the choice of peaks, with one too near a run, two that overlap, one whose box is partly off the map, more than four, and none; the label with and without a height; and the layers, their order and where their zooms meet. The existing test that the opening view comes from runs and lifts only has to pass.
 - **Formats and server:** a schema and examples for `peaks.json`, as [Change a format](../development.md#change-a-format) says, and a test that a package with one can be prepared, published and downloaded.
-- **App tests:** don't check for "Peaks: drawn" in the trial, because none of its peaks is clear of the runs. The whole flow has to pass on both apps on the commit to be merged.
+- **App tests:** no changes. The trial opens at about zoom 12, where the layers change, and none of its peaks is clear of the runs, so whether it says "Peaks: drawn" depends on the phone. The packaged resort can change with each publish. The whole flow has to pass on both apps on the commit to be merged.
 - **By hand:** every criterion, with screenshots of 1 and 2 from each app.
 
 ### Non-functional needs
 
-- **Speed.** The median time from launch until the map is drawn, over 10 starts, is at most 100 milliseconds more than on `main`. Choosing the peaks happens once, in the background, while the resort loads.
-- **Size and cost.** About 10 KB for Verbier's 100 or so peaks. No download, service or cost.
+- **Speed.** [Feature 111](111-map-look-and-colours.md) left dragging on Android at the limit of what is smooth, so measure both of these. Compare with `main` on the same phone, with the same kind of build and nothing else running, and put the numbers in the pull request:
+  - **Opening:** from launch until the map is drawn, over 10 starts each. The median is at most 100 milliseconds more.
+  - **Dragging:** six screen recordings of the same drags for each build, at about zoom 10.5 and 13. Include Mont Fort at 13, where there are many peaks. No pause is more than 50 milliseconds longer than the longest on `main`, and the median frames a second is no lower than the lowest of `main`'s six.
+  - **If dragging fails,** find the cause first. If it is the number of names, the core may leave out the lowest peaks, as long as every criterion still passes. Record how many it keeps here.
+- **Size and cost.** About 5 KB for Verbier's 70 peaks. No download, service or cost.
 - **Accessibility.** The peaks' colour has a contrast of at least 5.4 with every ground colour in feature 111. Like other names on the map, peaks aren't read by screen readers and don't grow with the phone's text size.
 - **Credit.** Peaks come from OpenStreetMap through the base map, which the credit already names.
 - **Analytics and privacy.** No events, and nothing new is stored about the user or sent.
@@ -146,12 +150,15 @@ Say this in the pull request too:
 - The prototype's triangle, which needs a new image.
 - Passes, huts, and peaks outside the base map's area.
 - Searching for a peak, or tapping one.
+- The sheet, the key and the app tests, which [feature 151](151-one-thing-in-the-sheet.md) is changing.
 - Settings to add, remove or correct a peak. Correct it in OpenStreetMap.
 
 ### Assumptions
 
 - **Height decides which peaks matter,** because the base map has nothing better. A famous but lower peak shows on zooming in.
 - **Fewer than four is fine,** and better than a name over the runs.
+- **The pictured map is about the size that a phone shows today** with the sheet at its middle height. On a larger map the runs are further apart, so the names stay clear. On a much smaller one, or with a name wider than the box, a name could touch a run.
+- **The key doesn't explain peaks,** because a name with a height explains itself.
 - **From zoom 12, peaks can be near runs.** The design asks for them to be clear only on the opening map.
 - **Zoom 12 is the change** because lift icons and names change there too.
 - **Heights have no comma,** as in the prototype and on Swiss maps.
