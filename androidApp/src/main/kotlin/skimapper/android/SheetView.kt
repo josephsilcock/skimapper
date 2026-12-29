@@ -129,7 +129,13 @@ fun SheetView(
             Box(Modifier.weight(1f)) {
                 // Always measured, because the height of the low sheet depends on it.
                 val visibility = if (shown == SheetHeight.LOW) Modifier else Modifier.measuredOnly()
-                Column(visibility.verticalScroll(rememberScrollState()).padding(bottom = layout.shape.system.bottom.dp)) {
+                Column(
+                    visibility
+                        // On what scrolls, not on what is in it, because TalkBack takes that as a group with a place of its own.
+                        .readInOrder(ReadingOrder.LIST)
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = layout.shape.system.bottom.dp),
+                ) {
                     Box(Modifier.onSizeChanged { rowsHeight = it.height }) { low() }
                 }
                 if (shown != SheetHeight.LOW) list()

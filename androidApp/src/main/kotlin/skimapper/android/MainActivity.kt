@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
                     model.location,
                     onLocation = model::updateLocation,
                     onTryAgain = model::load,
+                    model.list,
                 )
             }
         }
