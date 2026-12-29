@@ -81,6 +81,16 @@ class AppPackageTest {
         assertEquals(manifest(published).baseMapArea, manifest(finished).baseMapArea)
     }
 
+    @Test
+    fun aPackageFromBeforeThereWasAListOfPeaksGetsOne() {
+        val old = manifest(published)
+        published.resolve("peaks.json").deleteExisting()
+        published.resolve(PackageManifest.PATH).writeBytes(old.copy(files = old.files - "peaks.json").encode())
+        make()
+        assertEquals(old, manifest(finished))
+        assertEquals(workspace.shared.resolve("peaks.json").readText(), finished.resolve("peaks.json").readText())
+    }
+
     /** Otherwise merging a new area would stop every app build until the next publish. */
     @Test
     fun doesNotCompareTheResortWithItsSettings() {

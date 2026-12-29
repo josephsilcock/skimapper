@@ -7,6 +7,7 @@ import kotlinx.io.files.Path
 
 internal const val RESORT_PATH = "resort.json"
 internal const val STYLE_PATH = "style.json"
+internal const val PEAKS_PATH = "peaks.json"
 
 /** Stores the resort on the phone and reads it. [countryOverride] replaces the one in the resort file. */
 class ResortLoader internal constructor(
@@ -46,14 +47,23 @@ class ResortLoader internal constructor(
         if (resort.runs.isEmpty() && resort.lifts.isEmpty()) {
             return ResortScreen.Message(Wording.NO_RUNS_OR_LIFTS, canRetry = false)
         }
-        val baseMapArea = checkNotNull(store.readManifest().baseMapArea) { "The manifest has no baseMapArea" }
+        val manifest = store.readManifest()
+        val baseMapArea = checkNotNull(manifest.baseMapArea) { "The manifest has no baseMapArea" }
         return ResortScreen.Ready(
             resort = resort,
+            peaks = if (PEAKS_PATH in manifest.files) readPeaks() else emptyList(),
             baseMapArea = baseMapArea,
             mapStyle = fillStyle(store.read(STYLE_PATH).decodeToString(), store.location),
             loadedFrom = if (copied) Wording.COPIED_THIS_LAUNCH else Wording.ALREADY_STORED,
             limits = limits,
         )
+    }
+
+    /** The map is still useful without its peaks, so a list that can't be read is the same as an empty one. */
+    private fun readPeaks(): List<Peak> = try {
+        PeakFile.decode(store.read(PEAKS_PATH)).peaks
+    } catch (_: Exception) {
+        emptyList()
     }
 }
 

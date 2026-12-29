@@ -71,7 +71,7 @@ The state of every feature on `main`. The [statuses](#status) are explained belo
 | [165. Fix TalkBack and reopening in the sheet on Android](165-sheet-talkback-and-reopening.md) | ❌ Failed QA | first |
 | [166. Show the whole From button after Clear route at the largest text size](166-from-cut-off-at-large-text.md) | ❓ Waiting for the maintainer | first |
 | [185. Give the app colours of its own](185-app-colours.md) | 📋 Ready to build | first |
-| [186. Show peaks and their heights on the map](186-peaks-on-the-map.md) | 📋 Ready to build | first |
+| [186. Show peaks and their heights on the map](186-peaks-on-the-map.md) | 🔨 Built, not fully tested | first |
 
 <!-- list end -->
 

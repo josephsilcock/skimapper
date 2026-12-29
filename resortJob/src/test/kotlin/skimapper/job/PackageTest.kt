@@ -98,7 +98,7 @@ class PackageTest {
             "sprites/sprite@2x.png",
         )
         val folder = workspace.packaged()
-        assertEquals((shared + listOf("resort.json", "basemap.pmtiles", "manifest.json")).toSet(), contents(folder).keys)
+        assertEquals((shared + listOf("resort.json", "basemap.pmtiles", "peaks.json", "manifest.json")).toSet(), contents(folder).keys)
         for (path in shared) assertContentEquals(workspace.shared.resolve(path).readBytes(), folder.resolve(path).readBytes(), path)
         assertContentEquals(workspace.trialBaseMap, folder.resolve("basemap.pmtiles").readBytes())
         assertContentEquals(
@@ -272,6 +272,24 @@ class PackageTest {
         ) {
             workspace.baseMap(bytes = workspace.baseMapOf(4 to tile(far), 5 to tile("Verbier"), 9 to tile(far), 5 to tile(far)))
         }
+    }
+
+    @Test
+    fun aPackageHasThePeaksOfItsBaseMap() {
+        make()
+        assertContentEquals(workspace.shared.resolve("peaks.json").readBytes(), workspace.packaged().resolve("peaks.json").readBytes())
+        assertContains(workspace.manifest().files.keys, "peaks.json")
+
+        workspace.baseMap(bytes = workspace.baseMapOf(7 to tile("Verbier")))
+        make()
+        assertEquals("""{"formatVersion":1,"peaks":[]}""", workspace.packaged().resolve("peaks.json").readText())
+    }
+
+    @Test
+    fun stopsAtAPeaksNameThatNeedsAMissingFontFile() = assertStops("Ж (U+0416)", "      Ж, a peak at 46.09, 7.23\n") {
+        // The zoom 15 tile that has 46.09, 7.23 in it.
+        val tile = gzip(peakTile(PeakFeature("Ж", 371, 3274, 3000)))
+        workspace.baseMap(bytes = workspace.archive(gzip(directory(listOf(DirectoryEntry(1_270_032_972, 1, tile)))), ByteArray(0), tile))
     }
 
     @Test

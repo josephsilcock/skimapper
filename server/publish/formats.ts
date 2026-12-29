@@ -2,11 +2,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Ajv2020, type ErrorObject } from "ajv/dist/2020.js";
 
-export type Format = "resort-list" | "manifest" | "resort";
+export type Format = "resort-list" | "manifest" | "resort" | "peaks";
 
 const folder = join(import.meta.dirname, "../../formats");
 const ajv = new Ajv2020({ allErrors: true });
-for (const format of ["resort-list", "manifest", "resort"] satisfies Format[]) {
+for (const format of ["resort-list", "manifest", "resort", "peaks"] satisfies Format[]) {
   ajv.addSchema(JSON.parse(readFileSync(join(folder, `${format}.schema.json`), "utf8")));
 }
 

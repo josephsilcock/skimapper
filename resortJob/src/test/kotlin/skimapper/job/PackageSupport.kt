@@ -97,6 +97,36 @@ private fun layer(name: String, vararg names: String): ByteArray {
 
 private fun List<ByteArray>.join() = fold(ByteArray(0), ByteArray::plus)
 
+/** A peak in a tile, whose place is in units from the left and the top. */
+internal class PeakFeature(
+    val name: String?,
+    val right: Int,
+    val down: Int,
+    val height: Int? = null,
+    val kind: String = "peak",
+    /** The kind of number in the Protocol Buffers message: 4 and 5 are plain, and 6 can be negative. */
+    val heightField: Int = 6,
+)
+
+/** A tile with these peaks, on a grid with this many units along each side. */
+internal fun peakTile(vararg peaks: PeakFeature, extent: Int = 4096, layer: String = "pois"): ByteArray {
+    fun signed(value: Int) = if (value < 0) -2 * value - 1 else 2 * value
+    val values = mutableListOf<ByteArray>()
+    val features = peaks.map { peak ->
+        val tags = listOfNotNull(
+            0 to textField(1, peak.kind),
+            peak.name?.let { 1 to textField(1, it) },
+            peak.height?.let { 2 to numberField(peak.heightField, if (peak.heightField == 6) signed(it) else it) },
+        ).flatMap { (key, value) -> listOf(key, values.size).also { values += value } }
+        // One "move to", then the place.
+        val shape = listOf(9, signed(peak.right), signed(peak.down))
+        fun numbers(list: List<Int>) = list.map { numberBytes(it.toLong()) }.join()
+        bytesField(2, bytesField(2, numbers(tags)) + numberField(3, 1) + bytesField(4, numbers(shape)))
+    }
+    val keys = listOf("kind", "name", "elevation").map { textField(3, it) }
+    return bytesField(3, textField(1, layer) + features.join() + keys.join() + values.map { bytesField(4, it) }.join() + numberField(5, extent))
+}
+
 /** A base map for the trial's area with these tiles, each given with its zoom. */
 internal fun Workspace.baseMapOf(vararg tiles: Pair<Int, ByteArray>): ByteArray {
     val next = mutableMapOf<Int, Long>()
@@ -134,4 +164,4 @@ internal fun gzip(bytes: ByteArray): ByteArray =
     ByteArrayOutputStream().also { output -> GZIPOutputStream(output).use { it.write(bytes) } }.toByteArray()
 
 /** The number of the first tile at each zoom, written out so that the job's sum is checked. */
-internal fun firstTile(zoom: Int): Long = listOf(0L, 1, 5, 21, 85, 341, 1365, 5461, 21845, 87381, 349525)[zoom]
+internal fun firstTile(zoom: Int): Long = listOf(0L, 1, 5, 21, 85, 341, 1365, 5461, 21845, 87381, 349525, 1398101, 5592405, 22369621, 89478485, 357913941)[zoom]

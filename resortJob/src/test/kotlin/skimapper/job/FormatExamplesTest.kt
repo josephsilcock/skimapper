@@ -2,6 +2,7 @@ package skimapper.job
 
 import kotlinx.serialization.json.Json
 import skimapper.core.PackageManifest
+import skimapper.core.PeakFile
 import skimapper.core.ResortFile
 import skimapper.core.ResortFormatException
 import java.nio.file.Path
@@ -32,6 +33,18 @@ class FormatExamplesTest {
     @Test
     fun readsAndWritesEveryValidManifest() {
         for (file in examples("manifest/valid")) assertSameValues(file, PackageManifest.decode(file.readBytes()).encode())
+    }
+
+    @Test
+    fun readsAndWritesEveryValidListOfPeaks() {
+        for (file in examples("peaks/valid")) assertSameValues(file, PeakFile.decode(file.readBytes()).encode())
+    }
+
+    @Test
+    fun refusesEveryInvalidListOfPeaks() {
+        for (file in examples("peaks/invalid")) {
+            assertFailsWith<IllegalArgumentException>("$file") { PeakFile.decode(file.readBytes()) }
+        }
     }
 
     @Test

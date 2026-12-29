@@ -34,7 +34,7 @@ internal fun readMapTexts(baseMap: ByteArray, wanted: Set<MapText>): Map<String,
     val archive = Archive(baseMap)
     // Neighbouring tiles with the same contents, such as empty forest, are stored once.
     val zooms = mutableMapOf<Archive.Place, Int>()
-    archive.forEachTile { place, zoom -> zooms.merge(place, zoom, ::minOf) }
+    archive.forEachPlace(LOWEST_ZOOM) { place, tiles -> zooms.merge(place, zoomOf(tiles.first), ::minOf) }
     for ((place, zoom) in zooms) {
         for (text in textsIn(archive.tile(place), wanted)) found.merge(text, zoom, ::minOf)
     }
@@ -42,7 +42,7 @@ internal fun readMapTexts(baseMap: ByteArray, wanted: Set<MapText>): Map<String,
 }
 
 /** Reads tiles from a PMTiles file: https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md. */
-private class Archive(private val bytes: ByteArray) {
+internal class Archive(private val bytes: ByteArray) {
     /** Where something is within its section of the file. */
     data class Place(val offset: Long, val length: Long)
 
@@ -54,8 +54,8 @@ private class Archive(private val bytes: ByteArray) {
 
     fun tile(place: Place) = ProtocolBuffer(expand(tiles, place, header[98].toInt()))
 
-    /** Calls [use] for each tile that phones can load. */
-    fun forEachTile(use: (place: Place, zoom: Int) -> Unit) {
+    /** Calls [use] for each place with a tile from [lowestZoom], and the numbers of the tiles that are there. */
+    fun forEachPlace(lowestZoom: Int, use: (place: Place, tiles: LongRange) -> Unit) {
         val root = section(8)
         val waiting = ArrayDeque(listOf(root to Place(0, root.length)))
         val seen = mutableSetOf<Place>()
@@ -65,8 +65,8 @@ private class Archive(private val bytes: ByteArray) {
                 if (entry.count == 0L) {
                     if (!seen.add(entry.place)) throw DamagedException("two of its directories are the same")
                     waiting += leaves to entry.place
-                } else if (entry.firstTile + entry.count > firstTile(LOWEST_ZOOM)) {
-                    use(entry.place, (LOWEST_ZOOM..MAX_ZOOM).first { entry.firstTile < firstTile(it + 1) })
+                } else if (entry.firstTile + entry.count > firstTile(lowestZoom)) {
+                    use(entry.place, maxOf(entry.firstTile, firstTile(lowestZoom))..<entry.firstTile + entry.count)
                 }
             }
         }
@@ -125,31 +125,92 @@ private class Archive(private val bytes: ByteArray) {
 /** Tiles are numbered from zoom 0, which has one, and each zoom has four times as many as the last. */
 private fun firstTile(zoom: Int): Long = ((1L shl 2 * zoom) - 1) / 3
 
+internal fun zoomOf(tile: Long): Int = (0..MAX_ZOOM).first { tile < firstTile(it + 1) }
+
+/** Where a tile is in its zoom. They are numbered along a Hilbert curve, which keeps neighbours close together. */
+internal fun columnAndRow(tile: Long): Pair<Long, Long> {
+    val zoom = zoomOf(tile)
+    var rest = tile - firstTile(zoom)
+    var column = 0L
+    var row = 0L
+    for (level in 0..<zoom) {
+        val side = 1L shl level
+        val right = rest shr 1 and 1
+        val down = (rest xor right) and 1
+        if (down == 0L) {
+            if (right == 1L) {
+                column = side - 1 - column
+                row = side - 1 - row
+            }
+            column = row.also { row = column }
+        }
+        column += side * right
+        row += side * down
+        rest = rest shr 2
+    }
+    return column to row
+}
+
 /** Reads a tile: https://github.com/mapbox/vector-tile-spec/tree/master/2.1. */
 private fun textsIn(tile: ProtocolBuffer, wanted: Set<MapText>): Set<String> {
     val texts = mutableSetOf<String>()
-    for (layer in tile.fields().filter { it.id == 3L }) {
-        val parts = layer.content().fields().groupBy { it.id }
-        fun part(id: Long) = parts[id].orEmpty()
-
-        val name = part(1).lastOrNull()?.content()?.text()
-        val fields = wanted.filter { it.layer == name }.map { it.field }
+    for (layer in layersIn(tile)) {
+        val fields = wanted.filter { it.layer == layer.name }.map { it.field }
         if (fields.isEmpty()) continue
-        val keys = part(3).map { it.content().text() }
-        val values = part(4)
-        for (feature in part(2)) {
-            for (tags in feature.content().fields().filter { it.id == 2L }) {
-                for (tag in tags.content().numbers().chunked(2)) {
-                    if (tag.size != 2 || tag[0] !in keys.indices || tag[1] !in values.indices) {
-                        throw DamagedException("a tile refers to something that isn't there")
-                    }
-                    // A value that isn't text is a number, true or false. The font file for those is always needed.
-                    if (keys[tag[0].toInt()] in fields) {
-                        values[tag[1].toInt()].content().fields().filter { it.id == 1L }.mapTo(texts) { it.content().text() }
-                    }
-                }
-            }
+        for (feature in layer.features) {
+            // A value that isn't text is a number, true or false. The font file for those is always needed.
+            feature.tags.filter { it.first in fields }.mapNotNullTo(texts) { it.second.text() }
         }
     }
     return texts
 }
+
+internal fun layersIn(tile: ProtocolBuffer): Sequence<TileLayer> = tile.fields().filter { it.id == 3L }.map { TileLayer(it.content()) }
+
+internal class TileLayer(contents: ProtocolBuffer) {
+    private val parts = contents.fields().groupBy { it.id }
+    private fun part(id: Long) = parts[id].orEmpty()
+
+    val name = part(1).lastOrNull()?.content()?.text()
+
+    /** How many units each side of the tile is divided into. */
+    val extent: Long get() = part(5).lastOrNull()?.number() ?: 4096
+
+    val features: Sequence<TileFeature>
+        get() {
+            val keys = part(3).map { it.content().text() }
+            val values = part(4)
+            return part(2).asSequence().map { TileFeature(it.content().fields().toList(), keys, values) }
+        }
+}
+
+internal class TileFeature(private val parts: List<ProtocolBuffer.Field>, keys: List<String>, values: List<ProtocolBuffer.Field>) {
+    val tags: List<Pair<String, TagValue>> = parts.filter { it.id == 2L }.flatMap { tags ->
+        tags.content().numbers().chunked(2).map { tag ->
+            if (tag.size != 2 || tag[0] !in keys.indices || tag[1] !in values.indices) {
+                throw DamagedException("a tile refers to something that isn't there")
+            }
+            keys[tag[0].toInt()] to TagValue(values[tag[1].toInt()])
+        }
+    }
+
+    /** The first point of the shape, in the layer's units from the left and the top of the tile. */
+    val firstPoint: Pair<Long, Long>
+        get() {
+            val numbers = parts.filter { it.id == 4L }.flatMap { it.content().numbers() }
+            if (numbers.size < 3) throw DamagedException("a tile has a shape with no points")
+            return signed(numbers[1]) to signed(numbers[2])
+        }
+}
+
+internal class TagValue(private val value: ProtocolBuffer.Field) {
+    private val parts get() = value.content().fields()
+
+    fun text(): String? = parts.lastOrNull { it.id == 1L }?.content()?.text()
+
+    /** Null for text, true, false or a number that may not be whole. */
+    fun wholeNumber(): Long? = parts.lastOrNull { it.id in 4L..6L }?.let { if (it.id == 6L) signed(it.number()) else it.number() }
+}
+
+/** Small negative numbers are stored as small positive ones. */
+private fun signed(number: Long): Long = (number ushr 1) xor -(number and 1)

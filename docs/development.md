@@ -40,7 +40,7 @@ npm run get-package
 
 This downloads about 13 MB to `resort-data/.published/verbier/`, checks every file, and needs no sign-in. If that version is already there, it downloads nothing. A build never downloads a package. If there is none, it stops and says to run this.
 
-Each build uses only the resort file, base map and area from the download. It adds the style, fonts and icons from `resorts/trial/`, so you can try a change to them before it is published, and runs [the same checks](#make-a-package) as for a published package. The result isn't compared with `settings.json`, so a new area can be merged before it is published.
+Each build uses only the resort file, base map and area from the download. It makes the list of [peaks](#names-and-fonts) from that base map, and adds the style, fonts and icons from `resorts/trial/`, so you can try a change to them before it is published, and runs [the same checks](#make-a-package) as for a published package. The result isn't compared with `settings.json`, so a new area can be merged before it is published.
 
 To try a package that you [made yourself](#make-a-package), copy its folder over `resort-data/.published/verbier/`. `npm run get-package` puts the published one back.
 
@@ -142,7 +142,7 @@ gh actions-lock --no-narrow
 
 ## Debug builds
 
-The map's key, which the **Key** button beside the credit opens, ends with a diagnostics section. Scroll the key to reach it. It says where the resort was loaded from, which parts of the map are drawn in view, how many network requests the map has tried to make, the map's zoom and centre, and the place in the middle of the screen. The same words are on tiny elements that can't be seen, at the top left of the uncovered map, so that the app test can read them without opening the key. The uncovered map is the part between the search control and the credit, or beside the panel in landscape. Only what is there counts as drawn or in view, not what the sheet hides. While the sheet is at its high height, that is the part that its middle height would leave. While the key is open, it is the part that the sheet will leave once the key is closed, so something behind the key can count as drawn. The centre is the middle of the part that was uncovered when the app last moved the map, such as for a new route. Dragging the map or changing the sheet's height doesn't change which part that is. "Screen middle" is the place in the middle of the whole screen, whatever covers it, with the sheet's height when the app asked the map, which it does once a second. If it changes with the sheet's height, the map has moved. Labels count as drawn only if both run names and lift names are in view, and lift names count only from zoom 12, so it always says "Labels: not drawn" below that. "Icons: drawn" means that a lift's icon is in view, at any zoom. "Route ends: drawn" means that a marker at an end of the route is in view with its label. "Highlight: drawn" means that the run or lift chosen from search is highlighted in view. "Location: drawn" means that the user's dot or the circle around it is in view. "Route covered: yes" means that part of the route, its markers or their labels is drawn outside the uncovered map, or in the corner of it that holds the "Show my location" button. That is normal once someone has moved the map. The "Location" row doesn't say where the user is, but after a tap on the location button the map's centre is their position. A route from "My location" also shows where it starts and how far away that was. So check a screenshot of either before sharing it. Release builds don't have this section, and ignore these launch options:
+The map's key, which the **Key** button beside the credit opens, ends with a diagnostics section. Scroll the key to reach it. It says where the resort was loaded from, which parts of the map are drawn in view, how many network requests the map has tried to make, the map's zoom and centre, and the place in the middle of the screen. The same words are on tiny elements that can't be seen, at the top left of the uncovered map, so that the app test can read them without opening the key. The uncovered map is the part between the search control and the credit, or beside the panel in landscape. Only what is there counts as drawn or in view, not what the sheet hides. While the sheet is at its high height, that is the part that its middle height would leave. While the key is open, it is the part that the sheet will leave once the key is closed, so something behind the key can count as drawn. The centre is the middle of the part that was uncovered when the app last moved the map, such as for a new route. Dragging the map or changing the sheet's height doesn't change which part that is. "Screen middle" is the place in the middle of the whole screen, whatever covers it, with the sheet's height when the app asked the map, which it does once a second. If it changes with the sheet's height, the map has moved. Labels count as drawn only if both run names and lift names are in view, and lift names count only from zoom 12, so it always says "Labels: not drawn" below that. "Icons: drawn" means that a lift's icon is in view, at any zoom. "Peaks: drawn" means that a peak's name is. "Route ends: drawn" means that a marker at an end of the route is in view with its label. "Highlight: drawn" means that the run or lift chosen from search is highlighted in view. "Location: drawn" means that the user's dot or the circle around it is in view. "Route covered: yes" means that part of the route, its markers or their labels is drawn outside the uncovered map, or in the corner of it that holds the "Show my location" button. That is normal once someone has moved the map. The "Location" row doesn't say where the user is, but after a tap on the location button the map's centre is their position. A route from "My location" also shows where it starts and how far away that was. So check a screenshot of either before sharing it. Release builds don't have this section, and ignore these launch options:
 
 | Option | Value | Effect |
 |---|---|---|
@@ -343,7 +343,7 @@ The pair doesn't have to be one that the report lists as uncertain. A run that m
 
 ### Make a package
 
-A package is everything the apps need for a resort: the resort file, a base map, and the style, fonts and icons, which are the same for every resort. The job reads those three from `resorts/trial/` each time, so change them only there. The apps include [the published package of Verbier](#get-the-package-for-the-apps).
+A package is everything the apps need for a resort: the resort file, a base map, a list of its peaks, and the style, fonts and icons, which are the same for every resort. The job reads those last three from `resorts/trial/` each time, so change them only there. The apps include [the published package of Verbier](#get-the-package-for-the-apps).
 
 Git ignores the base maps and packages, because they are large and anyone can make them again.
 
@@ -378,7 +378,7 @@ Base maps go in `resort-data/.base-maps/`. To share them between worktrees, add 
 ./gradlew :resortJob:run --args="package verbier"    # One resort
 ```
 
-This doesn't use the network, and doesn't need OpenSkiData's files. It puts each package in `resort-data/.packages/<resort>/`, and prints its version and the size of each file. The version comes from the contents, so the same files always give the same version.
+This doesn't use the network, and doesn't need OpenSkiData's files. It makes `peaks.json`, the list of the resort's peaks, from the base map: each peak with a name in the `pois` layer at zooms 13 to 15, with its height if there is one. To correct a peak, correct it in OpenStreetMap, then cut the base map again. It puts each package in `resort-data/.packages/<resort>/`, and prints its version and the size of each file. The version comes from the contents, so the same files always give the same version.
 
 If it prints "the map may not fill the screen on the west side", or another side, the package is still made and works. But zoomed right out, a phone may show a plain strip past that edge, because the resort is close to the edge of one of the [wide map's](#things-to-know-about-maplibre) tiles. Nothing is printed for the first three resorts.
 
@@ -412,6 +412,7 @@ The map draws letters from font files in the package, each with 256 characters. 
 The `package` command stops if the font can't draw a character in any of these:
 
 - **Runs and lifts:** every name in the resort file.
+- **Peaks:** every name in `peaks.json`.
 - **Places:** the text that the style shows from the base map, which is `name` in its `places` layer. The job checks everything in that layer from zoom 5 to 15, even places that the style leaves out. The apps can't zoom out past 9, but MapLibre loads tiles four zooms lower too, so this follows `BaseMap.MIN_ZOOM`. A zoom 5 tile covers most of a thousand kilometres, so a place far from the resort can stop its package.
 
 #### Add a font file
@@ -729,7 +730,7 @@ After a bad first publish, that version has no list, so the site offers no resor
 
 Installed apps can't be changed when the server is, so features 001, 007 and 008 have to keep to these:
 
-1. **Ignore fields you don't know.** The core refuses them today, which is safe only while it reads the package built into the app. Change that before releasing an app that downloads resorts.
+1. **Ignore fields you don't know.** Except in `peaks.json`, the core refuses them today, which is safe only while it reads the package built into the app. Change that before releasing an app that downloads resorts.
 2. **Resolve `package` against the list's address**, as a browser does with a link. Don't work out the address yourself, because packages may move, even to another host.
 3. **If a package file isn't found, read the list again** and start with the version it gives. For a short time after a publish, some of Cloudflare's servers can have the new list and others not yet have the new files. A version also goes offline for good once it is no longer [one of the two that are kept](#what-is-kept).
 4. **Check every file against the manifest's checksums**, after any decompression.
@@ -739,11 +740,11 @@ Follow redirects too. The Worker redirects an address with `@` in it, such as `s
 
 ### Change a format
 
-The schemas in `formats/` describe the resort list, the manifest and the resort file. `v1` covers those, the addresses and the map style.
+The schemas in `formats/` describe the resort list, the manifest, the resort file and the list of peaks. `v1` covers those, the addresses and the map style.
 
 | Change | What to do |
 |---|---|
-| A new optional field | Stay on `v1`. Add it to the schema, an example and, for the manifest or resort file, the core's class (`PackageManifest` or `ResortFile`). The resort job's tests fail until the core has it. Once a package with it is published, app builds fail on branches without the core's change, so merge `main` into them |
+| A new optional field | Stay on `v1`. Add it to the schema, an example and, for all but the resort list, the core's class (`PackageManifest`, `ResortFile` or `PeakFile`). The resort job's tests fail until the core has it. Once a package with it is published, app builds fail on branches without the core's change, so merge `main` into them |
 | A field removed, renamed, now required or with a new meaning, or a style that needs a newer map library | Publish it under `/v2/` beside `/v1/`. Keep serving `/v1/` while installed apps use it |
 
 The examples in `formats/examples/` keep the TypeScript and Kotlin sides the same. The server's tests check them against the schemas. The resort job's tests check that the core reads and writes back the valid ones, and refuses the invalid ones. The core can't read the resort list yet, so only the server's tests cover that. Give each invalid example one mistake, which the core refuses too.
@@ -755,6 +756,7 @@ The examples in `formats/examples/` keep the TypeScript and Kotlin sides the sam
 | `manifest.json` | The package's version, and a SHA-256 checksum for each file. `baseMapArea` is the area that the base map covers, in degrees. The apps keep the map's centre inside it, and can't load a package without it |
 | `resort.json` | The resort's country, runs, lifts, walking links, the ends of an example route for the tests, and the credit. `freeride` has the [freeride runs](#freeride-runs) and their own walking links. Published under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `basemap.pmtiles` | The base map |
+| `peaks.json` | The name, height and place of each named peak in the base map, highest first. The core chooses up to four to show while the whole resort is in view (`Peaks.kt`), and the map shows the rest from zoom 12. Packages made before [feature 186](features/186-peaks-on-the-map.md) don't have it. If it is missing or can't be read, the map has no peaks |
 | `style.json` | The map style. The core replaces `{package}` with the folder the package is stored in |
 | `fonts/` | Noto Sans, characters 0 to 511, under the SIL Open Font License |
 | `sprites/` | The lift icon, from Maki, under CC0 |
@@ -793,6 +795,13 @@ It was made like this:
   ```
 
   The resort job's tests check that the packaged font can draw every place name in this base map that phones can load. See [Names and fonts](#names-and-fonts).
+
+- **The list of peaks** is what the resort job makes from that base map. The job's tests check that it still is. After a change to the job that is meant to change it, make the trial's package and copy its `peaks.json` over the old one, then [update the checksums](#the-resort-package):
+
+  ```sh
+  ./gradlew :resortJob:run --args="app-package resorts/trial build/trial-package/trial"
+  cp build/trial-package/trial/peaks.json resorts/trial/
+  ```
 
 - **The font** is from [protomaps/basemaps-assets](https://github.com/protomaps/basemaps-assets), commit `028c18f`. Its folder has no spaces in its name, because spaces would need escaping in file addresses.
 - **The lift icon** is [Maki](https://github.com/mapbox/maki)'s `aerialway`, commit `28e2a36`, on a white circle. `tools/lift-icon.svg` was drawn at 24 and 48 pixels. Below zoom 12 the layer `lift-overview` draws each lift's icon and name together. It hides icons that don't fit, because on a whole resort they would cover the runs, and never shows a name without its icon, because the name could seem to belong to a run. From zoom 12, `lift-icons` draws every icon and `lift-labels` draws the names that fit. The lines change at the same zoom: `lifts-overview` draws them dashed below zoom 12, and `lifts` draws them dotted from there.

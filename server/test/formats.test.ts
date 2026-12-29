@@ -16,7 +16,7 @@ function examplesOf(format: Format, kind: "valid" | "invalid"): string[] {
   return files;
 }
 
-for (const format of ["resort-list", "manifest", "resort"] satisfies Format[]) {
+for (const format of ["resort-list", "manifest", "resort", "peaks"] satisfies Format[]) {
   suite(format, () => {
     for (const file of examplesOf(format, "valid")) {
       test(`${file.slice(examples.length + 1)} matches the schema`, () => {
@@ -96,4 +96,5 @@ test("the committed files match the schemas", () => {
   }
   assert.deepEqual(formatProblems("resort", read(join(repository, "resorts/trial/resort.json"))), []);
   assert.deepEqual(formatProblems("manifest", read(join(repository, "resorts/trial/manifest.json"))), []);
+  assert.deepEqual(formatProblems("peaks", read(join(repository, "resorts/trial/peaks.json"))), []);
 });

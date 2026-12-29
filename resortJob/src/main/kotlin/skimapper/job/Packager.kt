@@ -1,6 +1,7 @@
 package skimapper.job
 
 import skimapper.core.MapArea
+import skimapper.core.PEAKS_PATH
 import skimapper.core.PackageManifest
 import skimapper.core.PackageSource
 import skimapper.core.PackageStore
@@ -60,7 +61,8 @@ internal class Packager(
 
     /**
      * Makes the package that the apps include, in [finished], from a published package in the folder [published]. Only
-     * its resort file, base map and area are used, so a change to the style can be tried before it is published.
+     * its resort file, base map and area are used, so a change to the style can be tried before it is published, and a
+     * package from before there was a list of peaks gets one.
      */
     fun makeForApps(published: Path, finished: Path) = explainingFileProblems {
         val manifestFile = published.resolve(PackageManifest.PATH)
@@ -128,8 +130,7 @@ internal class Packager(
             for (path in sharedFiles()) add(shared.resolve(path), path)
 
             print("$id: checking")
-            val paths = filesIn(part)
-            for (path in paths) {
+            for (path in filesIn(part)) {
                 val size = part.resolve(path).fileSize()
                 if (size > FILE_LIMIT) throw JobException("$path is $size bytes. The limit is $FILE_LIMIT")
             }
@@ -141,17 +142,22 @@ internal class Packager(
                 throw unusable(error)
             }
             for (warning in shortSides(area)) print("$id: $warning")
+            val baseMap = part.resolve(BASE_MAP_FILE).readBytes()
+            fun <T> readContents(read: () -> T): T = try {
+                read()
+            } catch (error: DamagedException) {
+                throw unusable(DamagedException("it is damaged, because ${error.message}", error))
+            }
+            val peaks = readContents { readPeaks(baseMap, area) }
+            part.resolve(PEAKS_PATH).writeBytes(peaks.encode())
+            val paths = filesIn(part)
             val text = checkStyle(part.resolve(STYLE_PATH).readBytes(), paths.toSet())
             for (path in LICENCE_FILES) if (path !in paths) throw JobException("$path is missing. It is a licence")
             val manifest = manifest(paths.associateWith { sha256(part.resolve(it).readBytes()) }, area)
             part.resolve(PackageManifest.PATH).writeBytes(manifest.encode())
             val resort = readWithCore(part, temporary, parts.resortHelp)
-            val places = try {
-                readMapTexts(part.resolve(BASE_MAP_FILE).readBytes(), text.fromBaseMap)
-            } catch (error: DamagedException) {
-                throw unusable(DamagedException("it is damaged, because ${error.message}", error))
-            }
-            Fonts.read(text.fonts, paths) { part.resolve(it).readBytes() }.checkCanDraw(shownNames(resort, places))
+            val places = readContents { readMapTexts(baseMap, text.fromBaseMap) }
+            Fonts.read(text.fonts, paths) { part.resolve(it).readBytes() }.checkCanDraw(shownNames(resort, peaks.peaks, places))
 
             finished.toFile().deleteRecursively()
             Files.move(part, finished, ATOMIC_MOVE)

@@ -12,6 +12,7 @@ sealed interface ResortScreen {
     /** The map and list. */
     class Ready internal constructor(
         resort: ResortFile,
+        peaks: List<Peak>,
         /** Where there is a base map. Both apps keep the map's centre within this, because there is nothing beyond it. */
         val baseMapArea: MapArea,
         /** The map style as JSON, with file locations filled in. */
@@ -23,7 +24,7 @@ sealed interface ResortScreen {
         val credit: String = resort.credit
 
         /** GeoJSON for the style's source called [MapSource.RESORT]. */
-        val resortGeoJson: String = resortGeoJson(resort)
+        val resortGeoJson: String = resortGeoJson(resort, peaks)
 
         /** The area to open the map on: every run and lift. */
         val mapArea: MapArea = MapArea.around(resort.runs.flatMap { it.line } + resort.lifts.flatMap { it.line })

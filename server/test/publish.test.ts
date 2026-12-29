@@ -5,10 +5,11 @@ import { join } from "node:path";
 import { suite, test } from "node:test";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { pack, unpack } from "../publish/archive.ts";
+import { getPackage } from "../publish/get-package.ts";
 import { checkIds, deployErrors, explainFailure, Publish, whichListIsLive } from "../publish/publish.ts";
 import { DATA, PACKAGES, Release } from "../publish/release.ts";
 import { PretendGitHub, Publishing } from "./publishing.ts";
-import { contents, madeUp, repository, Workspace, write } from "./support.ts";
+import { contents, examples, madeUp, repository, Workspace, write } from "./support.ts";
 
 const NO_PAIRS = madeUp("earlier", "report.txt");
 const PAIR = "run-aaaaaaaaaaaa, Red `one`, starts at 46.1, 7.0E-4. It may be run-bbbbbbbbbbbb, no name, starts at -46.2, 7.2";
@@ -62,6 +63,23 @@ suite("a publish", () => {
     await publishing.runPublishJob(publish);
     assert.deepEqual(publishing.github.packages.assets.slice(0, 2), kept);
     assert.equal(publishing.github.packages.assets.length, 3);
+  });
+
+  test("with a list of peaks keeps it in the release, and the apps' builds can download it", async () => {
+    const publishing = await Publishing.start("verbier");
+    const { folders, parent } = publishing.workspace;
+    const peaks = readFileSync(join(examples, "peaks/valid/every-field.json"), "utf8");
+    write(publishing.workspace.packaged("verbier", "peaks.json"), peaks);
+    publishing.workspace.manifest("verbier");
+    await publishing.publishFirst();
+    const [archive] = publishing.github.packages.assets;
+    const { version } = JSON.parse(`${publishing.liveList}`).resorts[0];
+    assert.equal(`${unpack(archive!.bytes).get(`verbier/${version}/peaks.json`)}`, peaks);
+
+    const downloaded = join(parent, "published/verbier");
+    await getPackage(downloaded, publishing.online.address, 0, () => {});
+    assert.deepEqual(contents(downloaded), contents(join(folders.packages, "verbier")));
+    assert.equal(`${contents(downloaded).get("peaks.json")}`, peaks);
   });
 
   test("with no correction has nothing to publish", async () => {

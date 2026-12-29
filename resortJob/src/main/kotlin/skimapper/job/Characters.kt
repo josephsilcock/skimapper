@@ -1,5 +1,6 @@
 package skimapper.job
 
+import skimapper.core.Peak
 import skimapper.core.ResortFile
 
 /** Each font file has this many characters. */
@@ -22,11 +23,12 @@ private val INVISIBLE = setOf(
 /** A name on the map, and a [description] of what it belongs to. */
 internal class ShownName(val name: String, val description: String)
 
-/** The names of runs and lifts, then of [places], which come with the lowest zoom where each appears. */
-internal fun shownNames(resort: ResortFile, places: Map<String, Int>): List<ShownName> =
+/** The names of runs, lifts and [peaks], then of [places], which come with the lowest zoom where each appears. */
+internal fun shownNames(resort: ResortFile, peaks: List<Peak>, places: Map<String, Int>): List<ShownName> =
     resort.runs.mapNotNull { run -> run.name?.let { ShownName(it, describe(run)) } } +
         resort.lifts.mapNotNull { lift -> lift.name?.let { ShownName(it, describe(lift)) } } +
         resort.freeride?.runs.orEmpty().mapNotNull { run -> run.name?.let { ShownName(it, describe(run)) } } +
+        peaks.map { ShownName(it.name, "${it.name.printable()}, a peak at ${it.point.latitude}, ${it.point.longitude}") } +
         places.map { (name, zoom) -> ShownName(name, "${name.printable()}, a place on the base map from zoom $zoom") }
 
 /** The characters that some fonts can draw. */
