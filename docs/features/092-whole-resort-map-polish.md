@@ -1,5 +1,5 @@
 ---
-status: qa-failed
+status: qa-passed
 release: first
 ---
 
@@ -135,6 +135,8 @@ In `docs/development.md`: "The camera's limit" under "Things to know about MapLi
 Checked on 28 December 2026 from `main` at 624ab40, using debug builds with the network blocked. On the Android emulator (Android 17) and an iPhone 18 Pro simulator (iOS 27). No real phone or smaller iPhone was used. "Before" is a build from before this change.
 
 **Result: criterion 6 fails on both apps.** [Feature 160](160-plain-strips-closer-in.md) has the steps and the fix.
+
+**Update, 29 December 2026:** feature 160 is in `main` and passed QA. Criterion 6 is now met on both apps. The rest of this section is from the first check.
 
 | Criterion | Android | iPhone | What was seen |
 |---|---|---|---|

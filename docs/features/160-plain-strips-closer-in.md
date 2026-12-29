@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-passed
 release: first
 fixes: "092"
 ---
@@ -207,3 +207,56 @@ In `docs/development.md`, "The camera's limit" under "Things to know about MapLi
 - **Some edges still have only the zoom 7 map.** Past the west side of Verbier, zooms 8 to 11 all end at the same line. From zoom 10 to about 10.7, up to about 110 points past it come from zoom 7. That looked right in the calculation, because forests and rivers carry on there. Arolla's north side is the same until about zoom 13. It isn't in the apps yet, so look at it when it is. A wider base map at low zooms would fix it, but needs a new download.
 - **MapLibre draws the detailed map from the zoom just below the map's own,** so the detailed map changes level at 10, 11 and 12. The strips seen in both apps fit that.
 - **[Feature 111](111-map-look-and-colours.md) changes the map's colours.** Whichever is built second has to give all the copies of a layer the same look. The core test fails if one is missed.
+
+## QA
+
+Checked on 29 December 2026 from `main` at f4125af, using debug builds with the packaged Verbier and the network blocked. On the Android emulator (Android 17, 411 by 914) and an iPhone simulator (iOS 27, 402 by 874). No real phone was used. "Before" is a build of 795e082, the version before this change.
+
+**Result: all eight criteria pass on both apps.** The build from before shows the strips on both at zoom 12, in the south-west corner, and this one doesn't.
+
+| Criterion | Android | iPhone | What was seen |
+|---|---|---|---|
+| 1. Zoom 12.4, south-west | Pass | Pass | No strip at either place, with the sheet low and in landscape. In the corner at about 12.0, the lake at Champex is whole or runs off the screen |
+| 2. Zoom 13, east | Pass | Pass | Forest and the river reach the right edge, both ways up |
+| 3. Zoom 15, south | Pass | Pass | Forest, the main road and the river carry on below the middle, both ways up |
+| 4. Every side and corner | Pass | Pass | No strip at about zoom 10, 11, 12, 14 and 16, with the sheet low and in landscape, including the northern corners. On iPhone at 10 to 12, some of the "side" views ended up at or near a corner, so the middles of the sides were seen less |
+| 5. Zoom 9 | Pass | Pass | No strip at any edge, both ways up. In portrait on iPhone, four of the eight views are identical to before, and the others differ only in which lift names and icons show. On Android, the two corners compared at full size are identical, and the corners compared by eye look the same both ways up |
+| 6. Same views as before | Pass | Pass | The opening map, Mont-Fort and an 8-step route have the same zoom and centre, and the pictures are identical. So are two closer views of the route on iPhone. Names below zoom 12 are beside their icons |
+| 7. Limits on the centre | Pass | Pass | It stops at 7.15, 7.42, 46.0275 and 46.215. Grand-Tsai, Piste de l'Ours and a route's end at Les Masses can be brought into the uncovered map, both ways up |
+| 8. Diagnostics and speed | Pass | Pass | "Base map: drawn" and "Network requests: 0". Opening takes the same time, and pauses in dragging are no longer, from the figures below |
+
+**Speed**
+
+Measured from screen recordings, with nothing else heavy running. The Mac's load was 2 to 5 for Android and 4 to 8 for iPhone.
+
+| | Before | This change |
+|---|---|---|
+| Android, first screen, 10 starts each | 0.91 to 1.07 s | 0.96 to 1.09 s |
+| Android, from the first change on the screen until the map stops changing | 2.4 to 2.6 s | 2.4 to 2.6 s |
+| Android, longest pause in a drag, zoom 10.6 to 14 | 0.08 to 0.15 s | 0.08 to 0.15 s |
+| Android, new pictures in the same drag at zoom 10.6, 12.0, 13.0 and 14.0 | 131, 135, 101 and 138 | 113, 110, 92 and 137 |
+| Android, memory, two readings each | 149 and 156 MB | 158 and 168 MB |
+| iPhone, from the first change on the screen until the map stops changing | 1.67 to 1.73 s (10 starts) | 1.72 to 1.75 s (5 starts) |
+| iPhone, 95% of the gaps between pictures in a drag, zoom 11 and 13 | up to 0.02 to 0.03 s | up to 0.02 to 0.03 s |
+
+On the emulator, dragging at the south-west corner shows up to a fifth fewer pictures from zoom 10.6 to 12. The pauses are no longer. This was judged from recordings, not by feel. A slow real Android phone would show whether it matters.
+
+**Also tried**
+
+- Zooming quickly in and out across 10 and 12 at the south-west corner, on both. No blank or plain frame in the recordings, looked at every 0.1 seconds on iPhone and every 0.2 on Android.
+- Flicking into that corner, and turning the phone there and back, on both. No strip, and the map stays where it was. The zoom and centre were read on Android.
+- Dark mode, on both. The apps stay light.
+- A 7-step route that ends at Les Masses, with the sheet low, middle and high, on both. The route stays in the uncovered map at low and middle.
+- A 320 by 569 screen with text at twice the size, on Android, at the west edge and both ways up. No strip.
+
+**Not tested**
+
+- A real phone, a smaller iPhone, or large text on iPhone.
+- A comparison with the build from before at zoom 9 in landscape on iPhone. This build shows no strip there.
+- The whole app test wasn't run again. The builder and CI ran it.
+
+**Passed, but could be better**
+
+1. Buildings, small roads and place names stop at a straight line, for example at Orsières at zoom 14 and near Euseigne at 13.5. That is out of scope here.
+2. Some small lakes past the edge have a rough, angular shape.
+3. On Android, turning dark mode on while the app is open moves the map back to the route. It wasn't checked on the build from before.
