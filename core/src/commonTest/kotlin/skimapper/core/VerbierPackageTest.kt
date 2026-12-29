@@ -153,7 +153,7 @@ class VerbierPackageTest {
     @Test
     fun styleReadsOnlyStoredFiles() {
         val addresses = strings(style).filter { "://" in it }
-        assertEquals(4, addresses.size, "$addresses")
+        assertEquals(6, addresses.size, "$addresses")
         for (address in addresses) {
             assertTrue(address.startsWith("file://{package}/") || address.startsWith("pmtiles://file://{package}/"), address)
         }
@@ -301,21 +301,30 @@ class VerbierPackageTest {
     fun aWideMapIsDrawnUnderTheDetailedOne() {
         val sources = style.getValue("sources").jsonObject
         val detailed = sources.getValue("basemap").jsonObject
-        assertEquals(detailed + ("maxzoom" to JsonPrimitive(BaseMap.WIDE_ZOOM)), sources.getValue("basemap-wide").jsonObject.toMap())
-
         val layers = style.getValue("layers").jsonArray.map { it.jsonObject }
-        val wide = layers.filter { it["source"]?.jsonPrimitive?.content == "basemap-wide" }
-        assertEquals(
-            listOf("earth", "forest", "water", "roads").map { "basemap-wide-$it" },
-            wide.map { it.getValue("id").jsonPrimitive.content },
-        )
         assertEquals("background", layers.first().getValue("id").jsonPrimitive.content)
-        assertEquals(wide, layers.drop(2).take(wide.size))
-        for (layer in wide) {
-            assertFalse("layout" in layer, "It could show text, which needs fonts")
-            val id = layer.getValue("id").jsonPrimitive.content.replace("-wide", "")
-            assertEquals(layer(id) - "id" - "source", layer - "id" - "source")
+
+        val parts = listOf("earth", "forest", "water", "streams", "roads")
+        val zooms = setOf("minzoom", "maxzoom")
+        var position = 2
+        fun check(source: String, tileZoom: Int, parts: List<String>, drawn: Map<String, Int>) {
+            assertEquals(detailed + ("maxzoom" to JsonPrimitive(tileZoom)), sources.getValue(source).jsonObject.toMap())
+
+            val wide = layers.filter { it["source"]?.jsonPrimitive?.content == source }
+            assertEquals(parts.map { "$source-$it" }, wide.map { it.getValue("id").jsonPrimitive.content })
+            assertEquals(wide, layers.drop(position).take(wide.size))
+            position += wide.size
+            for ((part, layer) in parts.zip(wide)) {
+                assertFalse("layout" in layer, "It could show text, which needs fonts")
+                assertEquals(layer("basemap-$part") - "id" - "source" - zooms, layer - "id" - "source" - zooms)
+                assertEquals(drawn.mapValues { JsonPrimitive(it.value) }, layer.filterKeys { it in zooms })
+            }
         }
+        check("basemap-wide", BaseMap.WIDE_ZOOM, parts - "streams", drawn = emptyMap())
+        check("basemap-wide-9", BaseMap.WIDE_MIDDLE_ZOOM, parts, drawn = mapOf("minzoom" to 10, "maxzoom" to 12))
+        check("basemap-wide-11", BaseMap.WIDE_CLOSE_ZOOM, parts, drawn = mapOf("minzoom" to 12))
+        assertEquals("basemap-earth", layers[position].getValue("id").jsonPrimitive.content)
+
         assertEquals(paint("basemap-earth").getValue("fill-color"), paint("background").getValue("background-color"))
     }
 
