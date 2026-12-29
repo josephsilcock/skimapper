@@ -68,7 +68,7 @@ The state of every feature on `main`. The [statuses](#status) are explained belo
 | [152. Show a selected run or lift by itself in the sheet](152-selected-item-in-the-sheet.md) | 💡 Idea | first |
 | [153. Say where I am in a note on the map](153-location-note.md) | 💡 Idea | first |
 | [160. Fill the plain strips that are left when zoomed in](160-plain-strips-closer-in.md) | 🔨 Built, not fully tested | first |
-| [165. Fix TalkBack and reopening in the sheet on Android](165-sheet-talkback-and-reopening.md) | 📋 Ready to build | first |
+| [165. Fix TalkBack and reopening in the sheet on Android](165-sheet-talkback-and-reopening.md) | 🔨 Built, not fully tested | first |
 
 <!-- list end -->
 
