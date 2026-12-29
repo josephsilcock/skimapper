@@ -55,7 +55,7 @@ The state of every feature on `main`. The [statuses](#status) are explained belo
 | [091. Put the list of runs and lifts in a useful order](091-order-the-list.md) | 📋 Ready to build | first |
 | [092. Small polish for the map of a whole resort](092-whole-resort-map-polish.md) | ✅ Done | first |
 | [110. A full map, with the list in a sheet](110-map-with-a-sheet.md) | ❌ Failed QA | first |
-| [111. A clearer, better-looking map and app colours](111-map-look-and-colours.md) | 📋 Ready to build | first |
+| [111. A clearer, better-looking map](111-map-look-and-colours.md) | 🔨 Built, not fully tested | first |
 | [112. Tap a step, run or lift to show it on the map](112-tap-to-show-on-map.md) | 📋 Ready to build | first |
 | [113. Steps and a route line that are easy to follow](113-steps-and-route-line.md) | 📋 Ready to build | first |
 | [114. Small improvements to planning and the map](114-planning-shortcuts.md) | 📋 Ready to build | first |
@@ -70,6 +70,8 @@ The state of every feature on `main`. The [statuses](#status) are explained belo
 | [160. Fill the plain strips that are left when zoomed in](160-plain-strips-closer-in.md) | ✅ Done | first |
 | [165. Fix TalkBack and reopening in the sheet on Android](165-sheet-talkback-and-reopening.md) | ❌ Failed QA | first |
 | [166. Show the whole From button after Clear route at the largest text size](166-from-cut-off-at-large-text.md) | ❓ Waiting for the maintainer | first |
+| [185. Give the app colours of its own](185-app-colours.md) | 📋 Ready to build | first |
+| [186. Show peaks and their heights on the map](186-peaks-on-the-map.md) | 📋 Ready to build | first |
 
 <!-- list end -->
 
