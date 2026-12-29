@@ -1,5 +1,5 @@
 ---
-status: qa-failed
+status: qa-passed
 release: first
 ---
 
