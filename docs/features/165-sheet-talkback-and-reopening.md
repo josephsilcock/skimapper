@@ -1,5 +1,5 @@
 ---
-status: built
+status: qa-failed
 release: first
 fixes: "110"
 ---
@@ -174,3 +174,40 @@ None are expected. If `development.md` needs a note on closing the app in a test
 - **Closing only the screen counts as closing the app,** because the route is lost then too.
 - **The From button's top edge is part of fault 2,** because QA saw it cut off in most tries, even when TalkBack went to the right place.
 - **Emulator and simulator checks are enough** to merge. Listening on real phones should follow, but doesn't hold this up.
+
+## QA
+
+Checked on 29 December 2026 from `main` at 795e082, using debug builds of the trial with the network blocked. On the Android emulator (Android 17, 411 by 914) and an iPhone simulator (iOS 27, 402 by 874). No real phone was used, and nothing was checked by listening. TalkBack and VoiceOver were running, with touches that go through them, and their focus outline and captions were read.
+
+**Result: one failure, at the largest text size only.** In landscape with TalkBack on, **Clear route** left the top of the From button cut off in 2 of 4 tries. [Feature 166](166-from-cut-off-at-large-text.md) has the steps. The three faults this feature was for are fixed at the normal text size, and criteria 1 to 8 pass there. The failure is against "Behaviour" and "Non-functional needs", which ask for the whole button in landscape and at the largest text size.
+
+| Criterion | Result | What was seen |
+|---|---|---|
+| 1. Low, before moving | Pass | Search, the map, "Show my location", the credit, "3 steps, low height", the whole warning. The same ones going back |
+| 2. Low, after moving | Pass | The heading, "You've moved.", **Update route**, then the warning. At 1.5 and 2 times the normal text size, the warning is straight after the heading |
+| 3. Middle, high and landscape | Pass | The order in the table, before and after moving, both ways. Nothing behind the sheet was reached |
+| 4. **Clear route** with TalkBack | Pass at the normal text size | "Route cleared.", then "From, Choose a start", within about 1.5 seconds. The whole button was in view and TalkBack stayed on it. 4 of 4 times with **Clear route** first at middle, and 3 of 3 each further down, at high and in landscape. The captions were read in all of the first four, and once in each other place |
+| 5. **Clear route** with TalkBack off | Pass | The whole button was in view from all four places. No keyboard opened, and nothing looked highlighted |
+| 6. Opening again | Pass | After `am kill`: from the icon and from recent apps, and with **Clear route** or the end of the list in view before. With "Don't keep activities": from the icon and from recent apps. Each time "Plan a route" at middle, with From, To and Hardest runs in view. A limit of Red (intermediate) was kept |
+| 7. Leaving normally | Pass | Home, Back, and turning the phone and back kept the route, the height and the exact place, at all three heights. At 1.3 and 2 times the text size, the same row was at the top |
+| 8. iPhone | Pass, as far as the simulator can show | The whole From button was in view from all four places. With VoiceOver on, it went to From at middle, further down and at high. The captions "Route cleared." and then "From, Choose a start" were read for the last two. Swiping at low gave the right order, both ways |
+
+**Also tried, and passed**
+
+- The largest text size: **Clear route** at middle with TalkBack on (3 times) and off, in landscape with TalkBack off, and at middle on iPhone. In landscape with TalkBack on, 1.3 and 1.5 times the normal size, once each.
+- An Android screen of 320 by 569, at the normal and the largest text size, with TalkBack off.
+- **Clear route** straight after **Update route**, before the new route could be shown. No route came back.
+- Scrolling 0.1 and 0.4 seconds after **Clear route**, with TalkBack off. The list stayed where it was scrolled to.
+- A second route after clearing. It opened with its first steps in view, and clearing it worked too, with TalkBack on.
+- Turning the phone while the route was being cleared, with TalkBack on and off.
+
+**Not tested**
+
+- **Clear route** with VoiceOver in landscape. The simulator didn't pass on a double tap there. With VoiceOver off it works.
+- How VoiceOver sounds, and its real gestures. The simulator shows only its captions and outline, so this needs a real iPhone.
+- The whole app test wasn't run again. CI and the builder ran it on this change.
+
+**Passed, but awkward**
+
+1. For less than half a second after **Clear route**, TalkBack's outline is on a lift or an entry in the key before it goes to From. No caption for it was seen.
+2. Debug builds have 16 tiny diagnostics after the map, which TalkBack and VoiceOver both stop at. On iPhone they come after the warning. Release builds don't have them.
