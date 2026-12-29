@@ -79,8 +79,9 @@ struct SheetView<Search: View, Above: View, Low: View, Rows: View, Key: View>: V
                 // The list keeps its own height behind the key, and while the sheet slides, so that it stays in its place.
                 headingAndRows
                     .frame(height: hasPanel ? nil : ownHeight, alignment: .top)
+                    .accessibilityElement(children: .contain)
+                    .accessibilitySortPriority(ReadingOrder.heading)
                     .opacity(sheet.isKeyOpen ? 0 : 1)
-                    .accessibilityHidden(sheet.isKeyOpen)
                     .allowsHitTesting(!sheet.isKeyOpen)
                 if sheet.isKeyOpen { keyView.frame(height: hasPanel ? nil : height, alignment: .top) }
             }
@@ -124,9 +125,11 @@ struct SheetView<Search: View, Above: View, Low: View, Rows: View, Key: View>: V
     private var headingAndRows: some View {
         VStack(spacing: 0) {
             if hasPanel {
-                panelHeading
+                panelHeading.accessibilityHidden(sheet.isKeyOpen)
             } else {
-                heading.onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { headingHeight = $0 }
+                heading
+                    .accessibilityHidden(sheet.isKeyOpen)
+                    .onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { headingHeight = $0 }
             }
             Divider()
             ZStack(alignment: .top) {
@@ -135,11 +138,11 @@ struct SheetView<Search: View, Above: View, Low: View, Rows: View, Key: View>: V
                     low.onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { lowHeight = $0 }
                 }
                 .opacity(isLow ? 1 : 0)
-                .accessibilityHidden(!isLow)
+                .accessibilityHidden(!isLow || sheet.isKeyOpen)
                 .allowsHitTesting(isLow)
                 rows
                     .opacity(isLow ? 0 : 1)
-                    .accessibilityHidden(isLow)
+                    .accessibilityHidden(isLow || sheet.isKeyOpen)
                     .allowsHitTesting(!isLow)
             }
             .accessibilityElement(children: .contain)

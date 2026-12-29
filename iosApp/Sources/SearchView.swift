@@ -14,11 +14,14 @@ struct SearchView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             // The keyboard covers the credit. Above it they would both take room from the list.
-            Credit(text: credit, id: ElementId.shared.SEARCH_CREDIT)
-                .onGeometryChange(for: Double.self, of: { $0.frame(in: .global).minY }) { creditTop = $0 }
-                .frame(maxHeight: .infinity, alignment: .bottom)
-                .ignoresSafeArea(.keyboard)
-                .accessibilitySortPriority(-1)
+            VStack(spacing: 0) {
+                Divider()
+                Credit(text: credit, id: ElementId.shared.SEARCH_CREDIT)
+            }
+            .onGeometryChange(for: Double.self, of: { $0.frame(in: .global).minY }) { creditTop = $0 }
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .ignoresSafeArea(.keyboard)
+            .accessibilitySortPriority(-1)
             fieldAndList
                 .padding(.bottom, max(bottom - creditTop, 0))
                 .frame(maxHeight: .infinity)

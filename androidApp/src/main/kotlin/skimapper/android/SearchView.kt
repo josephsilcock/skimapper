@@ -113,16 +113,16 @@ fun SearchView(search: SearchState, credit: String, onSearch: (SearchState) -> U
         }
         val system = WindowInsets.systemBars.union(WindowInsets.displayCutout)
         Box(contentAlignment = Alignment.BottomStart) {
-            MapText {
-                Credit(
-                    credit,
-                    Modifier
-                        .fillMaxWidth()
-                        .onSizeChanged { creditHeight = it.height }
-                        .windowInsetsPadding(system.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                        .readInOrder(ReadingOrder.CREDIT)
-                        .testTag(ElementId.SEARCH_CREDIT),
-                )
+            Column(Modifier.fillMaxWidth().onSizeChanged { creditHeight = it.height }.readInOrder(ReadingOrder.CREDIT)) {
+                HorizontalDivider()
+                MapText {
+                    Credit(
+                        credit,
+                        Modifier
+                            .windowInsetsPadding(system.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                            .testTag(ElementId.SEARCH_CREDIT),
+                    )
+                }
             }
         }
     }

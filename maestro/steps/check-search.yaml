@@ -10,11 +10,6 @@ appId: io.github.josephsilcock.skimapper
 - assertVisible: { id: search-status, text: "Type the name of a run or lift." }
 - assertVisible: { id: lift-chable-verbier, text: "Châble - Verbier, Lift", below: { id: search-status } }
 - runFlow:
-    when: { platform: iOS }
-    commands:
-      # Maestro finds the map even though search covers it, so try to pan it. The view is compared after cancelling.
-      - runFlow: pan-map.yaml
-- runFlow:
     when: { platform: Android }
     commands:
       - assertNotVisible: { id: map }
@@ -30,6 +25,14 @@ appId: io.github.josephsilcock.skimapper
     id: result-lift-medran-4
     text: "Médran 4, Lift"
     below: { id: result-lift-medran-2 }
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      # Maestro finds the map even though search covers it, so try to pan it. The view is compared after cancelling.
+      # With no results, because a drag that starts on a row chooses it.
+      - eraseText
+      - inputText: xyz
+      - runFlow: pan-map.yaml
 - tapOn: { id: search-cancel }
 - assertNotVisible: { id: search-text }
 - assertNotVisible: { id: selected }
