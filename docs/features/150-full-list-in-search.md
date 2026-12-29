@@ -157,7 +157,7 @@ Check each one on both apps with `resort` set to `trial` and the network blocked
 | `check-route-ends` | It drags the list so that From is partly hidden before **Clear route**. The list may now be too short at high, so check that From really is partly hidden first |
 | `packaged-resort` | Choose the first `lift-…` row from the list, whatever it is |
 
-The whole flow has to pass on both apps on the commit to be merged, as `docs/development.md` says. It must not take longer than on `main`. Record both times.
+The whole flow has to pass on both apps on the commit to be merged, as `docs/development.md` says. It may take up to 2 minutes longer than on `main`, because the key and the full list were already on the screen there, and the test now has to open and close them. Record both times.
 
 ### Non-functional needs
 
