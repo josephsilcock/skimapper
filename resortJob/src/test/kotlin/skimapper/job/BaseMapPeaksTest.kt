@@ -104,6 +104,9 @@ class BaseMapPeaksTest {
 
     @Test
     fun refusesAPeakWithNoPlace() {
+        val noSize = 15 to peakTile(PeakFeature("Mont Fort", 1, 1), extent = 0)
+        assertContains(assertFailsWith<DamagedException> { read(noSize) }.message.orEmpty(), "a tile has no size")
+
         val tags = bytesField(2, bytesField(2, byteArrayOf(0, 0, 1, 1)))
         val keys = textField(3, "kind") + textField(3, "name")
         val values = bytesField(4, textField(1, "peak")) + bytesField(4, textField(1, "Mont Fort"))

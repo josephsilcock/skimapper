@@ -174,7 +174,8 @@ internal class TileLayer(contents: ProtocolBuffer) {
     val name = part(1).lastOrNull()?.content()?.text()
 
     /** How many units each side of the tile is divided into. */
-    val extent: Long get() = part(5).lastOrNull()?.number() ?: 4096
+    val extent: Long
+        get() = (part(5).lastOrNull()?.number() ?: 4096).also { if (it < 1) throw DamagedException("a tile has no size") }
 
     val features: Sequence<TileFeature>
         get() {
