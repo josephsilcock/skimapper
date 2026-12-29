@@ -22,9 +22,6 @@ sealed interface ResortScreen {
         val resortName: String = resort.name
         val credit: String = resort.credit
 
-        val lifts: List<ListRow> = resort.lifts.map { liftRow(it.id, it.name) }
-        val runs: List<ListRow> = resort.runs.map { runRow(it.id, it.name, listOf(it.difficulty), resort.country) }
-
         /** GeoJSON for the style's source called [MapSource.RESORT]. */
         val resortGeoJson: String = resortGeoJson(resort)
 

@@ -44,6 +44,23 @@ class ScreenLayout(val shape: ScreenShape, private val lowContent: Double) {
         }
     }
 
+    /**
+     * The height of the sheet while it shows the map's key. [content] is the height of all of that, with what the system
+     * covers at the bottom. What doesn't fit scrolls.
+     */
+    fun keyHeight(content: Double): Double =
+        if (shape.size.hasPanel) {
+            shape.size.height
+        } else {
+            minOf(content, shape.size.height * 0.55, belowSearch - LEAST_UNCOVERED).coerceAtLeast(0.0)
+        }
+
+    /** How much of the map is covered on each side while the sheet shows the key. The map itself takes no notice of it. */
+    fun coveredWithKey(content: Double): Edges = coveredBelow(keyHeight(content))
+
+    /** The part of the map that is in view above the key. */
+    fun areaAboveKey(content: Double): ScreenArea = areaInside(coveredWithKey(content))
+
     /** Keeps a height that the sheet is being dragged to between its lowest and highest. */
     fun dragged(height: Double, sheet: Sheet): Double =
         height.coerceIn(sheetHeight(sheet.heights.first()), sheetHeight(sheet.heights.last()))
@@ -66,12 +83,15 @@ class ScreenLayout(val shape: ScreenShape, private val lowContent: Double) {
     fun areaInView(height: SheetHeight): ScreenArea = areaInside(reallyCovered(height))
 
     /** Whether there is room on the map for the location button. */
-    fun hasLocationButton(height: SheetHeight): Boolean = shape.size.hasPanel || height != SheetHeight.HIGH
+    fun hasLocationButton(sheet: Sheet): Boolean =
+        shape.size.hasPanel || sheet.isKeyOpen || sheet.height != SheetHeight.HIGH
 
-    private fun reallyCovered(height: SheetHeight): Edges {
+    private fun reallyCovered(height: SheetHeight): Edges = coveredBelow(sheetHeight(height))
+
+    private fun coveredBelow(sheetHeight: Double): Edges {
         val system = shape.system
         if (shape.size.hasPanel) return Edges(shape.size.panelWidth, system.top, system.right, shape.credit)
-        return Edges(system.left, system.top + shape.search, system.right, sheetHeight(height) + shape.credit)
+        return Edges(system.left, system.top + shape.search, system.right, sheetHeight + shape.credit)
     }
 
     private fun areaInside(edges: Edges): ScreenArea =

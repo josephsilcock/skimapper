@@ -13,7 +13,7 @@ appId: io.github.josephsilcock.skimapper
       CHOICE: limit-intermediate
       WORDS: "Red \\(intermediate\\)"
 - runFlow: check-limited-route.yaml
-- runFlow: { file: scroll-down-to.yaml, env: { ID: key-route, TEXT: "Route" } }
+- runFlow: { file: check-key.yaml, env: { ROUTE: "true" } }
 - assertVisible: { id: drawn-route-ends, text: "Route ends: drawn" }
 - assertVisible: { id: drawn-route, text: "Route: drawn" }
 

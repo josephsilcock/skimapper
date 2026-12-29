@@ -1,0 +1,26 @@
+# Opens the map's key, checks its entries, and closes it with the cross. ROUTE is whether it has the route, true or false.
+# NOVICE, EASY, INTERMEDIATE and ADVANCED are the words for the difficulties, which are the trial's own if not given.
+# Leaves the sheet as it was.
+appId: io.github.josephsilcock.skimapper
+---
+- copyTextFrom: { id: sheet-heading }
+- evalScript: ${output.headingBeforeKey = maestro.copiedText}
+- tapOn: { id: key-button }
+- assertVisible: { id: sheet-heading, text: "Key" }
+- assertVisible: { id: key-novice, text: "${NOVICE || 'Green \\(novice\\)'}" }
+- assertVisible: { id: key-easy, text: "${EASY || 'Blue \\(easy\\)'}" }
+- assertVisible: { id: key-intermediate, text: "${INTERMEDIATE || 'Red \\(intermediate\\)'}" }
+- assertVisible: { id: key-advanced, text: "${ADVANCED || 'Black \\(advanced\\)'}" }
+- assertNotVisible: { id: key-expert }
+- assertVisible: { id: key-lift, text: "Lift" }
+- runFlow:
+    when: { true: "${ROUTE == 'true'}" }
+    commands:
+      - assertVisible: { id: key-route, text: "Route" }
+- runFlow:
+    when: { true: "${ROUTE != 'true'}" }
+    commands:
+      - assertNotVisible: { id: key-route }
+- tapOn: { id: key-close }
+- assertVisible: { id: sheet-heading, text: "${output.headingBeforeKey}" }
+- assertNotVisible: { id: key-lift }

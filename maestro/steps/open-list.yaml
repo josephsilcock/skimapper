@@ -1,0 +1,7 @@
+# Opens search, which shows every run and lift until something is typed, and hides the keyboard, which covers half of them.
+appId: io.github.josephsilcock.skimapper
+---
+- tapOn: { id: search }
+- assertVisible: { id: search-status, text: "Type the name of a run or lift." }
+- runFlow: skip-keyboard-introduction.yaml
+- pressKey: Enter

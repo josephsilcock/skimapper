@@ -63,7 +63,7 @@ The state of every feature on `main`. The [statuses](#status) are explained belo
 | [140. Show freeride runs on the map](140-show-freeride-runs.md) | 💡 Idea | first |
 | [141. Plot a route with freeride runs](141-routes-with-freeride-runs.md) | 💡 Idea | first |
 | [142. Know when I'm on a freeride run](142-start-on-freeride-run.md) | 💡 Idea | first |
-| [150. Put the full list in search, and the key behind a button](150-full-list-in-search.md) | 💡 Idea | first |
+| [150. Put the full list in search, and the key behind a button](150-full-list-in-search.md) | 🔨 Built, not fully tested | first |
 | [151. Show either planning or the route in the sheet](151-one-thing-in-the-sheet.md) | 💡 Idea | first |
 | [152. Show a selected run or lift by itself in the sheet](152-selected-item-in-the-sheet.md) | 💡 Idea | first |
 | [153. Say where I am in a note on the map](153-location-note.md) | 💡 Idea | first |

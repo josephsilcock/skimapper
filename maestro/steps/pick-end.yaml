@@ -7,10 +7,6 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: { file: flick-to-top.yaml, env: { HEADING: Route } }
 - tapOn: { id: "${BUTTON}" }
 - assertVisible: { id: search-status, text: "Type the name of a run or lift." }
-# A new iPhone simulator explains sliding to type before it shows the keyboard. This is the first step to open it.
-- runFlow:
-    when: { platform: iOS, visible: { id: UIContinuousPathIntroductionView } }
-    commands:
-      - tapOn: "Continue"
+- runFlow: skip-keyboard-introduction.yaml
 - inputText: ${TYPED}
 - tapOn: { id: "${RESULT}" }

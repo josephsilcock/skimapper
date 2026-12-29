@@ -1,0 +1,37 @@
+# Checks the full list in search, and choosing from it. Leaves the last choice selected.
+appId: io.github.josephsilcock.skimapper
+---
+# It goes on to every lift and run, including the ones without names. Scrolling is slow so as not to pass them.
+- runFlow: open-list.yaml
+- assertVisible: { text: "Lifts", below: { id: search-status } }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: lift-medran-2, TEXT: "Médran 2, Lift", TIMEOUT: 60000 } }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: lift-unnamed-3, TEXT: "Unnamed lift", TIMEOUT: 60000 } }
+- runFlow: { file: scroll-down-to.yaml, env: { ID: run-attelas, TEXT: "Attelas, Run, Red \\(intermediate\\)", TIMEOUT: 60000 } }
+# Nothing comes after this one, so it can't be passed.
+- scrollUntilVisible: { element: { id: run-unnamed-19, text: "Unnamed run, Blue \\(easy\\)" }, timeout: 60000 }
+# Maestro stops as soon as the row is on the screen, which can be behind the credit. The end of the list is clear of it.
+- swipe: { start: "50%,70%", end: "50%,30%" }
+- waitForAnimationToEnd
+- assertVisible: { id: run-unnamed-19, above: { id: search-credit } }
+
+# A run with no name, which can't be found by typing.
+- tapOn: { id: run-unnamed-19 }
+- assertVisible: { id: selected, text: "Unnamed run, Blue \\(easy\\)" }
+- assertVisible: { id: sheet-heading, text: ".*, middle height" }
+- assertVisible: { id: drawn-highlight, text: "Highlight: drawn" }
+
+# One piece of a run gives the same as its search result.
+- tapOn: { id: search }
+- inputText: combe
+- tapOn: { id: result-run-combe-1 }
+- assertVisible: { id: selected, text: "Combe, Run, Red \\(intermediate\\)" }
+- runFlow: copy-view.yaml
+- evalScript: ${output.resultZoom = output.zoom; output.resultCentre = output.centre}
+- tapOn: { id: clear }
+- assertNotVisible: { id: selected }
+- runFlow: open-list.yaml
+- runFlow: { file: scroll-down-to.yaml, env: { ID: run-combe-2, TEXT: "Combe, Run, Red \\(intermediate\\)", TIMEOUT: 60000 } }
+- tapOn: { id: run-combe-2 }
+- assertVisible: { id: selected, text: "Combe, Run, Red \\(intermediate\\)" }
+- runFlow: copy-view.yaml
+- assertTrue: ${output.zoom == output.resultZoom && output.centre == output.resultCentre}

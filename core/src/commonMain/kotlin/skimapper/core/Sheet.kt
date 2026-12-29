@@ -15,6 +15,11 @@ class Sheet internal constructor(
     val heading: String,
     /** Whether it can be at [SheetHeight.LOW], which would hide everything unless there is a route. */
     internal val hasLow: Boolean,
+    /**
+     * Whether the map's key is in place of the heading and everything below it, at [ScreenLayout.keyHeight]. [height] is
+     * then the one that the sheet goes back to.
+     */
+    val isKeyOpen: Boolean = false,
 ) {
     /** The heading's words for screen readers, while it is a button. */
     val label: String get() = "$heading, ${height.words}"
@@ -30,6 +35,12 @@ class Sheet internal constructor(
     /** What a tap on the heading changes the height to. */
     val next: SheetHeight get() = taller ?: heights.first()
 }
+
+/** The user or a route's answer opened or closed the map's key. Each is a new object, for which a screen reader moves once. */
+class KeyMove internal constructor(
+    /** The identifier of the element where a screen reader should go. */
+    val elementId: String,
+)
 
 /** Somewhere to scroll the list to. Each is a new object, for which the list scrolls once. */
 class ListMove internal constructor(

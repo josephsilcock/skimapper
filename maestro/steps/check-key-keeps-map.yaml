@@ -1,0 +1,39 @@
+# Opens the map's key with the sheet at HEIGHT, and checks that the map stays as check-heights.yaml found it. That checks
+# the map again after this closes the key. CLOSE is how to close it: cross, button, or back, which is the cross on iPhone.
+appId: io.github.josephsilcock.skimapper
+---
+- tapOn: { id: key-button }
+- assertVisible: { id: sheet-heading, text: "Key" }
+- assertVisible: { id: my-location }
+- assertVisible: { id: key-button, text: "Close the key to the map" }
+- assertVisible: { id: credit, above: { id: sheet-heading } }
+# What is behind the key can't be reached. On iPhone, Maestro also finds what is hidden from VoiceOver, so only trying it
+# with VoiceOver can show this.
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - assertNotVisible: { id: sheet-heading, text: ".* height" }
+      - assertNotVisible: { id: list }
+      - assertNotVisible: { id: step-1 }
+- runFlow: copy-view.yaml
+- assertTrue: ${output.zoom == output.heightsZoom && output.centre == output.heightsCentre}
+- runFlow: { file: copy-screen-middle.yaml, env: { HEIGHT: "${HEIGHT}" } }
+- assertTrue: ${output.screenMiddle == output.heightsMiddle}
+- runFlow:
+    when: { true: "${CLOSE == 'button'}" }
+    commands:
+      - tapOn: { id: key-button }
+- runFlow:
+    when: { platform: Android, true: "${CLOSE == 'back'}" }
+    commands:
+      - back
+- runFlow:
+    when: { platform: iOS, true: "${CLOSE == 'back'}" }
+    commands:
+      - tapOn: { id: key-close }
+- runFlow:
+    when: { true: "${CLOSE == 'cross'}" }
+    commands:
+      - tapOn: { id: key-close }
+- assertVisible: { id: sheet-heading, text: ".*, ${HEIGHT} height" }
+- assertVisible: { id: key-button, text: "Key to the map" }

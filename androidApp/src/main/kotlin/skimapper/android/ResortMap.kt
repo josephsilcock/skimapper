@@ -103,7 +103,9 @@ fun ResortMap(
     val density = LocalDensity.current.density
     // The sheet's height when the map last moved, which says what the map is padded for.
     var paddedFor by remember(mapView) { mutableStateOf<SheetHeight?>(null) }
-    val isMeasured = layout != null
+    // It stays true, because the layout can be null again for a moment when the phone is turned.
+    var isMeasured by remember(mapView) { mutableStateOf(false) }
+    if (layout != null) isMeasured = true
     LaunchedEffect(mapView, focus, isMeasured) {
         if (!isMeasured) return@LaunchedEffect
         mapView.getMapAsync { map ->

@@ -1,5 +1,5 @@
-# Puts the sheet at its high height. Every step that scrolls the list needs this first, because Maestro scrolls from the
-# middle of the screen, which is on the map or the edge of the sheet at the other heights.
+# Puts the sheet at its high height. Every step that scrolls the sheet's list needs this first, because Maestro scrolls
+# from the middle of the screen, which is on the map or the edge of the sheet at the other heights.
 appId: io.github.josephsilcock.skimapper
 ---
 - runFlow: { file: set-sheet.yaml, env: { HEIGHT: high } }

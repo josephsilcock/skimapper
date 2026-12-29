@@ -1,6 +1,7 @@
 package skimapper.android
 
 import android.view.accessibility.AccessibilityManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,10 +25,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -49,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -87,6 +90,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
@@ -96,6 +100,7 @@ import skimapper.core.Edges
 import skimapper.core.ElementId
 import skimapper.core.KeyEntry
 import skimapper.core.KeyLine
+import skimapper.core.KeyMove
 import skimapper.core.LimitChoice
 import skimapper.core.ListMove
 import skimapper.core.ListRow
@@ -191,11 +196,14 @@ private fun ResortWithSearch(
     if (!wasJustChosen) LocationAnnouncement(location, onLocation)
     ClearingAnnouncement(search.clearing, list, chosen)
     FollowRoute(search.listMove, list, chosen, result)
+    FollowKey(search.keyMove, list, chosen, result)
+    BackHandler(search.sheet.isKeyOpen) { onSearch(search.keyClosed()) }
 
     ResortView(resort, search, onSearch, location, onLocation, onShowLocation, list, chosen, result)
     if (search.isOpen) {
         SearchView(
             search,
+            resort.credit,
             onSearch,
             onChoose = {
                 wasJustChosen = true
@@ -227,7 +235,8 @@ private fun ResortView(
     var screenMiddle by remember(resort) { mutableStateOf<ScreenMiddle?>(null) }
     var searchHeight by remember { mutableStateOf<Double?>(null) }
     var creditHeight by remember { mutableStateOf<Double?>(null) }
-    var lowContent by remember { mutableStateOf(0.0) }
+    var lowContent by remember { mutableStateOf<Double?>(null) }
+    var keyContent by remember { mutableStateOf<Double?>(null) }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     // Leaves out the keyboard, which would move everything while search is open.
@@ -248,8 +257,12 @@ private fun ResortView(
     val size = ScreenSize(window.width / density.density.toDouble(), window.height / density.density.toDouble())
     Box(Modifier.fillMaxSize()) {
         val hasPanel = size.hasPanel
-        val layout = ScreenLayout(ScreenShape(size, system, searchHeight ?: 0.0, creditHeight ?: 0.0), lowContent)
-        val motion = rememberSheetMotion(layout, search.sheet)
+        val layout = ScreenLayout(ScreenShape(size, system, searchHeight ?: 0.0, creditHeight ?: 0.0), lowContent ?: 0.0)
+        val motion = rememberSheetMotion(layout, search.sheet, keyContent)
+        val settledHeight by rememberUpdatedState(layout.sheetHeight(search.sheet.height))
+        val listPadding = remember(motion, system.bottom) {
+            ListPadding(system.bottom.dp) { if (motion.isDragged) 0.0 else motion.current - settledHeight }
+        }
         val sheetHeight = { if (hasPanel) 0f else motion.current }
 
         val searchButton = @Composable {
@@ -262,13 +275,30 @@ private fun ResortView(
             )
         }
         val rows = @Composable {
-            ResortList(resort, search, onSearch, location, onUpdateRoute, list, chosen, result, diagnostics, system.bottom.dp)
+            ResortList(search, onSearch, location, onUpdateRoute, list, chosen, result, listPadding)
         }
         val headingModifier = Modifier.takesFocus(chosen, search, ElementId.SHEET_HEADING)
+        val key = @Composable {
+            KeyView(
+                search.sheet.heading,
+                headingModifier,
+                onClose = { onSearch(search.keyClosed()) },
+                onContent = { keyContent = it },
+                system.bottom.dp,
+                entries = { Key(search.key) },
+                diagnostics = {
+                    if (diagnostics.isNotEmpty()) {
+                        Heading(Wording.DIAGNOSTICS_HEADING)
+                        for (row in diagnosticRowsForList(diagnostics)) ListRowView(row)
+                    }
+                },
+            )
+        }
 
         val covered = layout.covered(search.sheet.height)
         if (mapState == MapState.FAILED) {
-            Box(Modifier.padding(covered).consumeWindowInsets(WindowInsets.safeDrawing)) {
+            val coveredNow = keyContent?.takeIf { search.sheet.isKeyOpen }?.let(layout::coveredWithKey) ?: covered
+            Box(Modifier.padding(coveredNow).consumeWindowInsets(WindowInsets.safeDrawing)) {
                 CentredMessage(Wording.MAP_FAILED, ElementId.MAP_FAILED)
             }
         } else {
@@ -281,7 +311,9 @@ private fun ResortView(
                     onLocation,
                     // The map aims at what these leave uncovered. Null until they are measured. The map is added before
                     // that, because Android sometimes gives a map added a frame later nowhere to draw.
-                    layout.takeIf { searchHeight != null && creditHeight != null },
+                    layout.takeIf {
+                        searchHeight != null && creditHeight != null && (hasPanel || lowContent != null)
+                    },
                     search.sheet.height,
                     onState = { mapState = it },
                     onDrawn = { layers, isCovered, middle ->
@@ -306,7 +338,7 @@ private fun ResortView(
                 .padding(start = if (hasPanel) size.panelWidth.dp else 0.dp)
                 .offset { IntOffset(0, -sheetHeight().dp.roundToPx()) },
         ) {
-            if (mapState != MapState.FAILED && layout.hasLocationButton(search.sheet.height)) {
+            if (mapState != MapState.FAILED && layout.hasLocationButton(search.sheet)) {
                 LocationButton(
                     onClick = {
                         onSearch(search.locationShown())
@@ -320,9 +352,12 @@ private fun ResortView(
                         .readInOrder(ReadingOrder.LOCATION_BUTTON),
                 )
             }
-            Credit(
+            CreditBar(
                 resort.credit,
+                search.keyButtonLabel,
+                onKey = { onSearch(search.keyTapped()) },
                 Modifier.onSizeChanged { creditHeight = it.height / density.density.toDouble() },
+                Modifier.takesFocus(chosen, search, ElementId.KEY_BUTTON),
                 PaddingValues(
                     start = if (hasPanel) 0.dp else system.left.dp,
                     end = system.right.dp,
@@ -331,7 +366,7 @@ private fun ResortView(
             )
         }
         if (hasPanel) {
-            SidePanel(search.sheet, layout, headingModifier, searchButton, rows)
+            SidePanel(search.sheet, layout, headingModifier, searchButton, rows, key)
         } else {
             SheetView(
                 search.sheet,
@@ -347,15 +382,26 @@ private fun ResortView(
                     }
                 },
                 rows,
+                key,
                 Modifier.align(Alignment.BottomCenter),
             )
         }
     }
 }
 
+/**
+ * What the system covers below the list, and [excess], which is how much taller the sheet is than it will be once it stops
+ * sliding. Without that, the list would stop at its end for the taller sheet, and be in the wrong place in the shorter one.
+ */
+private class ListPadding(private val system: Dp, private val excess: () -> Double) : PaddingValues {
+    override fun calculateBottomPadding(): Dp = system + excess().coerceAtLeast(0.0).dp
+    override fun calculateTopPadding(): Dp = 0.dp
+    override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp = 0.dp
+    override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp = 0.dp
+}
+
 @Composable
 private fun ResortList(
-    resort: ResortScreen.Ready,
     search: SearchState,
     onSearch: (SearchState) -> Unit,
     location: LocationState,
@@ -363,14 +409,9 @@ private fun ResortList(
     list: LazyListState,
     chosen: Destination,
     result: RouteResult,
-    diagnostics: List<ListRow>,
-    bottom: Dp,
+    padding: PaddingValues,
 ) {
-    LazyColumn(
-        Modifier.fillMaxSize().testTag(ElementId.LIST).readInOrder(ReadingOrder.LIST),
-        list,
-        PaddingValues(bottom = bottom),
-    ) {
+    LazyColumn(Modifier.fillMaxSize().testTag(ElementId.LIST).readInOrder(ReadingOrder.LIST), list, padding) {
         // These items stay when there is nothing in them. The list passes over an item with no height, and what
         // appeared in it later would be out of view above the top.
         item {
@@ -396,18 +437,8 @@ private fun ResortList(
                 }
             }
         }
-        rows(search.route.steps)
+        items(search.route.steps, key = { it.id }) { ListRowView(it) }
         items(search.route.belowSteps, key = { it.id }) { RouteRowView(it, onUpdateRoute) }
-        heading(Wording.KEY_HEADING)
-        item { Key(search.key) }
-        heading(Wording.LIFTS_HEADING)
-        rows(resort.lifts)
-        heading(Wording.RUNS_HEADING)
-        rows(resort.runs)
-        if (diagnostics.isNotEmpty()) {
-            heading(Wording.DIAGNOSTICS_HEADING)
-            rows(diagnosticRowsForList(diagnostics))
-        }
     }
 }
 
@@ -426,25 +457,53 @@ private fun SearchButton(onClick: () -> Unit, modifier: Modifier, focusModifier:
     }
 }
 
-/** [margins] are what the system covers beside and below it. */
+/** The credit, and the button for the map's key. [margins] are what the system covers beside and below them. */
 @Composable
-private fun Credit(text: String, modifier: Modifier, margins: PaddingValues) {
+private fun CreditBar(
+    credit: String,
+    keyLabel: String,
+    onKey: () -> Unit,
+    modifier: Modifier,
+    keyModifier: Modifier,
+    margins: PaddingValues,
+) {
     MapText {
-        Text(
-            text,
+        Row(
             modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.93f))
-                .padding(margins)
-                .readInOrder(ReadingOrder.CREDIT)
-                .testTag(ElementId.CREDIT)
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.labelSmall,
-        )
+                .padding(margins),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Credit(credit, Modifier.weight(1f).readInOrder(ReadingOrder.CREDIT).testTag(ElementId.CREDIT))
+            Box(Modifier.readInOrder(ReadingOrder.KEY_BUTTON)) {
+                Text(
+                    Wording.KEY,
+                    keyModifier
+                        .clip(MaterialTheme.shapes.medium)
+                        .clickable(role = Role.Button, onClick = onKey)
+                        .clearAndSetSemantics {
+                            testTag = ElementId.KEY_BUTTON
+                            contentDescription = keyLabel
+                        }
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        .wrapContentHeight()
+                        .padding(horizontal = 12.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
     }
 }
 
-/** Has what the tests read, so that they don't have to scroll to the end of the list. It can't be seen or touched. */
+@Composable
+internal fun Credit(text: String, modifier: Modifier) {
+    Text(text, modifier.padding(16.dp, 4.dp), style = MaterialTheme.typography.labelSmall)
+}
+
+/** Has what the tests read, so that they don't have to open the key. It can't be seen or touched. */
 @Composable
 private fun Diagnostics(rows: List<ListRow>, modifier: Modifier) {
     Column(modifier.readInOrder(ReadingOrder.MAP)) {
@@ -499,6 +558,23 @@ private fun FollowRoute(move: ListMove?, list: LazyListState, message: Destinati
             withFrameNanos {} // Until the list has been laid out with the message.
             message.focus.requestFocus()
         }
+    }
+}
+
+/** Moves TalkBack to the key when it opens, and to where it should go when the key closes. */
+@Composable
+private fun FollowKey(move: KeyMove?, list: LazyListState, destination: Destination, result: RouteResult) {
+    // Android can restart the screen later, such as for a new text size, which starts this again.
+    var last by remember { mutableStateOf(move) }
+    LaunchedEffect(move) {
+        if (move == null || move === last) return@LaunchedEffect
+        last = move
+        withFrameNanos {} // Until the sheet has been laid out again.
+        if (move.elementId == ElementId.ROUTE_STATUS) {
+            result.isHeld = false
+            list.showMessage()
+        }
+        destination.focus.requestFocus()
     }
 }
 
@@ -765,8 +841,6 @@ private fun Sample(line: KeyLine) {
 
 private fun rgb(colour: Int) = Color(0xff000000.toInt() or colour)
 
-private fun LazyListScope.heading(text: String) = item { Heading(text) }
-
 @Composable
 internal fun Heading(text: String) {
     Text(
@@ -775,8 +849,6 @@ internal fun Heading(text: String) {
         style = MaterialTheme.typography.titleMedium,
     )
 }
-
-private fun LazyListScope.rows(rows: List<ListRow>) = items(rows, key = { it.id }) { ListRowView(it) }
 
 @Composable
 internal fun ListRowView(row: ListRow, modifier: Modifier = Modifier) {

@@ -66,9 +66,9 @@ appId: io.github.josephsilcock.skimapper
     commands:
       - assertVisible: { id: route-status, text: "No route found\\..*|The start and end are the same place\\." }
 
-# Choosing a run or lift highlights it.
+# Choosing a run or lift highlights it. The first lift comes from the full list, and may have no name.
 - tapOn: { id: search }
-- inputText: a
-- tapOn: { id: "result-(run|lift)-.*", index: 0 }
+- tapOn: { id: "lift-.*", index: 0 }
+- assertVisible: { id: selected, text: ".*[Ll]ift.*" }
 - assertVisible: { id: drawn-highlight, text: "Highlight: drawn" }
 - assertVisible: { id: diagnostic-network, text: "Network requests: 0" }

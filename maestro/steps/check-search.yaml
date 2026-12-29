@@ -8,17 +8,14 @@ appId: io.github.josephsilcock.skimapper
 # Opening and cancelling leaves the map alone. Typing without tapping the text field first shows that it has the focus.
 - tapOn: { id: search }
 - assertVisible: { id: search-status, text: "Type the name of a run or lift." }
-- runFlow:
-    when: { platform: iOS }
-    commands:
-      # Maestro finds the map even though search covers it, so try to pan it. The view is compared after cancelling.
-      - runFlow: pan-map.yaml
+- assertVisible: { id: lift-chable-verbier, text: "Châble - Verbier, Lift", below: { id: search-status } }
 - runFlow:
     when: { platform: Android }
     commands:
       - assertNotVisible: { id: map }
 - inputText: medran
 - assertVisible: { id: search-status, text: "3 results" }
+- assertNotVisible: { id: lift-chable-verbier }
 - assertVisible: { id: result-run-medran, text: "Medran, Run, Red \\(intermediate\\)" }
 - assertVisible:
     id: result-lift-medran-2
@@ -28,15 +25,35 @@ appId: io.github.josephsilcock.skimapper
     id: result-lift-medran-4
     text: "Médran 4, Lift"
     below: { id: result-lift-medran-2 }
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      # Maestro finds the map even though search covers it, so try to pan it. The view is compared after cancelling.
+      # With no results, because a drag that starts on a row chooses it.
+      - eraseText
+      - inputText: xyz
+      - runFlow: pan-map.yaml
 - tapOn: { id: search-cancel }
 - assertNotVisible: { id: search-text }
 - assertNotVisible: { id: selected }
 - runFlow: copy-view.yaml
 - assertTrue: ${output.zoom == output.openingZoom && output.centre == output.openingCentre}
 
-# It starts empty again.
+# It starts empty again. Dragging the list hides the keyboard, and tapping the text field brings it back.
 - tapOn: { id: search }
 - assertVisible: { id: search-status, text: "Type the name of a run or lift." }
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - assertVisible: { id: space }
+- swipe: { start: "50%,45%", end: "50%,38%", duration: 1000 }
+- assertVisible: { id: search-credit }
+# On iPhone, the credit counts as visible behind the keyboard, so this looks for one of its keys.
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - assertNotVisible: { id: space }
+- tapOn: { id: search-text }
 - inputText: MÉDRAN
 - assertVisible: { id: search-status, text: "3 results" }
 - assertVisible: { id: result-run-medran }
@@ -64,11 +81,15 @@ appId: io.github.josephsilcock.skimapper
 - inputText: xyz
 - assertVisible: { id: search-status, text: "No runs or lifts match “xyz”." }
 - eraseText
+# Deleting the text brings the full list back at its top.
+- assertVisible: { id: search-status, text: "Type the name of a run or lift." }
+- assertVisible: { id: lift-chable-verbier, below: { id: search-status } }
 
 # Choosing a run. The keyboard's search key keeps the results.
 - inputText: combe
 - pressKey: Enter
 - assertVisible: { id: search-status, text: "1 result" }
+- assertVisible: { id: search-credit, text: ".*OpenSkiData.*OpenSkiMap.org.*OpenStreetMap contributors.*ODbL.*Protomaps.*" }
 - tapOn: { id: result-run-combe-1 }
 - assertVisible: { id: selected, text: "Combe, Run, Red \\(intermediate\\)" }
 - assertVisible: { id: map }
@@ -128,3 +149,17 @@ appId: io.github.josephsilcock.skimapper
 - assertVisible: { id: diagnostic-zoom, text: "${output.openingZoom}" }
 - assertVisible: { id: diagnostic-centre, text: "${output.openingCentre}" }
 - assertVisible: { id: drawn-highlight, text: "Highlight: not drawn" }
+
+# A start or end has no full list, and only a start offers the user's location.
+- tapOn: { id: route-start }
+- assertVisible: { id: search-status, text: "Type the name of a run or lift." }
+- assertVisible: { id: result-my-location }
+- assertNotVisible: { id: lift-chable-verbier }
+- pressKey: Enter
+- assertVisible: { id: search-credit }
+- tapOn: { id: search-cancel }
+- tapOn: { id: route-end }
+- assertVisible: { id: search-status, text: "Type the name of a run or lift." }
+- assertNotVisible: { id: result-my-location }
+- assertNotVisible: { id: lift-chable-verbier }
+- tapOn: { id: search-cancel }

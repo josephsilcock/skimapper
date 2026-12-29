@@ -14,7 +14,7 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: { file: scroll-down-to.yaml, env: { ID: step-7, TEXT: "7\\. Unnamed run, Red \\(intermediate\\)" } }
 - runFlow: { file: scroll-down-to.yaml, env: { ID: step-8, TEXT: "8\\. Walk, About 20 metres" } }
 - assertNotVisible: { id: step-9 }
-- runFlow: { file: scroll-down-to.yaml, env: { ID: key-route, TEXT: "Route" } }
+- runFlow: { file: check-key.yaml, env: { ROUTE: "true" } }
 # The markers go out of view when the map is zoomed in, so check-diagnostics.yaml can't look for them.
 - assertVisible: { id: drawn-route-ends, text: "Route ends: drawn" }
 - assertVisible: { id: drawn-route, text: "Route: drawn" }

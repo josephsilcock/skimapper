@@ -1,0 +1,12 @@
+# A new iPhone simulator explains sliding to type before it shows the keyboard. Expects search to have just opened. It
+# looks only once in each run, because finding out that the introduction isn't there takes seven seconds.
+appId: io.github.josephsilcock.skimapper
+---
+- runFlow:
+    when: { platform: iOS, true: "${!output.hasSkippedIntroduction}" }
+    commands:
+      - runFlow:
+          when: { visible: { id: UIContinuousPathIntroductionView } }
+          commands:
+            - tapOn: "Continue"
+      - evalScript: ${output.hasSkippedIntroduction = true}
