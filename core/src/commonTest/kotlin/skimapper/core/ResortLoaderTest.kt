@@ -30,19 +30,19 @@ class ResortLoaderTest {
 
         val second = assertIs<ResortScreen.Ready>(load())
         assertEquals("Already stored", second.loadedFrom)
-        assertEquals(first.runs, second.runs)
+        assertEquals(first.listedRows(), second.listedRows())
     }
 
     @Test
     fun listsEveryRunAndLift() = runTest {
         val screen = assertIs<ResortScreen.Ready>(load())
 
-        assertEquals(realResort.runs.map { it.id }, screen.runs.map { it.id })
-        assertEquals(realResort.lifts.map { it.id }, screen.lifts.map { it.id })
-        assertTrue(ListRow("run-les-profs", "Les Profs", "Run, Black (advanced)") in screen.runs)
-        assertTrue(ListRow("run-unnamed-1", "Unnamed run", "Red (intermediate)") in screen.runs)
-        assertTrue(ListRow("lift-medran-2", "Médran 2", "Lift") in screen.lifts)
-        assertTrue(ListRow("lift-unnamed-1", "Unnamed lift", null) in screen.lifts)
+        val listed = screen.listedRows()
+        assertEquals(realResort.lifts.map { it.id } + realResort.runs.map { it.id }, listed.map { it.id })
+        assertTrue(ListRow("run-les-profs", "Les Profs", "Run, Black (advanced)") in listed)
+        assertTrue(ListRow("run-unnamed-1", "Unnamed run", "Red (intermediate)") in listed)
+        assertTrue(ListRow("lift-medran-2", "Médran 2", "Lift") in listed)
+        assertTrue(ListRow("lift-unnamed-1", "Unnamed lift", null) in listed)
     }
 
     @Test
@@ -60,7 +60,7 @@ class ResortLoaderTest {
         val screen = assertIs<ResortScreen.Ready>(load(country = "US"))
         val profs = ListRow("run-les-profs", "Les Profs", "Run, Black diamond (advanced)")
 
-        assertTrue(profs in screen.runs)
+        assertTrue(profs in screen.listedRows())
         assertTrue("Black diamond (advanced)" in screen.search.key.map { it.words })
         assertEquals(realResort.runs.map { signFor(it.difficulty, "US").colour }, runColours(screen))
 
@@ -74,7 +74,7 @@ class ResortLoaderTest {
         val normal = assertIs<ResortScreen.Ready>(load())
         val other = assertIs<ResortScreen.Ready>(load(country = "ZZ"))
         assertEquals(normal.search.key, other.search.key)
-        assertEquals(normal.runs, other.runs)
+        assertEquals(normal.listedRows(), other.listedRows())
         assertEquals(normal.resortGeoJson, other.resortGeoJson)
     }
 

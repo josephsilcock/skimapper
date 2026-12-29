@@ -33,10 +33,8 @@ appId: io.github.josephsilcock.skimapper
 - assertNotVisible: { id: location-nearest }
 - assertVisible: { id: map }
 - assertVisible: { id: route-start }
-- runFlow: raise-sheet.yaml
-- runFlow: { file: scroll-down-to.yaml, env: { ID: key-novice, TEXT: ".*" } }
 
-# Allowing shows the position, moves the map to it, and brings the list back to the top.
+# Allowing shows the position, and moves the map to it.
 - launchApp:
     permissions: { all: unset }
     arguments:
@@ -194,10 +192,13 @@ appId: io.github.josephsilcock.skimapper
     timeout: 30000
 - runFlow: copy-view.yaml
 - assertTrue: ${output.zoom == output.routeZoom && output.centre == output.routeCentre}
-# The button is hidden while the sheet is high.
+# It brings the list back to the top too, from the last step. The button is hidden while the sheet is high.
+- runFlow: { file: scroll-down-to.yaml, env: { ID: step-8, TEXT: ".*" } }
 - runFlow: { file: set-sheet.yaml, env: { HEIGHT: middle } }
+- assertNotVisible: { id: location-nearest }
 - tapOn: { id: my-location }
 - assertVisible: { id: sheet-heading, text: "8 steps, .*" }
+- assertVisible: { id: location-nearest }
 - runFlow: copy-view.yaml
 - assertTrue: '${output.centre == "Centre: 46.0936, 7.2336"}'
 - assertVisible: { id: diagnostic-network, text: "Network requests: 0" }

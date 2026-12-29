@@ -1,4 +1,5 @@
-# Expects a route. Checks each height of the sheet, and that changing it doesn't move the map. Leaves it at middle.
+# Expects a new route, with the list at its steps. Checks each height of the sheet, and that changing it or opening the
+# map's key from there doesn't move the map. Leaves it at middle.
 appId: io.github.josephsilcock.skimapper
 ---
 - runFlow: { file: set-sheet.yaml, env: { HEIGHT: middle } }
@@ -11,6 +12,10 @@ appId: io.github.josephsilcock.skimapper
 # of the screen wouldn't.
 - runFlow: { file: copy-screen-middle.yaml, env: { HEIGHT: middle } }
 - evalScript: ${output.heightsMiddle = output.screenMiddle}
+- runFlow: { file: check-key-keeps-map.yaml, env: { HEIGHT: middle, CLOSE: cross } }
+# The list is still where it was.
+- assertVisible: { id: step-1 }
+- assertNotVisible: { id: route-start }
 - tapOn: { id: sheet-heading }
 - assertVisible: { id: sheet-heading, text: ".*, high height" }
 - assertVisible: { id: list }
@@ -20,6 +25,7 @@ appId: io.github.josephsilcock.skimapper
 - assertTrue: ${output.zoom == output.heightsZoom && output.centre == output.heightsCentre}
 - runFlow: { file: copy-screen-middle.yaml, env: { HEIGHT: high } }
 - assertTrue: ${output.screenMiddle == output.heightsMiddle}
+- runFlow: { file: check-key-keeps-map.yaml, env: { HEIGHT: high, CLOSE: button } }
 - tapOn: { id: sheet-heading }
 - assertVisible: { id: sheet-heading, text: ".*, low height" }
 - assertNotVisible: { id: step-1 }
@@ -29,6 +35,7 @@ appId: io.github.josephsilcock.skimapper
 - assertTrue: ${output.zoom == output.heightsZoom && output.centre == output.heightsCentre}
 - runFlow: { file: copy-screen-middle.yaml, env: { HEIGHT: low } }
 - assertTrue: ${output.screenMiddle == output.heightsMiddle}
+- runFlow: { file: check-key-keeps-map.yaml, env: { HEIGHT: low, CLOSE: back } }
 - tapOn: { id: sheet-heading }
 - assertVisible: { id: sheet-heading, text: ".*, middle height" }
 - assertVisible: { id: list }

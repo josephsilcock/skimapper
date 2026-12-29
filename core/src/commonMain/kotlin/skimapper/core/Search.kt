@@ -16,6 +16,12 @@ class SearchResult internal constructor(val row: ListRow, val pieceIds: List<Str
     }
 }
 
+/** A run or lift in the full list. Its [row] is about one piece, and [result] is what choosing it selects. */
+class ListedItem internal constructor(val row: ListRow, val result: SearchResult)
+
+/** A part of the full list. It always has rows. */
+class ListSection internal constructor(val heading: String, val items: List<ListedItem>)
+
 /** Finds a resort's runs and lifts by name. The data often splits one run into pieces, which become one result. */
 internal class ResortSearch(private val resort: ResortFile) {
     private class Piece(val id: String, val name: String, val line: List<Point>, val difficulty: Difficulty?)
@@ -29,6 +35,9 @@ internal class ResortSearch(private val resort: ResortFile) {
 
     /** In the order to show equally good matches in. */
     private val entries: List<Entry>
+
+    /** Every run and lift, in file order. */
+    val everything: List<ListSection>
 
     init {
         val lifts = resort.lifts.mapNotNull { lift -> lift.name?.let { Piece(lift.id, it, lift.line, null) } }
@@ -44,6 +53,16 @@ internal class ResortSearch(private val resort: ResortFile) {
         // Sorting keeps the lifts first where the names are equal.
         entries = (liftEntries + runEntries)
             .sortedWith(compareBy({ it.result.row.title.length }, { it.name.text }))
+
+        val resultOf = entries.flatMap { entry -> entry.result.pieceIds.map { it to entry.result } }.toMap()
+        fun listed(row: ListRow) = ListedItem(row, resultOf[row.id] ?: SearchResult(row, listOf(row.id)))
+        everything = listOf(
+            ListSection(Wording.LIFTS_HEADING, resort.lifts.map { listed(liftRow(it.id, it.name)) }),
+            ListSection(
+                Wording.RUNS_HEADING,
+                resort.runs.map { listed(runRow(it.id, it.name, listOf(it.difficulty), resort.country)) },
+            ),
+        ).filter { it.items.isNotEmpty() }
     }
 
     /** The best matches first, or nothing if [text] has no letters or digits. */

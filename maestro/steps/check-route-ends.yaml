@@ -98,17 +98,20 @@ appId: io.github.josephsilcock.skimapper
 - inputText: combe
 - tapOn: { id: result-run-combe-1 }
 - runFlow:
-    file: choose-end.yaml
+    file: pick-end.yaml
     env:
       BUTTON: route-end
       TYPED: medran 2
       RESULT: result-lift-medran-2-top
-      LABEL: "To, Top of Médran 2, Lift"
-- assertNotVisible: { id: selected }
 - extendedWaitUntil:
-    visible: { id: sheet-heading, text: "1 step, .*" }
+    visible: { id: sheet-heading, text: "1 step, middle height" }
     timeout: 5000
-- runFlow: { file: scroll-down-to.yaml, env: { ID: step-1, TEXT: "1\\. Médran 2, Lift" } }
+# The list is too short to put the step at its top, so it stops at its end, with what is above still in view.
+- assertVisible: { id: clear-route, below: { id: list } }
+- assertVisible: { id: step-1, text: "1\\. Médran 2, Lift", below: { id: clear-route } }
+- assertNotVisible: { id: selected }
+- runFlow: raise-sheet.yaml
+- assertVisible: { id: route-end, text: "To, Top of Médran 2, Lift" }
 - assertNotVisible: { id: step-2 }
 
 # Ends that no route joins.
@@ -150,8 +153,22 @@ appId: io.github.josephsilcock.skimapper
     visible: { id: sheet-heading, text: "8 steps, .*" }
     timeout: 5000
 - runFlow: { file: flick-to-top.yaml, env: { HEADING: Route } }
-# Leaves the start partly under the heading, where it counts as visible but has to be scrolled into view.
+# Leaves the start partly under the heading, where it counts as visible but has to be scrolled into view. iPhone pins the
+# heading over the list, so what comes into view at the bottom shows there that the list has moved.
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - assertNotVisible: { id: step-5 }
 - swipe: { start: "50%,90%", end: "50%,83%", duration: 1000 }
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - assertVisible: { id: step-5 }
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - assertVisible: { id: route-start }
+      - assertNotVisible: { id: route-start, below: { id: list } }
 - tapOn: { id: clear-route }
 - assertVisible: { id: route-start, text: "From, Choose a start", below: { id: list } }
 # Near its top, which only works if the heading doesn't cover it.

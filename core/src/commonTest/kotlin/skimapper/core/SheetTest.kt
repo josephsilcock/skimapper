@@ -305,11 +305,43 @@ class SheetTest {
     }
 
     @Test
-    fun theLocationButtonHidesOnlyAtHighInPortrait() {
-        for (layout in listOf(normal, small)) {
-            assertEquals(listOf(true, true, false), SheetHeight.entries.map(layout::hasLocationButton))
+    fun theLocationButtonHidesOnlyAtHighInPortrait() = runTest {
+        val found = route()
+        for (height in SheetHeight.entries) {
+            val sheet = found.withSheet(height).sheet
+            val withKey = found.withSheet(height).keyTapped().sheet
+            for (layout in listOf(normal, small)) {
+                assertEquals(height != HIGH, layout.hasLocationButton(sheet))
+                assertTrue(layout.hasLocationButton(withKey))
+            }
+            assertTrue(landscape.hasLocationButton(sheet))
+            assertTrue(landscape.hasLocationButton(withKey))
         }
-        assertTrue(SheetHeight.entries.all(landscape::hasLocationButton))
+    }
+
+    @Test
+    fun theKeyFitsItsContentUpToJustOverHalfTheScreen() {
+        assertClose(300.0, normal.keyHeight(300.0))
+        assertClose(0.55 * 870, normal.keyHeight(2000.0))
+        assertEquals(Edges(0.0, 116.0, 0.0, 348.0), normal.coveredWithKey(300.0))
+        assertEquals(ScreenArea(0.0, 116.0, 400.0, 870.0 - 348), normal.areaAboveKey(300.0))
+    }
+
+    @Test
+    fun theKeyLeavesAtLeast120OfTheMap() {
+        assertClose(100.0, small.keyHeight(100.0))
+        assertClose(569.0 - 20 - 70 - 110 - 120, small.keyHeight(2000.0))
+        assertClose(120.0, small.areaAboveKey(2000.0).run { bottom - top })
+        assertClose(0.0, layout(320.0, 330.0, search = 70.0, credit = 150.0).keyHeight(300.0))
+    }
+
+    @Test
+    fun inLandscapeTheKeyFillsThePanel() {
+        for (content in listOf(100.0, 2000.0)) {
+            assertClose(400.0, landscape.keyHeight(content))
+            assertEquals(landscape.covered(MIDDLE), landscape.coveredWithKey(content))
+            assertEquals(landscape.uncoveredArea(MIDDLE), landscape.areaAboveKey(content))
+        }
     }
 
     @Test

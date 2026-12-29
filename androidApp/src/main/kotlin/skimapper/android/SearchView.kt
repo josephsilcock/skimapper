@@ -3,13 +3,23 @@ package skimapper.android
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -30,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -42,12 +53,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import skimapper.core.ElementId
+import skimapper.core.ListRow
 import skimapper.core.SearchResult
 import skimapper.core.SearchState
 import skimapper.core.Wording
 
 @Composable
-fun SearchView(search: SearchState, onSearch: (SearchState) -> Unit, onChoose: (SearchResult) -> Unit) {
+fun SearchView(search: SearchState, credit: String, onSearch: (SearchState) -> Unit, onChoose: (SearchResult) -> Unit) {
     val list = rememberLazyListState()
     // On a phone on its side, a keyboard and large text can leave less room than one result needs, so everything
     // scrolls. The status scrolls either way.
@@ -64,9 +76,22 @@ fun SearchView(search: SearchState, onSearch: (SearchState) -> Unit, onChoose: (
         )
     }
 
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(list) {
+        // The keyboard covers half of the list.
+        list.interactionSource.interactions.collect { if (it is DragInteraction.Start) keyboard?.hide() }
+    }
+    var creditHeight by remember { mutableStateOf(0) }
+
     BackHandler { onSearch(search.cancelled()) }
     Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.safeDrawingPadding()) {
+        // The keyboard covers the credit. Above it they would both take room from the list.
+        val covered = WindowInsets.ime.union(WindowInsets(bottom = creditHeight))
+        Column(
+            Modifier
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .windowInsetsPadding(covered),
+        ) {
             if (!isShort) searchBar()
             LazyColumn(Modifier.fillMaxSize(), list) {
                 if (isShort) item { searchBar() }
@@ -75,19 +100,39 @@ fun SearchView(search: SearchState, onSearch: (SearchState) -> Unit, onChoose: (
                         search.status,
                         Modifier
                             .testTag(ElementId.SEARCH_STATUS)
-                            .semantics { liveRegion = LiveRegionMode.Polite }
+                            // Only at the top, where each change of the text puts it. TalkBack takes a scroll for a change,
+                            // and reads this in place of the row that it went to.
+                            .semantics { if (!list.canScrollBackward) liveRegion = LiveRegionMode.Polite }
                             .padding(16.dp, 8.dp),
                     )
                 }
-                items(search.results, key = { it.row.id }) { result ->
-                    ListRowView(
-                        result.row,
-                        Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { onChoose(result) },
+                for (section in search.everything) {
+                    item(section.heading) { Heading(section.heading) }
+                    items(section.items, key = { it.row.id }) { ItemButton(it.row) { onChoose(it.result) } }
+                }
+                items(search.results, key = { it.row.id }) { ItemButton(it.row) { onChoose(it) } }
+            }
+        }
+        val system = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+        Box(contentAlignment = Alignment.BottomStart) {
+            Column(Modifier.fillMaxWidth().onSizeChanged { creditHeight = it.height }.readInOrder(ReadingOrder.CREDIT)) {
+                HorizontalDivider()
+                MapText {
+                    Credit(
+                        credit,
+                        Modifier
+                            .windowInsetsPadding(system.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                            .testTag(ElementId.SEARCH_CREDIT),
                     )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ItemButton(row: ListRow, onClick: () -> Unit) {
+    ListRowView(row, Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick))
 }
 
 @Composable

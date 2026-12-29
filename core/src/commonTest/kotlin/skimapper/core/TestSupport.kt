@@ -83,6 +83,9 @@ internal fun searchState(resort: ResortFile, limits: LimitStore = LimitStore(tem
     return SearchState(resort, area, limits)
 }
 
+/** Every row of the full list in search. */
+internal fun ResortScreen.Ready.listedRows(): List<ListRow> = search.opened().everything.flatMap { it.items }.map { it.row }
+
 /** For tests that don't start from the user's location. */
 internal val unknownLocation = LocationState(resort(at(0, 0), at(0, 1)), trialBaseMapArea)
 

@@ -112,7 +112,7 @@ fun diagnosticRows(
         ),
     )
 
-/** The same rows for the end of the list, where people read them. Their identifiers differ, so that tests find one of each. */
+/** The same rows for the end of the key, where people read them. Their identifiers differ, so that tests find one of each. */
 fun diagnosticRowsForList(rows: List<ListRow>): List<ListRow> = rows.map { it.copy(id = "list-${it.id}") }
 
 private fun place(latitude: Double, longitude: Double) = "${rounded(latitude, 10_000)}, ${rounded(longitude, 10_000)}"

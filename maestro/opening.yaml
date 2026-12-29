@@ -1,4 +1,4 @@
-# Part of resort.yaml. Opening the app, the list, search, the first route, and things that go wrong.
+# Part of resort.yaml. Opening the app, the key, search, the first route, and things that go wrong.
 # Maestro allows every permission unless told otherwise.
 appId: io.github.josephsilcock.skimapper
 ---
@@ -12,12 +12,7 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: steps/check-opening.yaml
 - runFlow: steps/check-limit-choices.yaml
 
-# The list goes on to every lift and run, including the ones without names. Scrolling is slow so as not to pass them.
-- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: lift-medran-2, TEXT: "Médran 2, Lift", TIMEOUT: 60000 } }
-- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: lift-unnamed-3, TEXT: "Unnamed lift", TIMEOUT: 60000 } }
-- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: run-attelas, TEXT: "Attelas, Run, Red \\(intermediate\\)", TIMEOUT: 60000 } }
-- runFlow: { file: steps/scroll-down-to.yaml, env: { ID: run-unnamed-19, TEXT: "Unnamed run, Blue \\(easy\\)", TIMEOUT: 60000 } }
-
+- runFlow: steps/check-list.yaml
 - runFlow: steps/choose-route.yaml
 - runFlow: steps/check-route.yaml
 - runFlow: steps/zoom-in.yaml
@@ -123,7 +118,9 @@ appId: io.github.josephsilcock.skimapper
     visible: { id: route-status, text: "No route found. Try another start or end." }
     timeout: 5000
 - assertVisible: { id: map }
+- runFlow: steps/open-list.yaml
 - runFlow: { file: steps/scroll-down-to.yaml, env: { ID: lift-medran-2, TEXT: "Médran 2, Lift", TIMEOUT: 60000 } }
+- tapOn: { id: search-cancel }
 - assertVisible: { id: drawn-runs, text: "Runs: drawn" }
 - runFlow: steps/check-no-route-shown.yaml
 
@@ -146,8 +143,9 @@ appId: io.github.josephsilcock.skimapper
 - runFlow: steps/raise-sheet.yaml
 - runFlow: { file: steps/scroll-down-to.yaml, env: { ID: step-1, TEXT: "1\\. Médran 2, Lift" } }
 - runFlow: { file: steps/scroll-down-to.yaml, env: { ID: step-8, TEXT: "8\\. Walk, About 20 metres" } }
+- runFlow: steps/open-list.yaml
 - runFlow: { file: steps/scroll-down-to.yaml, env: { ID: lift-medran-2, TEXT: "Médran 2, Lift", TIMEOUT: 60000 } }
-- tapOn: { id: search }
+- tapOn: { id: search-text }
 - inputText: combe
 - tapOn: { id: result-run-combe-1 }
 - assertVisible: { id: selected, text: "Combe, Run, Red \\(intermediate\\)" }
@@ -162,17 +160,21 @@ appId: io.github.josephsilcock.skimapper
       resort: trial
       country: US
 - extendedWaitUntil:
-    visible: { id: key-easy, text: "Green \\(easy\\)" }
+    visible: { id: route-start }
     timeout: 30000
-- runFlow: steps/raise-sheet.yaml
-- assertVisible: { id: key-novice, text: "Green \\(novice\\)" }
-- assertVisible: { id: key-intermediate, text: "Blue \\(intermediate\\)" }
-- assertVisible: { id: key-advanced, text: "Black diamond \\(advanced\\)" }
+- runFlow:
+    file: steps/check-key.yaml
+    env:
+      ROUTE: "false"
+      EASY: "Green \\(easy\\)"
+      INTERMEDIATE: "Blue \\(intermediate\\)"
+      ADVANCED: "Black diamond \\(advanced\\)"
 - runFlow: steps/choose-route.yaml
 - runFlow: { file: steps/scroll-down-to.yaml, env: { ID: step-3, TEXT: "3\\. Mix, Run, Blue \\(intermediate\\)" } }
 - runFlow: { file: steps/scroll-down-to.yaml, env: { ID: step-5, TEXT: "5\\. Les Profs, Run, Black diamond \\(advanced\\)" } }
+- runFlow: steps/open-list.yaml
 - runFlow: { file: steps/scroll-down-to.yaml, env: { ID: run-attelas, TEXT: "Attelas, Run, Blue \\(intermediate\\)", TIMEOUT: 60000 } }
-- tapOn: { id: search }
+- tapOn: { id: search-text }
 - inputText: hattey
 - assertVisible: { id: result-run-hattey-1, text: "Hattey, Run, Green \\(easy\\), Blue \\(intermediate\\)" }
 
