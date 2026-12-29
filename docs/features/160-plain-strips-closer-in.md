@@ -102,7 +102,7 @@ Some ground really is plain. Above the tree line the map has nothing to draw, so
 
 These are expected past the detailed map, and aren't strips:
 
-- Small roads, buildings and place names end there, because the rougher map doesn't have them.
+- Small roads, some thin streams, buildings and place names end there, because the rougher map doesn't have them.
 - A shape can be slightly out of line where the two maps meet, most of all from zoom 15.
 
 ### The change
@@ -198,7 +198,7 @@ In `docs/development.md`, "The camera's limit" under "Things to know about MapLi
 - "Show my location", because section 2 is settled.
 - Changing the limits on the map's centre or zoom.
 - Cutting new base maps, or adding tiles to them.
-- Drawing small roads, buildings or names past the detailed map.
+- Drawing small roads, thin streams, buildings or names past the detailed map.
 - A warning from the resort job when these two levels are short for a resort. It still warns about zoom 7.
 
 ### Assumptions
