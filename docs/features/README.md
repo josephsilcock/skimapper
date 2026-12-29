@@ -55,7 +55,7 @@ The state of every feature on `main`. The [statuses](#status) are explained belo
 | [091. Put the list of runs and lifts in a useful order](091-order-the-list.md) | 📋 Ready to build | first |
 | [092. Small polish for the map of a whole resort](092-whole-resort-map-polish.md) | ❌ Failed QA | first |
 | [110. A full map, with the list in a sheet](110-map-with-a-sheet.md) | ❌ Failed QA | first |
-| [111. A clearer, better-looking map](111-map-look-and-colours.md) | 📋 Ready to build | first |
+| [111. A clearer, better-looking map](111-map-look-and-colours.md) | 🔨 Built, not fully tested | first |
 | [112. Tap a step, run or lift to show it on the map](112-tap-to-show-on-map.md) | 📋 Ready to build | first |
 | [113. Steps and a route line that are easy to follow](113-steps-and-route-line.md) | 📋 Ready to build | first |
 | [114. Small improvements to planning and the map](114-planning-shortcuts.md) | 📋 Ready to build | first |

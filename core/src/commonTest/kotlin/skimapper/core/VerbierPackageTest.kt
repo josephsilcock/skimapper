@@ -182,7 +182,7 @@ class VerbierPackageTest {
 
     @Test
     fun theKeyMatchesTheStyle() {
-        val lifts = paint("lifts")
+        val lifts = paint("lifts-overview")
         assertEquals(hex(KeyLine.LIFT.colour), lifts.getValue("line-color").jsonPrimitive.content)
         // The style measures dashes in line widths.
         val width = lifts.getValue("line-width").jsonPrimitive.double
@@ -190,6 +190,30 @@ class VerbierPackageTest {
         assertEquals(KeyLine.LIFT.width, width)
         assertEquals(hex(KeyLine.ROUTE.colour), paint("route").getValue("line-color").jsonPrimitive.content)
         assertEquals(hex(KeyLine.BACKGROUND), paint("basemap-earth").getValue("fill-color").jsonPrimitive.content)
+
+        // Zoomed in, only the dashes differ, and every lift is drawn once at each zoom.
+        val overview = layer("lifts-overview")
+        val close = layer("lifts")
+        assertEquals(lifts - "line-dasharray", paint("lifts") - "line-dasharray")
+        assertEquals(overview - "id" - "maxzoom" - "paint", close - "id" - "minzoom" - "paint")
+        assertEquals("12", overview.getValue("maxzoom").toString())
+        assertEquals("12", close.getValue("minzoom").toString())
+    }
+
+    @Test
+    fun everyRunHasAnEdgeThatCoversNoOtherRun() {
+        val layers = style.getValue("layers").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
+        assertEquals(layers.indexOf("route") + 1, layers.indexOf("runs-edge"))
+        assertTrue(layers.indexOf("runs-edge") < layers.indexOf("runs"), "$layers")
+        assertEquals(layer("runs") - "id" - "paint", layer("runs-edge") - "id" - "paint")
+
+        val edge = widthStops("runs-edge")
+        val runs = widthStops("runs")
+        assertEquals(runs.keys, edge.keys)
+        for ((zoom, width) in edge) {
+            assertTrue(width > runs.getValue(zoom), "The runs would hide their edge at zoom $zoom")
+            assertTrue(widthStops("route").getValue(zoom) >= width + 4, "The edge would hide the route at zoom $zoom")
+        }
     }
 
     @Test
@@ -304,7 +328,7 @@ class VerbierPackageTest {
         val layers = style.getValue("layers").jsonArray.map { it.jsonObject }
         assertEquals("background", layers.first().getValue("id").jsonPrimitive.content)
 
-        val parts = listOf("earth", "forest", "water", "streams", "roads")
+        val parts = listOf("earth", "scrub", "rock", "glaciers", "villages", "forest", "water", "streams", "roads")
         val zooms = setOf("minzoom", "maxzoom")
         var position = 2
         fun check(source: String, tileZoom: Int, parts: List<String>, drawn: Map<String, Int>) {
@@ -320,10 +344,11 @@ class VerbierPackageTest {
                 assertEquals(drawn.mapValues { JsonPrimitive(it.value) }, layer.filterKeys { it in zooms })
             }
         }
-        check("basemap-wide", BaseMap.WIDE_ZOOM, parts - "streams", drawn = emptyMap())
+        check("basemap-wide", BaseMap.WIDE_ZOOM, parts - "scrub" - "streams", drawn = emptyMap())
         check("basemap-wide-9", BaseMap.WIDE_MIDDLE_ZOOM, parts, drawn = mapOf("minzoom" to 10, "maxzoom" to 12))
         check("basemap-wide-11", BaseMap.WIDE_CLOSE_ZOOM, parts, drawn = mapOf("minzoom" to 12))
-        assertEquals("basemap-earth", layers[position].getValue("id").jsonPrimitive.content)
+        val all = parts.dropLast(1) + "cliffs" + "buildings" + "roads"
+        assertEquals(all.map { "basemap-$it" }, layers.subList(position, position + all.size).map { it.getValue("id").jsonPrimitive.content })
 
         assertEquals(paint("basemap-earth").getValue("fill-color"), paint("background").getValue("background-color"))
     }

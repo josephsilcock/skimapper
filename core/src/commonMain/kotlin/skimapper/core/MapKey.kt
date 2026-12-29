@@ -13,10 +13,10 @@ data class KeyLine(
 ) {
     companion object {
         /** The map's land colour. Samples are drawn on it, so that the dark ones can be seen in dark mode. */
-        const val BACKGROUND = 0xf6f7f5
+        const val BACKGROUND = 0xfbfcfd
 
         // The map style has the same colours and dashes for these.
-        internal val LIFT = KeyLine(colour = 0x374151, width = 2.0, dashes = listOf(6.0, 4.0))
+        internal val LIFT = KeyLine(colour = 0x46566a, width = 2.0, dashes = listOf(6.0, 4.0))
         internal val ROUTE = KeyLine(colour = 0xdf52df, width = 10.0)
 
         internal fun run(colour: RunColour) = KeyLine(colour.rgb, width = 4.0)

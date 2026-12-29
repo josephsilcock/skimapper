@@ -24,7 +24,7 @@ enum class MapPart(
         listOf("basemap-earth", "basemap-forest", "basemap-water", "basemap-streams", "basemap-buildings", "basemap-roads"),
     ),
     RUNS("Runs", "drawn-runs", listOf("runs")),
-    LIFTS("Lifts", "drawn-lifts", listOf("lifts")),
+    LIFTS("Lifts", "drawn-lifts", listOf("lifts-overview", "lifts")),
     LABELS("Labels", "drawn-labels", listOf("run-labels", "lift-labels"), needsEveryLayer = true),
     ICONS("Icons", "drawn-icons", listOf("lift-overview", "lift-icons")),
     ROUTE("Route", "drawn-route", listOf("route")),
