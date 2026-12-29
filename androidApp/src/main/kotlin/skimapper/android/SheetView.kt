@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -97,7 +98,10 @@ fun rememberSheetMotion(layout: ScreenLayout, sheet: Sheet, keyContent: Double?)
     return motion
 }
 
-/** The heading and what is below it: [low] at the low height, or [list]. While the key is open, [key] replaces them all. */
+/**
+ * The heading and what is below it: [low] at the low height, or [list]. While the key is open, [key] replaces them all.
+ * [onLowContent] says how high the sheet has to be to show all of [low], once that has been measured.
+ */
 @Composable
 fun SheetView(
     sheet: Sheet,
@@ -115,7 +119,7 @@ fun SheetView(
     var headingHeight by remember { mutableStateOf(0) }
     var rowsHeight by remember { mutableStateOf(0) }
     LaunchedEffect(headingHeight, rowsHeight, layout.shape.system.bottom, density) {
-        onLowContent((headingHeight + rowsHeight) / density.density + layout.shape.system.bottom)
+        if (headingHeight > 0) onLowContent((headingHeight + rowsHeight) / density.density + layout.shape.system.bottom)
     }
     // While it is dragged, it already shows what it would settle at.
     val shown by remember(layout, sheet) {
@@ -140,7 +144,11 @@ fun SheetView(
                     layout,
                     motion,
                     onHeight,
-                    (if (sheet.isKeyOpen) Modifier else headingModifier).onSizeChanged { headingHeight = it.height },
+                    // All of it is measured, even while the sheet has no height yet.
+                    Modifier
+                        .wrapContentHeight(Alignment.Top, unbounded = true)
+                        .then(if (sheet.isKeyOpen) Modifier else headingModifier)
+                        .onSizeChanged { headingHeight = it.height },
                 )
                 Box(Modifier.weight(1f)) {
                     // Always measured, for the same reason.

@@ -235,7 +235,7 @@ private fun ResortView(
     var screenMiddle by remember(resort) { mutableStateOf<ScreenMiddle?>(null) }
     var searchHeight by remember { mutableStateOf<Double?>(null) }
     var creditHeight by remember { mutableStateOf<Double?>(null) }
-    var lowContent by remember { mutableStateOf(0.0) }
+    var lowContent by remember { mutableStateOf<Double?>(null) }
     var keyContent by remember { mutableStateOf<Double?>(null) }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -257,7 +257,7 @@ private fun ResortView(
     val size = ScreenSize(window.width / density.density.toDouble(), window.height / density.density.toDouble())
     Box(Modifier.fillMaxSize()) {
         val hasPanel = size.hasPanel
-        val layout = ScreenLayout(ScreenShape(size, system, searchHeight ?: 0.0, creditHeight ?: 0.0), lowContent)
+        val layout = ScreenLayout(ScreenShape(size, system, searchHeight ?: 0.0, creditHeight ?: 0.0), lowContent ?: 0.0)
         val motion = rememberSheetMotion(layout, search.sheet, keyContent)
         val settledHeight by rememberUpdatedState(layout.sheetHeight(search.sheet.height))
         val listPadding = remember(motion, system.bottom) {
@@ -311,7 +311,9 @@ private fun ResortView(
                     onLocation,
                     // The map aims at what these leave uncovered. Null until they are measured. The map is added before
                     // that, because Android sometimes gives a map added a frame later nowhere to draw.
-                    layout.takeIf { searchHeight != null && creditHeight != null },
+                    layout.takeIf {
+                        searchHeight != null && creditHeight != null && (hasPanel || lowContent != null)
+                    },
                     search.sheet.height,
                     onState = { mapState = it },
                     onDrawn = { layers, isCovered, middle ->

@@ -42,8 +42,17 @@ appId: io.github.josephsilcock.skimapper
 # It starts empty again. Dragging the list hides the keyboard, and tapping the text field brings it back.
 - tapOn: { id: search }
 - assertVisible: { id: search-status, text: "Type the name of a run or lift." }
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - assertVisible: { id: space }
 - swipe: { start: "50%,45%", end: "50%,38%", duration: 1000 }
 - assertVisible: { id: search-credit }
+# On iPhone, the credit counts as visible behind the keyboard, so this looks for one of its keys.
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - assertNotVisible: { id: space }
 - tapOn: { id: search-text }
 - inputText: MÉDRAN
 - assertVisible: { id: search-status, text: "3 results" }

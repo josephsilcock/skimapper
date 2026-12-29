@@ -7,9 +7,13 @@ appId: io.github.josephsilcock.skimapper
 - assertVisible: { id: my-location }
 - assertVisible: { id: key-button, text: "Close the key to the map" }
 - assertVisible: { id: credit, above: { id: sheet-heading } }
-# What is behind the key can't be reached.
-- assertNotVisible: { id: list }
-- assertNotVisible: { id: step-1 }
+# What is behind the key can't be reached. On iPhone, Maestro also finds what is hidden from VoiceOver, so only trying it
+# with VoiceOver can show this.
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - assertNotVisible: { id: list }
+      - assertNotVisible: { id: step-1 }
 - runFlow: copy-view.yaml
 - assertTrue: ${output.zoom == output.heightsZoom && output.centre == output.heightsCentre}
 - runFlow: { file: copy-screen-middle.yaml, env: { HEIGHT: "${HEIGHT}" } }
