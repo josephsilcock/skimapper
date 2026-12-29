@@ -4,19 +4,25 @@ import SwiftUI
 /// The sheet, and what stands on it: the location button and the credit. In landscape the sheet is a panel down the left
 /// side, with the search control at its top. It is one view for both, so that the list stays where it is when the phone is
 /// turned. It keeps the drag to itself, so that nothing else has to be worked out again as the sheet follows the finger.
-struct SheetView<Search: View, Above: View, Low: View, Rows: View>: View {
+struct SheetView<Search: View, Above: View, Low: View, Rows: View, Key: View>: View {
     let sheet: Sheet
     let layout: ScreenLayout
     @AccessibilityFocusState.Binding var focused: String?
     let onHeight: (SheetHeight) -> Void
     /// Says how high the sheet has to be to show all of `low`.
     let onLowContent: (Double) -> Void
+    /// How high the sheet has to be to show all of `key`, or nil until that has been measured.
+    let keyContent: Double?
+    let onKeyHeading: (Double) -> Void
+    let onCloseKey: () -> Void
     @ViewBuilder let search: Search
     @ViewBuilder let above: Above
     /// What to show below the heading at the low height.
     @ViewBuilder let low: Low
     /// What to show there at the other heights.
     @ViewBuilder let rows: Rows
+    /// What to show while the key is open, in place of the heading and what is below it.
+    @ViewBuilder let key: Key
 
     /// How far the heading has been dragged down.
     @GestureState private var drag: CGFloat?
@@ -27,15 +33,21 @@ struct SheetView<Search: View, Above: View, Low: View, Rows: View>: View {
     private var hasPanel: Bool { layout.shape.size.hasPanel }
     private var system: Edges { layout.shape.system }
 
-    private var height: Double {
+    /// Of the heading and what is below it, whether or not the key is in their place.
+    private var ownHeight: Double {
         let settled = layout.sheetHeight(height: sheet.height)
         guard let drag else { return settled }
         return layout.dragged(height: settled - drag, sheet: sheet)
     }
 
+    private var height: Double {
+        guard sheet.isKeyOpen, let keyContent else { return ownHeight }
+        return layout.keyHeight(content: keyContent)
+    }
+
     /// While it is dragged, it already shows what it would settle at.
     private var isLow: Bool {
-        !hasPanel && (drag == nil ? sheet.height : layout.nearest(height: height, sheet: sheet)) == .low
+        !hasPanel && (drag == nil ? sheet.height : layout.nearest(height: ownHeight, sheet: sheet)) == .low
     }
 
     private var animation: Animation? { drag == nil && !reducesMotion ? .snappy(duration: 0.25) : nil }
@@ -62,8 +74,56 @@ struct SheetView<Search: View, Above: View, Low: View, Rows: View>: View {
 
     private var content: some View {
         VStack(spacing: 0) {
+            if hasPanel { search }
+            ZStack(alignment: .top) {
+                // The list keeps its own height behind the key, and while the sheet slides, so that it stays in its place.
+                headingAndRows
+                    .frame(height: hasPanel ? nil : ownHeight, alignment: .top)
+                    .opacity(sheet.isKeyOpen ? 0 : 1)
+                    .accessibilityHidden(sheet.isKeyOpen)
+                    .allowsHitTesting(!sheet.isKeyOpen)
+                if sheet.isKeyOpen { keyView.frame(height: hasPanel ? nil : height, alignment: .top) }
+            }
+        }
+        .padding(.leading, hasPanel ? system.left : 0)
+        .padding(.top, hasPanel ? system.top : 0)
+        .clipped()
+    }
+
+    private var keyView: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    Text(sheet.heading)
+                        .font(.title3.bold())
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, 16)
+                        .padding(.vertical, 8)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier(ElementId.shared.SHEET_HEADING)
+                        .accessibilityFocused($focused, equals: ElementId.shared.SHEET_HEADING)
+                    Button(action: onCloseKey) {
+                        Image(systemName: "xmark").frame(width: 44, height: 44).contentShape(.rect)
+                    }
+                    .foregroundStyle(.primary)
+                    .padding(.trailing, 4)
+                    .accessibilityLabel(Wording.shared.CLOSE)
+                    .accessibilityIdentifier(ElementId.shared.KEY_CLOSE)
+                }
+                Divider()
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilitySortPriority(ReadingOrder.heading)
+            .onGeometryChange(for: Double.self, of: { Double($0.size.height) }, action: onKeyHeading)
+            key
+                .accessibilityElement(children: .contain)
+                .accessibilitySortPriority(ReadingOrder.list)
+        }
+    }
+
+    private var headingAndRows: some View {
+        VStack(spacing: 0) {
             if hasPanel {
-                search
                 panelHeading
             } else {
                 heading.onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { headingHeight = $0 }
@@ -85,9 +145,6 @@ struct SheetView<Search: View, Above: View, Low: View, Rows: View>: View {
             .accessibilityElement(children: .contain)
             .accessibilitySortPriority(ReadingOrder.list)
         }
-        .padding(.leading, hasPanel ? system.left : 0)
-        .padding(.top, hasPanel ? system.top : 0)
-        .clipped()
     }
 
     private var panelHeading: some View {
@@ -140,10 +197,11 @@ struct SheetView<Search: View, Above: View, Low: View, Rows: View>: View {
 
 /// The order in which VoiceOver goes through the screen, highest first.
 enum ReadingOrder {
-    static let search = 6.0
-    static let map = 5.0
-    static let locationButton = 4.0
-    static let credit = 3.0
+    static let search = 7.0
+    static let map = 6.0
+    static let locationButton = 5.0
+    static let credit = 4.0
+    static let keyButton = 3.0
     static let heading = 2.0
     static let list = 1.0
 }

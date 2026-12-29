@@ -73,7 +73,6 @@ appId: io.github.josephsilcock.skimapper
 - assertVisible: { id: update-route, above: { id: route-caution } }
 - runFlow: { file: scroll-down-to.yaml, env: { ID: step-1, TEXT: "1\\. Combe, Run, Red \\(intermediate\\)" } }
 - runFlow: { file: scroll-down-to.yaml, env: { ID: route-starts-at, TEXT: "Starts on Combe, .*" } }
-- runFlow: { file: scroll-down-to.yaml, env: { ID: key-novice, TEXT: ".*" } }
 - assertNotVisible: { id: update-route, below: { id: route-starts-at } }
 - runFlow: copy-view.yaml
 - assertTrue: ${output.zoom == output.routeZoom && output.centre == output.routeCentre}

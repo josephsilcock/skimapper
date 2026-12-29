@@ -13,7 +13,7 @@ appId: io.github.josephsilcock.skimapper
       - swipe: { from: { id: list }, direction: DOWN, duration: 400 }
       # Being visible isn't enough. iPhone pins the heading at the list's edge while its section scrolls under it, and
       # Android still reports a heading that is partly cut off there. In both cases it is level with the list, not below.
-      # The map's key can have an entry that says "Route" too. Only a heading is above the first element of a section.
+      # Only its own heading is above the first element of a section.
       - runFlow:
           when:
             visible:

@@ -4,10 +4,44 @@ import SwiftUI
 struct SearchView: View {
     @Binding var search: SearchState
     let location: LocationState
+    let credit: String
     @FocusState private var isTyping: Bool
     @State private var announced: String?
+    /// How far down the screen there is room for the list without the credit, which is less with the keyboard up.
+    @State private var bottom = 0.0
+    @State private var creditTop = 0.0
 
     var body: some View {
+        ZStack(alignment: .bottom) {
+            // The keyboard covers the credit. Above it they would both take room from the list.
+            Credit(text: credit, id: ElementId.shared.SEARCH_CREDIT)
+                .onGeometryChange(for: Double.self, of: { $0.frame(in: .global).minY }) { creditTop = $0 }
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .ignoresSafeArea(.keyboard)
+                .accessibilitySortPriority(-1)
+            fieldAndList
+                .padding(.bottom, max(bottom - creditTop, 0))
+                .frame(maxHeight: .infinity)
+                .onGeometryChange(for: Double.self, of: { $0.frame(in: .global).maxY }) { bottom = $0 }
+        }
+        // Behind the keyboard too, which lets some of what it covers show through.
+        .background { Color(.systemBackground).ignoresSafeArea() }
+        .onAppear {
+            isTyping = true
+            announced = search.status
+        }
+        .task(id: search.text) {
+            // Each letter typed cuts off what VoiceOver is saying, so wait for a pause.
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled, search.status != announced else { return }
+            announced = search.status
+            var announcement = AttributedString(search.status)
+            announcement.accessibilitySpeechAnnouncementPriority = .low // Waits until VoiceOver has read the letter typed.
+            AccessibilityNotification.Announcement(announcement).post()
+        }
+    }
+
+    private var fieldAndList: some View {
         VStack(spacing: 0) {
             HStack(spacing: 16) {
                 TextField(search.prompt, text: Binding { search.text } set: { search = search.typed(text: $0) })
@@ -31,21 +65,6 @@ struct SearchView: View {
             Divider()
             results
         }
-        // Behind the keyboard too, which lets some of what it covers show through.
-        .background { Color(.systemBackground).ignoresSafeArea() }
-        .onAppear {
-            isTyping = true
-            announced = search.status
-        }
-        .task(id: search.text) {
-            // Each letter typed cuts off what VoiceOver is saying, so wait for a pause.
-            try? await Task.sleep(for: .milliseconds(500))
-            guard !Task.isCancelled, search.status != announced else { return }
-            announced = search.status
-            var announcement = AttributedString(search.status)
-            announcement.accessibilitySpeechAnnouncementPriority = .low // Waits until VoiceOver has read the letter typed.
-            AccessibilityNotification.Announcement(announcement).post()
-        }
     }
 
     private var results: some View {
@@ -55,14 +74,22 @@ struct SearchView: View {
                 Text(search.status)
                     .id(ElementId.shared.SEARCH_STATUS)
                     .accessibilityIdentifier(ElementId.shared.SEARCH_STATUS)
-                ForEach(search.results, id: \.row.id) { result in
-                    Button { search = search.chosen(result: result, location: location) } label: { ListRowView(row: result.row) }
-                        .foregroundStyle(.primary)
+                ForEach(search.everything, id: \.heading) { section in
+                    Section(section.heading) {
+                        ForEach(section.items, id: \.row.id) { button(for: $0.row, choosing: $0.result) }
+                    }
                 }
+                ForEach(search.results, id: \.row.id) { button(for: $0.row, choosing: $0) }
             }
             .listStyle(.plain)
+            .scrollDismissesKeyboard(.immediately) // It covers half of the list.
             .onChange(of: search.text) { reader.scrollTo(ElementId.shared.SEARCH_STATUS, anchor: .top) }
         }
+    }
+
+    private func button(for row: ListRow, choosing result: SearchResult) -> some View {
+        Button { search = search.chosen(result: result, location: location) } label: { ListRowView(row: row) }
+            .foregroundStyle(.primary)
     }
 }
 

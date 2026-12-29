@@ -60,6 +60,8 @@ private struct ResortView: View {
     @State private var searchHeight: Double?
     @State private var creditHeight: Double?
     @State private var lowContent = 0.0
+    @State private var keyHeading: Double?
+    @State private var keyEntries: Double?
     /// How many times the list has gone back to its top.
     @State private var listStarts = 0
     @Environment(\.dynamicTypeSize) private var textSize
@@ -91,7 +93,7 @@ private struct ResortView: View {
                 .ignoresSafeArea(.keyboard) // Otherwise the map gets shorter while search is open.
                 .accessibilityHidden(search.isOpen)
             if search.isOpen {
-                SearchView(search: $search, location: location.state)
+                SearchView(search: $search, location: location.state, credit: resort.credit)
             }
         }
         .task(id: search.route.request.map { ObjectIdentifier($0) }) {
@@ -117,8 +119,9 @@ private struct ResortView: View {
             let shape = ScreenShape(size: size, system: edges, search: searchHeight ?? 0, credit: creditHeight ?? 0)
             let layout = ScreenLayout(shape: shape, lowContent: lowContent)
             let covered = layout.covered(height: search.sheet.height)
+            let keyContent = keyHeading.flatMap { heading in keyEntries.map { heading + $0 + system.bottom } }
             ZStack(alignment: .topLeading) {
-                map(layout)
+                map(layout, keyContent: keyContent)
                 #if DEBUG
                 diagnosticsForTests.padding(.leading, covered.left).padding(.top, covered.top)
                 #endif
@@ -130,12 +133,15 @@ private struct ResortView: View {
                     layout: layout,
                     focused: $focused,
                     onHeight: { search = search.withSheet(height: $0) },
-                    onLowContent: { lowContent = $0 }
+                    onLowContent: { lowContent = $0 },
+                    keyContent: keyContent,
+                    onKeyHeading: { keyHeading = $0 },
+                    onCloseKey: { search = search.keyClosed() }
                 ) {
                     searchButton
                 } above: {
                     VStack(alignment: .trailing, spacing: 0) {
-                        if mapState != .failed && layout.hasLocationButton(height: search.sheet.height) {
+                        if mapState != .failed && layout.hasLocationButton(sheet: search.sheet) {
                             LocationButton {
                                 search = search.locationShown()
                                 listStarts += 1
@@ -145,12 +151,14 @@ private struct ResortView: View {
                             .padding(12)
                             .padding(.trailing, system.trailing)
                         }
-                        credit(system: system, hasPanel: size.hasPanel)
+                        creditBar(system: system, hasPanel: size.hasPanel)
                     }
                 } low: {
                     lowRows
                 } rows: {
                     list.contentMargins(.bottom, system.bottom, for: .scrollContent)
+                } key: {
+                    key.contentMargins(.bottom, system.bottom, for: .scrollContent)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -195,21 +203,29 @@ private struct ResortView: View {
         .onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { searchHeight = $0 }
     }
 
-    private func credit(system: EdgeInsets, hasPanel: Bool) -> some View {
-        Text(resort.credit)
-            .font(.caption2)
-            .dynamicTypeSize(...largestMapText)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityIdentifier(ElementId.shared.CREDIT)
-            .accessibilitySortPriority(ReadingOrder.credit)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 4)
-            .padding(.trailing, system.trailing)
-            .padding(.leading, hasPanel ? 0 : system.leading)
-            .padding(.bottom, hasPanel ? system.bottom : 0)
-            .background(Color(.systemBackground).opacity(0.93))
-            .onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { creditHeight = $0 }
+    /// The credit, and the button for the map's key.
+    private func creditBar(system: EdgeInsets, hasPanel: Bool) -> some View {
+        HStack(spacing: 0) {
+            Credit(text: resort.credit, id: ElementId.shared.CREDIT)
+                .accessibilitySortPriority(ReadingOrder.credit)
+            Button { search = search.keyTapped() } label: {
+                Text(Wording.shared.KEY)
+                    .font(.footnote.weight(.semibold))
+                    .dynamicTypeSize(...largestMapText)
+                    .padding(.horizontal, 12)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .accessibilityLabel(search.keyButtonLabel)
+            .accessibilityIdentifier(ElementId.shared.KEY_BUTTON)
+            .accessibilityFocused($focused, equals: ElementId.shared.KEY_BUTTON)
+            .accessibilitySortPriority(ReadingOrder.keyButton)
+        }
+        .padding(.trailing, system.trailing)
+        .padding(.leading, hasPanel ? 0 : system.leading)
+        .padding(.bottom, hasPanel ? system.bottom : 0)
+        .background(Color(.systemBackground).opacity(0.93))
+        .onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { creditHeight = $0 }
     }
 
     #if DEBUG
@@ -225,7 +241,7 @@ private struct ResortView: View {
         )
     }
 
-    /// Has what the tests read, so that they don't have to scroll to the end of the list. It can't be seen or touched.
+    /// Has what the tests read, so that they don't have to open the key. It can't be seen or touched.
     private var diagnosticsForTests: some View {
         VStack(spacing: 0) {
             ForEach(diagnostics, id: \.id) { row in
@@ -240,9 +256,10 @@ private struct ResortView: View {
     }
     #endif
 
-    @ViewBuilder private func map(_ layout: ScreenLayout) -> some View {
+    @ViewBuilder private func map(_ layout: ScreenLayout, keyContent: Double?) -> some View {
+        let keyContent = search.sheet.isKeyOpen ? keyContent : nil
         if mapState == .failed {
-            let covered = layout.covered(height: search.sheet.height)
+            let covered = keyContent.map(layout.coveredWithKey) ?? layout.covered(height: search.sheet.height)
             CentredMessage(text: Wording.shared.MAP_FAILED, id: ElementId.shared.MAP_FAILED) {}
                 .padding(covered.insets)
                 .accessibilitySortPriority(ReadingOrder.map)
@@ -265,7 +282,10 @@ private struct ResortView: View {
             )
             .accessibilityElement(children: .ignore)
             // Otherwise touching the sheet with VoiceOver on selects the map behind it.
-            .contentShape(.accessibility, Path(layout.areaInView(height: search.sheet.height).rect))
+            .contentShape(
+                .accessibility,
+                Path((keyContent.map(layout.areaAboveKey) ?? layout.areaInView(height: search.sheet.height)).rect)
+            )
             .accessibilityLabel(Wording.shared.mapLabel(resortName: resort.resortName))
             .accessibilityIdentifier(ElementId.shared.MAP)
             .accessibilitySortPriority(ReadingOrder.map)
@@ -331,6 +351,14 @@ private struct ResortView: View {
                         focused = clearing.elementId
                     }
                 }
+                .onChange(of: search.keyMove) { _, move in
+                    guard let move else { return }
+                    Task {
+                        // VoiceOver chooses an item of its own when what it was on goes, so wait until it has.
+                        try? await Task.sleep(for: .milliseconds(search.sheet.isKeyOpen ? 100 : 400))
+                        if search.keyMove === move { focused = move.elementId }
+                    }
+                }
                 .onChange(of: search.route.announcement) { _, result in
                     if isResultAwaited {
                         announceResult()
@@ -375,17 +403,28 @@ private struct ResortView: View {
                 rows(search.route.steps)
                 routeRows(search.route.belowSteps)
             }
-            Section(Wording.shared.KEY_HEADING) { Key(entries: search.key) }
-            Section(Wording.shared.LIFTS_HEADING) { rows(resort.lifts) }
-            Section(Wording.shared.RUNS_HEADING) { rows(resort.runs) }
-            #if DEBUG
-            Section(Wording.shared.DIAGNOSTICS_HEADING) {
-                rows(MapDiagnosticsKt.diagnosticRowsForList(rows: diagnostics))
-            }
-            #endif
         }
         .listStyle(.plain)
         .accessibilityIdentifier(ElementId.shared.LIST)
+    }
+
+    /// The map's key. Only its entries count towards the sheet's height, not the diagnostics.
+    private var key: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Key(entries: search.key)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    .onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { keyEntries = $0 }
+                #if DEBUG
+                Text(Wording.shared.DIAGNOSTICS_HEADING).font(.headline).padding(16).accessibilityAddTraits(.isHeader)
+                ForEach(MapDiagnosticsKt.diagnosticRowsForList(rows: diagnostics), id: \.id) { row in
+                    ListRowView(row: row).padding(.horizontal, 16).padding(.vertical, 8)
+                }
+                #endif
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     /// A row for each, because the list can only scroll to a whole row.
@@ -511,6 +550,22 @@ private struct ResortView: View {
 /// Text over the map stops growing here, at 1.3 times the normal size. It would otherwise leave no room for the map.
 private let largestMapText = DynamicTypeSize.xxLarge
 
+struct Credit: View {
+    let text: String
+    let id: String
+
+    var body: some View {
+        Text(text)
+            .font(.caption2)
+            .dynamicTypeSize(...largestMapText)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier(id)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
+    }
+}
+
 extension Edges {
     var insets: EdgeInsets { EdgeInsets(top: top, leading: left, bottom: bottom, trailing: right) }
 }
@@ -521,7 +576,7 @@ private final class RowPosition {
     fileprivate weak var marker: UIView?
 
     /// Scrolls until the whole row is in view, or its top if there is no room for it all. With `atTop`, always puts it
-    /// at the top.
+    /// at the top, or as near it as the list can scroll.
     func show(atTop: Bool = false) {
         guard let cell: UICollectionViewCell = marker?.container(), let list: UICollectionView = cell.container(),
               let path = list.indexPath(for: cell) else { return }
@@ -531,7 +586,8 @@ private final class RowPosition {
         )?.frame.height ?? 0
         let top = cell.frame.minY - heading
         if atTop || top < list.bounds.minY || cell.frame.maxY > list.bounds.maxY - list.adjustedContentInset.bottom {
-            list.contentOffset.y = top
+            let end = list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height
+            list.contentOffset.y = max(min(top, end), -list.adjustedContentInset.top)
         }
     }
 }

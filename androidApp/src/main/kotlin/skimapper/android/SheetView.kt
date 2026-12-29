@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -19,6 +20,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,6 +42,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -49,6 +53,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import skimapper.core.ElementId
@@ -63,8 +68,9 @@ object ReadingOrder {
     const val MAP = 1f
     const val LOCATION_BUTTON = 2f
     const val CREDIT = 3f
-    const val HEADING = 4f
-    const val LIST = 5f
+    const val KEY_BUTTON = 4f
+    const val HEADING = 5f
+    const val LIST = 6f
 }
 
 /** The sheet's height on the screen, in dp, while it is dragged or slides from one height to another. */
@@ -76,10 +82,11 @@ class SheetMotion(initial: Float) {
     val current: Float get() = height.value
 }
 
-/** Moves the sheet to its height each time that changes. */
+/** Moves the sheet to its height each time that changes. [keyContent] is null until the key has been measured. */
 @Composable
-fun rememberSheetMotion(layout: ScreenLayout, sheet: Sheet): SheetMotion {
-    val target = layout.sheetHeight(sheet.height).toFloat()
+fun rememberSheetMotion(layout: ScreenLayout, sheet: Sheet, keyContent: Double?): SheetMotion {
+    val keyHeight = keyContent?.takeIf { sheet.isKeyOpen }?.let(layout::keyHeight)
+    val target = (keyHeight ?: layout.sheetHeight(sheet.height)).toFloat()
     val motion = remember { SheetMotion(target) }
     var size by remember { mutableStateOf(layout.shape.size) }
     LaunchedEffect(target, motion.isDragged) {
@@ -90,7 +97,7 @@ fun rememberSheetMotion(layout: ScreenLayout, sheet: Sheet): SheetMotion {
     return motion
 }
 
-/** The heading and what is below it: [low] at the low height, or [list]. */
+/** The heading and what is below it: [low] at the low height, or [list]. While the key is open, [key] replaces them all. */
 @Composable
 fun SheetView(
     sheet: Sheet,
@@ -101,6 +108,7 @@ fun SheetView(
     headingModifier: Modifier,
     low: @Composable () -> Unit,
     list: @Composable () -> Unit,
+    key: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -124,7 +132,7 @@ fun SheetView(
         shape = shape,
         shadowElevation = 8.dp,
     ) {
-        Column {
+        if (sheet.isKeyOpen) key() else Column {
             SheetHeading(sheet, layout, motion, onHeight, headingModifier.onSizeChanged { headingHeight = it.height })
             Box(Modifier.weight(1f)) {
                 // Always measured, because the height of the low sheet depends on it.
@@ -144,13 +152,24 @@ fun SheetView(
     }
 }
 
-/** In landscape, the search control, the heading and the list fill the left side. */
+/** In landscape, the search control, the heading and the list fill the left side. [key] can replace the last two. */
 @Composable
-fun SidePanel(sheet: Sheet, layout: ScreenLayout, headingModifier: Modifier, search: @Composable () -> Unit, list: @Composable () -> Unit) {
+fun SidePanel(
+    sheet: Sheet,
+    layout: ScreenLayout,
+    headingModifier: Modifier,
+    search: @Composable () -> Unit,
+    list: @Composable () -> Unit,
+    key: @Composable () -> Unit,
+) {
     val system = layout.shape.system
     Surface(Modifier.size(layout.shape.size.panelWidth.dp, layout.shape.size.height.dp), shadowElevation = 8.dp) {
         Column(Modifier.padding(start = system.left.dp, top = system.top.dp)) {
             search()
+            if (sheet.isKeyOpen) {
+                key()
+                return@Column
+            }
             Text(
                 sheet.heading,
                 headingModifier
@@ -165,6 +184,61 @@ fun SidePanel(sheet: Sheet, layout: ScreenLayout, headingModifier: Modifier, sea
             )
             HorizontalDivider()
             Box(Modifier.weight(1f)) { list() }
+        }
+    }
+}
+
+/**
+ * The map's key, in place of the heading and everything below it. [onContent] says how high the sheet has to be to show all
+ * of [entries]. [diagnostics] come after them, and don't count.
+ */
+@Composable
+fun KeyView(
+    heading: String,
+    headingModifier: Modifier,
+    onClose: () -> Unit,
+    onContent: (Double) -> Unit,
+    bottom: Dp,
+    entries: @Composable () -> Unit,
+    diagnostics: @Composable () -> Unit,
+) {
+    val density = LocalDensity.current
+    var headingHeight by remember { mutableStateOf(0) }
+    var entriesHeight by remember { mutableStateOf(0) }
+    LaunchedEffect(headingHeight, entriesHeight, bottom, density) {
+        // Until both have been measured, the sheet stays as high as it is.
+        if (headingHeight > 0 && entriesHeight > 0) {
+            onContent((headingHeight + entriesHeight) / density.density.toDouble() + bottom.value)
+        }
+    }
+    Column {
+        Column(Modifier.onSizeChanged { headingHeight = it.height }.readInOrder(ReadingOrder.HEADING)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    heading,
+                    headingModifier
+                        .weight(1f)
+                        .testTag(ElementId.SHEET_HEADING)
+                        .semantics { heading() }
+                        .padding(16.dp, 8.dp),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                IconButton(onClose, Modifier.size(48.dp).testTag(ElementId.KEY_CLOSE)) {
+                    Icon(painterResource(R.drawable.close), Wording.CLOSE)
+                }
+            }
+            HorizontalDivider()
+        }
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .readInOrder(ReadingOrder.LIST)
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = bottom),
+        ) {
+            Box(Modifier.onSizeChanged { entriesHeight = it.height }) { entries() }
+            diagnostics()
         }
     }
 }

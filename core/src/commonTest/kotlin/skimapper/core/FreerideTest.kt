@@ -30,8 +30,7 @@ class FreerideTest {
         val (before, after) = ready(without) to ready(with)
         assertEquals(before.resortGeoJson, after.resortGeoJson)
         assertEquals(before.mapArea, after.mapArea)
-        assertEquals(before.runs, after.runs)
-        assertEquals(before.lifts, after.lifts)
+        assertEquals(before.listedRows(), after.listedRows())
         assertEquals(mapKey(without, hasRoute = true), mapKey(with, hasRoute = true))
     }
 

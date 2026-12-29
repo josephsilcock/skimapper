@@ -1,9 +1,9 @@
 package skimapper.core
 
 /**
- * What the user is searching for, and what they have chosen: a run or lift to look at, the ends and limit of a route, and
- * the height of the sheet. Each function returns the state after something the user does. The ones that can start to find
- * a route need the user's location as it is now.
+ * What the user is searching for, and what they have chosen: a run or lift to look at, the ends and limit of a route, the
+ * height of the sheet, and whether it shows the map's key. Each function returns the state after something the user does.
+ * The ones that can start to find a route need the user's location as it is now.
  *
  * It can hold the user's position, so it must never be saved, logged or sent anywhere.
  */
@@ -24,6 +24,9 @@ class SearchState private constructor(
     val clearing: Clearing?,
     /** The last place that the list had to scroll to because of a route or a message, or null. */
     val listMove: ListMove?,
+    /** The last time the key opened or closed, or null if there is none or something else has since moved a screen reader. */
+    val keyMove: KeyMove?,
+    private val isKeyOpen: Boolean,
     height: SheetHeight,
     /** Why [RoutePlan.request] is being found, or the last one was. */
     private val reason: Reason,
@@ -71,6 +74,8 @@ class SearchState private constructor(
         choice = null,
         clearing = null,
         listMove = null,
+        keyMove = null,
+        isKeyOpen = false,
         height = SheetHeight.MIDDLE,
         reason = Reason.END,
     )
@@ -80,6 +85,10 @@ class SearchState private constructor(
 
     /** What the text field says while it is empty. */
     val prompt: String get() = (purpose ?: Purpose.SELECT).prompt
+
+    /** Every run and lift, for before a name is typed. Empty while there are results, or when choosing an end of a route. */
+    val everything: List<ListSection> =
+        if (purpose == Purpose.SELECT && SearchableText(text).isEmpty) source.search.everything else emptyList()
 
     /** The line above the results: how many there are, or why there are none. */
     val status: String
@@ -95,12 +104,20 @@ class SearchState private constructor(
     /** The sheet is never low without a route, because that would hide planning and messages. */
     val sheet: Sheet = run {
         val hasLow = route.foundSteps.isNotEmpty() || route.request != null && reason == Reason.REPLACEMENT
-        Sheet(if (hasLow) height else maxOf(height, SheetHeight.MIDDLE), route.heading, hasLow)
+        Sheet(
+            if (hasLow) height else maxOf(height, SheetHeight.MIDDLE),
+            if (isKeyOpen) Wording.KEY else route.heading,
+            hasLow,
+            isKeyOpen,
+        )
     }
 
-    /** The identifier of the part of the screen where a screen reader goes after the last choice or clearing, or null. */
+    /**
+     * The identifier of the part of the screen where a screen reader goes after the last choice, clearing or [keyMove], or
+     * null.
+     */
     val destination: String?
-        get() = clearing?.elementId ?: choice?.elementId?.let {
+        get() = keyMove?.elementId ?: clearing?.elementId ?: choice?.elementId?.let {
             when {
                 it == ElementId.SHEET_HEADING && route.message != null -> ElementId.ROUTE_STATUS
                 it == ElementId.ROUTE_STATUS && route.hasBothEnds && route.message == null -> ElementId.SHEET_HEADING
@@ -109,6 +126,9 @@ class SearchState private constructor(
         }
 
     val key: List<KeyEntry> = mapKey(source.resort, hasRoute = route.foundSteps.isNotEmpty())
+
+    /** What a screen reader calls the button for the key. */
+    val keyButtonLabel: String get() = if (isKeyOpen) Wording.CLOSE_KEY else Wording.OPEN_KEY
 
     fun opened(): SearchState = with(purpose = Purpose.SELECT, clearing = null)
 
@@ -132,20 +152,31 @@ class SearchState private constructor(
             selection = result,
             focus = MapFocus(MapArea.around(lines(result).flatten())),
             choice = Choice(ElementId.SELECTED),
+            keyMove = null,
+            isKeyOpen = false,
             height = SheetHeight.MIDDLE,
         )
     }
 
     fun withSheet(height: SheetHeight): SearchState = with(height = height)
 
+    /** The user has tapped the button for the key, which opens and closes it. */
+    fun keyTapped(): SearchState = if (isKeyOpen) keyClosed() else withKey(isOpen = true, ElementId.SHEET_HEADING)
+
+    /** The user has closed the key, which brings back what was there before. */
+    fun keyClosed(): SearchState = withKey(isOpen = false, ElementId.KEY_BUTTON)
+
+    private fun withKey(isOpen: Boolean, destination: String) = with(isKeyOpen = isOpen, keyMove = KeyMove(destination))
+
     /** The user has tapped the button that shows their location, which is at the top of the list. */
-    fun locationShown(): SearchState = with(height = SheetHeight.MIDDLE)
+    fun locationShown(): SearchState = with(isKeyOpen = false, height = SheetHeight.MIDDLE)
 
     /** Stops looking at the selected run or lift. */
     fun cleared(): SearchState = with(
         selection = null,
         focus = focusWithoutSelection(route),
         clearing = Clearing(Wording.SELECTION_CLEARED, ElementId.SEARCH),
+        keyMove = null,
         height = maxOf(sheet.height, SheetHeight.MIDDLE),
     )
 
@@ -160,10 +191,13 @@ class SearchState private constructor(
             focus = if (selection == null) focusWithoutSelection(answered) else focus,
             height = if (isFound && isNew) SheetHeight.MIDDLE else sheet.height,
             listMove = when {
-                !isFound -> ListMove(ListMove.Target.MESSAGE, movesScreenReader = reason == Reason.END)
+                !isFound -> ListMove(ListMove.Target.MESSAGE, movesScreenReader = reason == Reason.END && !isKeyOpen)
                 isNew -> ListMove(ListMove.Target.ROUTE, movesScreenReader = false)
                 else -> listMove
             },
+            isKeyOpen = false,
+            // A screen reader could be in the key, which is no longer there.
+            keyMove = if (isKeyOpen) KeyMove(if (isFound) ElementId.SHEET_HEADING else ElementId.ROUTE_STATUS) else keyMove,
         )
     }
 
@@ -197,6 +231,7 @@ class SearchState private constructor(
         route = route.withoutEnds(),
         focus = if (selection == null && route.hasBothEnds) MapFocus(source.openingArea) else focus,
         clearing = Clearing(Wording.ROUTE_CLEARED, ElementId.ROUTE_START),
+        keyMove = null,
     )
 
     /** Finds the route again without moving the list or the screen reader. */
@@ -231,6 +266,8 @@ class SearchState private constructor(
                 },
                 isMyLocation,
             ),
+            keyMove = null,
+            isKeyOpen = false,
             height = if (route.hasBothEnds) sheet.height else SheetHeight.MIDDLE,
             reason = Reason.END,
         )
@@ -260,6 +297,8 @@ class SearchState private constructor(
         choice: Choice? = this.choice,
         clearing: Clearing? = this.clearing,
         listMove: ListMove? = this.listMove,
+        keyMove: KeyMove? = this.keyMove,
+        isKeyOpen: Boolean = this.isKeyOpen,
         height: SheetHeight = this.sheet.height,
         reason: Reason = this.reason,
     ): SearchState {
@@ -269,7 +308,8 @@ class SearchState private constructor(
             MapOverlay(selection?.let(::lines).orEmpty(), route.foundSteps)
         }
         return SearchState(
-            source, purpose, text, results, selection, route, focus, overlay, choice, clearing, listMove, height, reason,
+            source, purpose, text, results, selection, route, focus, overlay, choice, clearing, listMove, keyMove,
+            isKeyOpen, height, reason,
         )
     }
 }

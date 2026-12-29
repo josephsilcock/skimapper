@@ -8,5 +8,4 @@ appId: io.github.josephsilcock.skimapper
 - assertVisible: { id: drawn-route, text: "Route: not drawn" }
 - runFlow: raise-sheet.yaml
 - assertNotVisible: { id: step-1 }
-- runFlow: { file: scroll-down-to.yaml, env: { ID: key-lift, TEXT: "Lift" } }
-- assertNotVisible: { id: key-route }
+- runFlow: { file: check-key.yaml, env: { ROUTE: "false" } }
