@@ -19,7 +19,7 @@ env:
   XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
   NODE_VERSION: 26.13.1
   # The jar that Gradle publishes for the version in gradle-wrapper.properties.
-  GRADLE_WRAPPER_SHA256: 3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98
+  GRADLE_WRAPPER_SHA256: 621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8
 
 jobs:
   changes:

@@ -61,7 +61,7 @@ jobs:
       held_back: ${{ steps.finish.outputs.held_back }}
     env:
       # The jar that Gradle publishes for the version in gradle-wrapper.properties.
-      GRADLE_WRAPPER_SHA256: 3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98
+      GRADLE_WRAPPER_SHA256: 621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8
       PMTILES_VERSION: 1.31.2
       PMTILES_SHA256: 3ed7dbf4ec2e6dfe5e25b6f70d1ffc932729f93c86db353bf514dd71010a312f
       BASE_MAP_DATE: ${{ inputs.base_map_date }}
